@@ -11,6 +11,7 @@
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
  *   npm run test:app -- my-app <spec> --with-browsers  and its @cross-browser / @responsive tests in Firefox, WebKit and a phone too
+ *   npm run test:feature -- wishlist                  the feature folder's API and UI tests (tests/<api|ui>/<app>/<area>/<feature>/)
  *   npm run test:ui -- -g "menu"                      Playwright options go last
  *   npm run verify -- my-app <specs…> [--with-browsers]  the verify skill's run: gate, can-fail, one run (scripts/agent/verify.mjs)
  *
@@ -228,6 +229,20 @@ function appRun([app, second, ...rest]) {
   return { args: [...scope, ...browsers, ...options], browser: layer !== "api" || otherBrowsers, otherBrowsers };
 }
 
+/**
+ * The feature folder's API and UI tests (tests/<api|ui>/<app>/<area>/<feature>/) — the filter anchored at the feature
+ * level, so an app or area folder of the same name does not match. E2E journeys have no feature folder.
+ */
+export function featureRun([feature, ...rest]) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(feature ?? "")) {
+    console.error("Which feature? npm run test:feature -- <feature folder, e.g. wishlist> [Playwright options]");
+    process.exit(1);
+  }
+  const sep = "[\\\\/]";
+  const folder = "[^\\\\/]+";
+  return { args: ["--project=api*", "--project=ui*", `${sep}tests${sep}(?:api|ui)${sep}${folder}${sep}${folder}${sep}${feature}${sep}`, ...rest], browser: true };
+}
+
 function main([what, ...rest]) {
   if (what === "--browsers") {
     // The kit fetched as the installer's package (npx) has no Playwright of its own: the browser comes with the
@@ -237,9 +252,9 @@ function main([what, ...rest]) {
     console.log(missing.length ? `missing: ${missing.join(", ")}` : `ready: ${(requiredFolders() ?? ["chromium"]).join(", ")}`);
     process.exit(missing.length ? 1 : 0);
   }
-  const run = what === "app" ? appRun(rest) : RUNS[what] && { ...RUNS[what], args: [...RUNS[what].args, ...rest] };
+  const run = what === "app" ? appRun(rest) : what === "feature" ? featureRun(rest) : RUNS[what] && { ...RUNS[what], args: [...RUNS[what].args, ...rest] };
   if (!run) {
-    console.error(`node scripts/run-tests.mjs <${[...Object.keys(RUNS), "app"].join("|")}> [Playwright options] | --browsers [--check]`);
+    console.error(`node scripts/run-tests.mjs <${[...Object.keys(RUNS), "app", "feature"].join("|")}> [Playwright options] | --browsers [--check]`);
     process.exit(1);
   }
   // Without a failed test, --last-failed would run every test.

@@ -13,21 +13,23 @@ the checks are what they see — nothing else.
 
 ```ts
 import { expect, test } from "src/fixtures/shop/test";
-import { severity } from "src/reporting/severity";
+import { answerOf } from "src/assertions/shared/http";
 
 test.describe("Account — Addresses (API)", () => {
-  test("Adds a delivery address", { tag: ["@api", "@regression"], annotation: severity.critical }, async ({ addresses, cleanup }) => {
+  test("Adds a delivery address", { tag: ["@regression"] }, async ({ addresses, cleanup }) => {
     const payload = addressBuilder.build();
 
     const id = await test.step("Add the address", async () => {
-      const created = await expectJson(addresses.create(payload), 201);
-      cleanup.add(() => addresses.remove(created.id));
-      return created.id;
+      const created = await answerOf(addresses.create(payload));
+      expect(created.status, created.says).toBe(201);
+      cleanup.undo(addresses.createUndo(created.body.id));
+      return created.body.id;
     });
 
     await test.step("Verify it reads back as saved", async () => {
-      const saved = await expectJson(addresses.get(id));
-      expect(saved, "Delivery address").toEqual(expect.objectContaining({ city: payload.city, isDefault: false }));
+      const saved = await answerOf(addresses.get(id));
+      expect(saved.status, saved.says).toBe(200);
+      expect(saved.body, "Delivery address").toEqual(expect.objectContaining({ city: payload.city, isDefault: false }));
     });
   });
 });
@@ -110,7 +112,7 @@ await test.step("Open the delivery details and verify them", async () => {
 
 `expect(x, "<what a person calls it on screen>")` on every locator, page or body check — the report leads
 with the name (`Add address button / Expected: … / Received: …`). Noun phrases, never personal data.
-`expectJson` / `expectStatus` already name the endpoint.
+An answer's check takes `answer.says` as its name — it names the endpoint (`code.md` §Checks in the step).
 
 ## One step proves one thing — once
 
@@ -132,9 +134,10 @@ with the name (`Add address button / Expected: … / Received: …`). Noun phras
 
 ## Tags and annotations — on each test
 
-`{ tag: ["@<layer>", "@regression"], annotation: severity.<critical|major|minor> }`
+`{ tag: ["@regression"], annotation: tms(101) }` — a tag says only **when** a test runs.
 
-- Exactly one layer tag, by the folder: `@api`, `@ui` or `@e2e` (an E2E spec is never `@ui`).
+- No layer tag: the folder `tests/<layer>/` says it (the gate warns on `@api` / `@ui` / `@e2e` in a spec
+  being written). Tags on a `describe` reach its tests.
 - `@regression` on every feature test (all of `tests/api`, `tests/ui`, `tests/e2e`), each test on its own —
   or quarantine `@wip` / `@flaky` with its reason comment (`code.md` §Flaky tests). Without one a test never
   runs in `test:regression`.
@@ -143,10 +146,11 @@ with the name (`Add address button / Expected: … / Received: …`). Noun phras
 - Any other tag is registered in the map's §Allowed tags with its "apply when" before a spec uses it — the
   registry lives there (`@visual`, `@cross-browser`, `@responsive` are). No feature, area, browser, engine or
   device tags: the folder carries the feature, Playwright projects carry the browser.
-- Severity comes from the plan's case (`src/reporting/severity.ts`), never redeclared in a spec.
+- No severity on the test: the report reads it from the plan scenario whose heading is the test's title (a
+  journey's from its journey plan). An older `annotation: severity.<…>` still wins until the test is changed.
 - A case link: `const tms = caseLinks(<folder>)` once per spec from the app's `test.ts` (the folder only when
-  the case link has `{folder}`), then `annotation: [severity.major, tms(101)]` — one `tms(…)` per merged
-  case; the URL is built from the map, never spelled in a spec.
+  the case link has `{folder}`), then `annotation: tms(101)` — one `tms(…)` per merged case
+  (`[tms(101), tms(102)]`); the URL is built from the map, never spelled in a spec.
 - A lock: `lock: "<name>"` (§Isolation).
 
 ## Switched off or failing on purpose
@@ -175,7 +179,7 @@ with the name (`Add address button / Expected: … / Received: …`). Noun phras
   Playwright never runs those at once — across files, workers and projects; the rest stays parallel:
 
   ```ts
-  test("Collapsing the filter panel is remembered", { tag: ["@ui", "@regression"], lock: "order-filter-panel" }, async ({ ordersPage }) => { … });
+  test("Collapsing the filter panel is remembered", { tag: ["@regression"], lock: "order-filter-panel" }, async ({ ordersPage }) => { … });
   test.describe("Order board settings (UI)", { lock: "board-settings" }, () => { … });
   ```
 
@@ -213,7 +217,7 @@ in the app's ```auth block.
 ## E2E specs and several roles
 
 - 3–6 steps in a manual tester's order; the journey stays visible in the spec — never a `runWholeFlow()`, a
-  fixture, hook or Page Object method doing it. Tags `@e2e` + `@regression`.
+  fixture, hook or Page Object method doing it. Tag `@regression`.
 - API and fixtures only create preconditions and clean up (`Setup:` / `Cleanup:` steps, or the route's one
   `read`) — never instead of a UI step, no full contract checks, no mocked responses; the action's answer
   through `answerTo` as in a UI test. Reuse the area's Page Objects; explore live any screen they do not cover.
@@ -224,7 +228,7 @@ in the app's ```auth block.
   project's `locale` and `timezoneId` (the app's, as `page` has them):
 
 ```ts
-test("A customer places an order, a manager approves it", { tag: ["@e2e", "@regression"] }, async ({ browser, platform, locale, timezoneId }) => {
+test("A customer places an order, a manager approves it", { tag: ["@regression"] }, async ({ browser, platform, locale, timezoneId }) => {
   const customer = await browser.newContext({ locale, timezoneId, storageState: await browserSession(browser, { platform, role: "customer" }) });
   const manager = await browser.newContext({ locale, timezoneId, storageState: await browserSession(browser, { platform, role: "manager" }) });
   try {
@@ -238,9 +242,11 @@ test("A customer places an order, a manager approves it", { tag: ["@e2e", "@regr
 });
 ```
 
+An action's answer on another role's page: `answerToOn(<that page>)` — `answerTo` hears only the test's own page.
+
 ## Visual checkpoints — `@visual`
 
-- A UI test comparing a screenshot (`toHaveScreenshot`) is tagged `["@ui", "@visual", "@regression"]`
+- A UI test comparing a screenshot (`toHaveScreenshot`) is tagged `["@visual", "@regression"]`
   (never `@smoke` — screenshots are environment-sensitive, `plans.md` §Smoke).
   Only where appearance matters in a stable state (forms, dialogs, empty, error or confirmation states,
   layout-critical blocks) — never for timestamps, random or user-generated data, ads, animations, videos,

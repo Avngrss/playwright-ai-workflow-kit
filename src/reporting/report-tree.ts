@@ -79,13 +79,38 @@ function groupingOf(file: string, app?: string, tags: readonly string[] = []): R
 }
 
 /**
- * The case's Severity from the plan — `{ annotation: { type: "severity", description: "critical" |
- * "major" | "minor" } }` ("major" is Allure's "normal"); tests without it fall back to the tag.
+ * The case's Severity as its plan states it — the scenario whose heading is the test's title
+ * (`### 2. TC-101 · S2 · <what it proves>` ↔ test "TC-101 · S2 · <what it proves>"), its `Severity:` line.
+ * A test carries no severity of its own: the plan is the one place it is decided.
  */
-function severityOf(annotations: Array<{ type: string; description?: string }>, tags: readonly string[]): string | undefined {
+function severityFromPlan(file: string, title?: string): string | undefined {
+  if (!title) return undefined;
+  const segments = file.split(path.sep);
+  const testsIndex = segments.lastIndexOf("tests");
+  const [layer, platform, area, feature] = testsIndex === -1 ? [] : segments.slice(testsIndex + 1);
+  if (!feature || layer === "smoke") return undefined;
+  // A journey's plan is its own: tests/e2e/<app>/<area>/<name>.e2e.spec.ts ↔ specs/e2e/<app>/<area>/<name>.md.
+  const plan =
+    layer === "e2e"
+      ? path.join(PROJECT_ROOT, "specs", "e2e", platform, area, `${feature.replace(/\.e2e\.spec\.ts$/, "")}.md`)
+      : path.join(PROJECT_ROOT, "specs", platform, area, feature, `${feature}.md`);
+  if (!fs.existsSync(plan)) return undefined;
+  const blocks = fs.readFileSync(plan, "utf8").replace(/\r\n/g, "\n").split(/^### /m).slice(1);
+  const block = blocks.find((text) => (text.split("\n", 1)[0] ?? "").replace(/^\d+\.\s*/, "").trim() === title.trim());
+  const severity = block && /Severity:\s*(Critical|Major|Minor)\b/.exec(block)?.[1];
+  return severity ? { Critical: "critical", Major: "normal", Minor: "minor" }[severity] : undefined;
+}
+
+/**
+ * A test's severity in the report: from its plan (above); an older test may still declare
+ * `{ type: "severity", description: … }` ("major" is Allure's "normal"); else the tag decides.
+ */
+function severityOf(file: string, title: string | undefined, annotations: Array<{ type: string; description?: string }>, tags: readonly string[]): string | undefined {
   const declared = annotations.find((annotation) => annotation.type === "severity")?.description?.toLowerCase();
   if (declared === "critical" || declared === "minor") return declared;
   if (declared === "major" || declared === "normal") return "normal";
+  const planned = severityFromPlan(file, title);
+  if (planned) return planned;
   if (tags.includes("@smoke")) return "critical";
   if (tags.includes("@regression")) return "normal";
   return undefined;
@@ -101,8 +126,9 @@ export function reportLabels(
   annotations: Array<{ type: string; description?: string }>,
   tags: readonly string[],
   platform?: string,
+  title?: string,
 ): Array<{ name: string; value: string }> {
-  const labels = Object.entries({ ...groupingOf(file, platform, tags), severity: severityOf(annotations, tags) })
+  const labels = Object.entries({ ...groupingOf(file, platform, tags), severity: severityOf(file, title, annotations, tags) })
     .filter((entry): entry is [string, string] => Boolean(entry[1]))
     .map(([name, value]) => ({ name, value }));
   if (!platform) return labels;

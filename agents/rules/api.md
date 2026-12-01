@@ -1,5 +1,5 @@
 ---
-description: API tests and clients — bound clients per API area, what a client holds (answer schemas, the answer paths UI tests take), expectJson/expectStatus, what an API scenario is, one primary action per test, never guessing a status, contract drift; answer schemas from the contract (npm run api:types, fieldsOf, where they live, shape vs behaviour); API collections (Bruno) as planning input
+description: API tests and clients — bound clients per API area, what a client holds (answer schemas, the answer paths UI tests take, undo requests), answerOf and the check in the step, what an API scenario is, one primary action per test, never guessing a status, contract drift; answer schemas from the contract (npm run api:types, fieldsOf, where they live, shape vs behaviour); API collections (Bruno) as planning input
 globs: tests/api/**, src/api/**, collections/**
 alwaysApply: false
 ---
@@ -31,6 +31,8 @@ export function addressesApi(request: APIRequestContext, customerId: string, hea
     get: (id: string) => json(request.get(`${base}/${id}`, { headers }), address),
     create: (data: Partial<AddressPayload> = {}) => json(request.post(base, { headers, data: addressBuilder.build(data) }), address),
     remove: (id: string) => request.delete(`${base}/${id}`, { headers }),
+    // what puts a change back, as data (cleanup.undo journals it): no request is sent here
+    createUndo: (id: string): UndoRequest => ({ method: "DELETE", path: `${base}/${id}`, label: `address ${id}` }),
   };
 }
 
@@ -50,12 +52,15 @@ addresses: async ({ apiRequestContext, customerId, authHeaders }, use) => {
   `src/assertions/<app>/`; finding an item on the stand → `src/setup/<app>/`; a payload built from saved values
   → `src/data/builders/<app>/`. The gate warns past ~100 statements of requests (one client per API area) and
   on an export that sends no request.
-- Each endpoint's answer is declared with its schema, `json(…, schema)` (§Response schemas); `expectJson`
-  infers the body — specs never write `expectJson<T>(…)`.
+- Each endpoint's answer is declared with its schema, `json(…, schema)` (§Response schemas); `answerOf`
+  infers the body — specs never write `answerOf<T>(…)`.
 - **Answer paths**: beside its calls, a client declares each request the page sends whose answer a UI or E2E
   scenario takes as truth — `answerPath("<METHOD>", <path>, schema)`, matched by method and the end of the
   request's path — so a spec names no method, path or body type; a GET and a POST to one address are two.
 - Clients fill default request bodies from the builder; tests pass only the fields under test.
+- **Undo requests**: beside a call that creates or changes, the client builds the request that puts it back as
+  data — `createUndo(id)`, `updateUndo(id, before)` returning an `UndoRequest` (`src/setup/undo-journal.ts`) —
+  which the test hands to `cleanup.undo` (`data-and-fixtures.md` §Nothing stays on the stand).
 - Clients never check (no `expect`, no schema assertion), never hide prerequisite data, a sign-in or a
   business workflow behind one name (`createUserAndVerify` is wrong), never read `process.env` or hold
   credentials.
@@ -67,8 +72,10 @@ addresses: async ({ apiRequestContext, customerId, authHeaders }, use) => {
   the data". Its route names the fields to check; a `check: <rule>` route calls that rule on the answer.
 - One primary API action per test; setup and cleanup calls are fine and stay visibly setup. Several business
   actions in one test only when the workflow itself is the case, named so.
-- HTTP checks in one line: `expectJson(response, 201)` asserts the status (200 by default) and returns the
-  body; `expectStatus(response, 204)` for unread bodies. Never `expect(res.status())` + `res.json()` + checks.
+- HTTP checks in the step: `const order = await answerOf(orders.create(payload))` reads `{ status, body, says }`
+  without judging, then `expect(order.status, order.says).toBe(201)` and checks of `order.body` (`code.md`
+  §Checks in the step). Never `expect(res.status())` + `res.json()` + checks; the older `expectJson` /
+  `expectStatus` stay only in older tests.
 - Check the case's essential fields with real expected values (`code.md` §Checks; a rejection:
   `specs.md` §One step proves one thing).
 
@@ -90,12 +97,12 @@ its tests read, typed from the app's contract. No schema-only tests — the sche
 - **A schema holds only the fields the tests read**, tied to that type, beside its call in the client of the API
   area: `const order = fieldsOf<components["schemas"]["Order"]>()({ id: z.string(), total: z.number().nullable() })`,
   passed to ``json(request.get(`orders/${id}`, { headers }), order)`` — or to `answerPath("GET", …, order)` for
-  an answer the page receives. The body's type is the schema's (`expectJson` infers it — no parallel interface,
+  an answer the page receives. The body's type is the schema's (`answerOf` infers it — no parallel interface,
   no `json<T>` beside it); a field a test starts reading joins the schema. A field the contract does not have,
   or allows other values for, fails `npm run typecheck` at the schema.
-- **At run time** `expectJson` / `expectAnswer` check a success answer by its schema: a field missing or retyped
-  fails at the request and names the field ("a field the tests read is missing or retyped"), which the run
-  summary reads as `API changed` — refresh the plan, not a heal; a field the answer adds passes.
+- **At run time** `answerOf` (and the older `expectJson` / `expectAnswer`) reads a success answer by its
+  schema: a field missing or retyped fails at the request and names the field ("a field the tests read is
+  missing or retyped"), which the run summary reads as `API changed` — refresh the plan, not a heal; a field the answer adds passes.
 - **No readable contract** → a plain `z.object({ … })`, the same way. An app whose clients predate its types
   (`json<T>(…)`, no `contract.client.ts`) keeps that form in new calls until `npm run api:types` has run for
   it — moving all its clients is a change of its own, never inside a case.

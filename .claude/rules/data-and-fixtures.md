@@ -46,7 +46,7 @@ it **provides**: `catalogPage`, `orders`, `disposableAddress`.
 3. fixture teardown — a reusable create + delete pair, runs even on failure
 4. a `src/setup/<app>/` helper called from a fixture or the spec
 5. `beforeEach` — shared read-only context only: open the page and wait for its loaded marker
-6. `cleanup.add(…)` right after a create, in the spec
+6. `cleanup.undo(<client>.…Undo(…))` right after a create or change, in the spec
 7. `afterEach` — rare, idempotent cleanup that fixture teardown cannot own
 8. `beforeAll`/`afterAll` — almost never; only with `mode: "serial"`, one-time read-only bootstrap
 9. `globalSetup`/`globalTeardown` — infrastructure only (the template's sweep)
@@ -76,14 +76,16 @@ file for its kind? Would a second spec use it? Any unclear answer → no fixture
 
 ```ts
 disposableAddress: async ({ addresses }, use) => {
-  const created = await expectJson(addresses.create(addressBuilder.build()), 201);
-  await use(created);
-  await addresses.remove(created.id); // runs even if the test failed
+  const created = await answerOf(addresses.create(addressBuilder.build()));
+  expect(created.status, created.says).toBe(201);
+  cleanup.undo(addresses.createUndo(created.body.id)); // on disk before the test runs; sent even if it failed
+  await use(created.body);
 },
 ```
 
-- Teardown stays thin and idempotent. Every `disposable…` fixture ships its `src/data/sweeps.ts` entry in the
-  same change, naming the fixture in a comment; every entry says `platform: "<app>"`.
+- Teardown stays thin and idempotent. Every `disposable…` fixture registers its undo with `cleanup.undo` or has a
+  `src/data/sweeps.ts` entry naming it in a comment (the gate fails one with neither); every entry says
+  `platform: "<app>"`.
 - What two or more tests stand on (an item found on the stand, an object prepared for them) is an app fixture
   named after what it is — in `data.fixture.ts`, or in `pages.fixture.ts` when it is made through the page (a
   `UI setup`: the data fixtures cannot see Page Objects); the lookup stays a function in `src/setup/<app>/`
@@ -110,7 +112,9 @@ disposableAddress: async ({ addresses }, use) => {
 src/data/builders/<app>/*.builder.ts              valid structured payloads or form values, one per layer
 src/data/generators/<app|shared>/*.generator.ts   unique primitives: name, email, id, date
 src/data/datasets/<app|shared>/*.dataset.ts       constants, invalid and boundary values
-src/data/sweeps.ts                                what the sweep removes after an interrupted run
+src/data/datasets/<app>/<feature>.baseline.ts     a baseline period's signed-off figures (§A baseline period)
+src/data/sweeps.ts                                the marker sweep: what no undo journal knows
+src/data/baseline.ts                              baseline() — what a baseline period is written with
 ```
 
 - Created on a feature's first real need, never speculatively. `shared/` holds what no app owns (a unique
@@ -128,8 +132,11 @@ src/data/sweeps.ts                                what the sweep removes after a
 - **Generator**: unique or formatted primitives only — never a domain object, `process.env` or a check. It
   puts the **`AQA` marker** at the start of every name or text a test creates.
 - No random or time-based values inline in specs or Page Objects (`Date.now`, `Math.random`) — a generator.
-  `@faker-js/faker` only for a confirmed need for realistic data. Generated emails use a non-routable domain
-  (`example.test`); never data that could reach a real person, phone or payment system.
+  `@faker-js/faker` only for a confirmed need for realistic data. A generated email is always
+  `aqa-<random>@example.test`; never data that could reach a real person, phone or payment system.
+- **No real person's details** in a dataset, builder or spec: no real name, email or account id.
+- **The signed-in account's ids come from a fixture** at run time (`customerId`) — never written in a spec,
+  title, annotation, log or message, and never a check's expected value (a failure would print them).
 
 ```ts
 const address = addressBuilder.build({ city: "Berlin" });                                   // good
@@ -160,26 +167,45 @@ Then take the first source that fits:
 |---|---|---|
 | `none` | nothing needs to exist (a form, a page, a rejected request) | — |
 | `stand` | what the case needs already exists | read live at run time; never "the account has N items" |
+| `baseline period` | figures the app computes from stand data people decide on (a report's totals, a dashboard's counts, durations) — over a closed past period | the period's signed-off figures, checked exactly (`has:`) — §A baseline period |
 | `API setup` | it must be created and an endpoint exists | fast, stable; the UI create flow gets its own UI case |
 | `UI setup` | it must be created, no endpoint or no access; or it lives only in the browser | slower, honest |
 | `mocked` | the state cannot be reached honestly (an empty list on a shared account, a server error, 500 items) | tests how the UI shows the state; the title says what is shown |
 
-- `mocked`: UI specs only, only the response the screen renders — never in API or E2E, never the response of
-  the action under test, never inside a Page Object, component or client. `page.route` sits in the spec under
+- `mocked`: UI specs only, only the response the screen renders — never in API or E2E, never a success answer
+  of the action under test (a mocked "saved" proves nothing; its failure — a 500, then the error and Retry — is
+  a case of its own), never inside a Page Object, component or client. `page.route` sits in the spec under
   `// mocked: <why the real state is unreachable>`; it matches the real request path as seen live, as a
   RegExp (`/\/api\/orders(\?|$)/` — a glob's `*` stops at `/`), and the test proves the route was hit (the
   handler counts its calls, checked after the action).
-- One source per case; needing two means two concerns — split the case or say why.
+- **A mocked failure looks like the real one**: a server error is a 500 (or the status the case names), never
+  a 503 (the client may retry it); a lost connection is `route.abort()`, never `setOffline` or throttling (the
+  page may queue the save). A "saving…" state holds the real request until its check is done, then releases
+  it; a request still held when the test ends is aborted, never released.
+- One source per case; needing two means two concerns — split the case or say why. One named exception
+  needs no reason: real data with one load failed on purpose, then Retry, then the real rows shown.
 
 ## Nothing stays on the stand
 
-1. The test removes what it creates: `cleanup.add(() => orders.remove(id))` right after the create, or a
-   disposable fixture's teardown — both run on failure too. No `let id; try { … } finally { … }` for data.
-2. It carries the `AQA` marker.
-3. The sweep catches the rest: `src/data/sweeps.ts` entries (list path, `isLeftover` by the marker, delete
-   path, `platform`) run before and after every Playwright run, for that run's apps only; `npm run
-   data:sweep` alone. Give every entry its `createdAt` (a field of the entity, or `timeInMarker(name)`): an
-   entity younger than 30 minutes is kept — another run may be using it.
+1. The test puts back what it creates or changes: `cleanup.undo(orders.createUndo(id))`,
+   `cleanup.undo(profiles.updateUndo(id, before))` right after the change. The client builds that request as
+   data (`UndoRequest`: method, path, body, label — no request sent); `cleanup.undo` writes it to
+   `state/undo-journal/` (secrets kept by their `.env` name) before the test goes on, and sends it after the
+   test as its role (or `{ as }`), newest first, also on failure. `cleanup.add(() => …)` only for what lives
+   in this run (a tab, a route) — the gate warns on one that changes the stand. No `let id; try { … } finally
+   { … }` for data.
+2. An undo that throws, answers 300 or more (404 aside — already gone) or takes over 10 s (40 s for all of a
+   test's) is reported as `cleanup-failed` and left to the sweep — never a red test.
+3. It carries the `AQA` marker.
+4. The sweep catches the rest, before and after every Playwright run (`npm run data:sweep` alone), for that
+   run's apps only: first the undos the journal still holds — any app, nested entities and settings alike,
+   newest first, nothing to configure — then the optional `src/data/sweeps.ts` entries (list path,
+   `isLeftover` by the marker, delete path, `platform`) for data no journal knows. Kept: an undo younger than
+   30 minutes or of a process still running, and an entity whose entry's `createdAt` (a field, or
+   `timeInMarker(name)`) is that young — another run may be using it. An undo the stand keeps refusing is
+   given up after 3 sweeps or once a day old, said once in the sweep log; a PUT/PATCH over a day old is
+   given up unsent (it would undo later changes). The CI templates do not keep `state/`
+   between jobs: a CI job cut short falls back to the marker sweep.
 
 Never assume a shared account's state: an empty state or an exact count is `mocked` (UI), a persona the map
 guarantees empty, or *Not now* `Blocked`. Count relative to what the test created ("one more than before").
@@ -200,7 +226,29 @@ guarantees empty, or *Not now* `Blocked`. Count relative to what the test create
 - "Any fitting item will do" → search once per worker: `oncePerWorker(key, find)` (`src/setup/once.ts`),
   never a whole-stand scan in every test.
 - What a test changes, in order of choice: data it creates itself → an item kept for the tests alone → a real
-  stand item, registered with its lock (`specs.md` §Isolation).
+  stand item, registered with its lock (`specs.md` §Isolation). **A changed setting is put back**: putting it
+  back is registered with `cleanup.undo(<client>.updateUndo(id, before))` right after the change, under that
+  item's lock.
+
+## A baseline period
+
+Figures the app computes from stand data — a report's totals, a dashboard's counts, a duration — are checked at
+best by adding up (`consistency`, `plans.md` §Routes "How strongly"): a rule wrong the same way in parts and total
+passes. A closed past period whose figures no longer change gives them a known value — `exact`:
+1. **Pick** a period that ended before today, small enough to check by hand (tens of orders, not thousands), on an
+   item nobody changes back in time; `Data:` names it (`baseline period — the kept shop, March 2026`).
+2. **Check** each figure against something other than the app — the source system, a count by hand of the rows it
+   is made of. The agent lays the app's figures beside that evidence; the user decides and signs off. A figure only
+   the app knows stays a `consistency` check — never the app's own answer copied as truth.
+3. **Keep** them in `src/data/datasets/<app>/<feature>.baseline.ts` through `baseline({ scope, period: { from, to },
+   signedOff: { on, by, how }, values })` of `src/data/baseline.ts` (`by` a role, never a name; `how` what they were
+   checked against). `qa:gate` fails one without its full sign-off or with a period not yet closed. The test asks the
+   app for that period and expects `has: <its values>`.
+4. **When it fails**: the app changed how it counts (a ticket → a refresh: new figures signed off again, the reason
+   in the plan's Change log), the stand's history changed (a late sync, a reset → stand data: `expectStandData`), or
+   a bug. A value never changes to turn a test green.
+
+Not the visual baseline (a screenshot's approved image): always say "baseline period".
 
 ## Facts only another system knows
 

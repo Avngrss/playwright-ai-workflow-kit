@@ -3,7 +3,7 @@ import { readMap } from "../setup/map-block";
 export type CaseLink = { type: "tms"; description: string };
 
 /**
- * A test's link to its manual case — `annotation: [severity.major, tms(101)]` — built from the
+ * A test's link to its manual case — `annotation: tms(101)` — built from the
  * app's case link in specs/project-map.md §Test cases (TMS) (`- case link <app>: <URL with {id}>`,
  * and `{folder}` when the TMS needs it), so no spec spells a case URL. A spec takes it once from its
  * app's test.ts: `const tms = caseLinks(12)` — the folder only when the link has `{folder}`.

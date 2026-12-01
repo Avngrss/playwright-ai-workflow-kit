@@ -40,7 +40,9 @@ Every log, report, trace, screenshot and video is assumed shared: prevention fir
 - Screenshots and videos are not scrubbed: when the case allows, check before navigating to a screen full of
   generated personal data and note the risk in the plan for sign-in and form flows; never weaken a check to
   avoid a capture. Visual baselines mask secrets and generated identities (`specs.md`).
-- Generated data uses non-routable domains (`example.test`). Redaction beyond `maskSecrets` → `src/security/`,
+- Generated emails are `aqa-<random>@example.test`; no real person's name, email or account id anywhere in the
+  suite; the signed-in account's ids come from a fixture — never in a spec, title or expected value
+  (`data-and-fixtures.md` §Where data lives). Redaction beyond `maskSecrets` → `src/security/`,
   field names from the contract or plan, never guessed. Reports, traces and videos have restricted access.
 
 ## Quality gate

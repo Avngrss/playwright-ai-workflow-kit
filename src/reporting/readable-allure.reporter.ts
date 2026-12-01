@@ -177,6 +177,11 @@ export default class ReadableAllureReporter extends AllureReporter {
   private readonly failures = new Map<string, Omit<RunEntry, "test" | "outcome" | "leftover">>();
   /** Tests whose registered undo failed (the cleanup fixture) — their data may be left on the stand. */
   private readonly leftovers = new Set<string>();
+  /**
+   * Test ends still reading what they need (a 404 asks the app's contract whether the path still exists): Playwright
+   * does not wait for them, so the run's end does — a test ending last is never left out of the report.
+   */
+  private readonly ending = new Set<Promise<void>>();
   /** The test home — where its config lives, whatever folder the run was started from. */
   private home = process.cwd();
 
@@ -212,11 +217,12 @@ export default class ReadableAllureReporter extends AllureReporter {
     };
   }
 
-  onTestBegin(test: TestCase): void {
+  onTestBegin(test: TestCase, result?: TestResult): void {
     const all = [...test.annotations];
     test.annotations.splice(0, all.length, ...all.filter((annotation) => !OWN_ANNOTATIONS.has(annotation.type)));
     try {
-      super.onTestBegin(test);
+      // allure-playwright up to 3.13 takes the test alone, from 3.14 its result too: both get what they read.
+      (super.onTestBegin as (test: TestCase, result?: TestResult) => void).call(this, test, result);
     } finally {
       test.annotations.splice(0, test.annotations.length, ...all);
     }
@@ -234,6 +240,16 @@ export default class ReadableAllureReporter extends AllureReporter {
   }
 
   async onTestEnd(test: TestCase, result: TestResult): Promise<void> {
+    const ended = this.endTest(test, result);
+    this.ending.add(ended);
+    try {
+      await ended;
+    } finally {
+      this.ending.delete(ended);
+    }
+  }
+
+  private async endTest(test: TestCase, result: TestResult): Promise<void> {
     this.tests.set(test.id, test);
     const note = (type: string) => result.annotations.find((annotation) => annotation.type === type)?.description;
     const knownBug: KnownBug | undefined = note("known-bug") ? JSON.parse(note("known-bug") as string) : undefined;
@@ -273,7 +289,7 @@ export default class ReadableAllureReporter extends AllureReporter {
 
     const uuid = (this as unknown as AllureInternals).allureResultsUuids?.get(test.id);
     if (uuid) {
-      this.treeLabels.set(uuid, reportLabels(test.location.file, test.annotations, test.tags, platform));
+      this.treeLabels.set(uuid, reportLabels(test.location.file, test.annotations, test.tags, platform, test.title));
       this.shown.set(uuid, {
         status: failure ? (failure.explained.cause === "known bug" ? "skipped" : "failed") : undefined,
         cause: failure?.explained.cause,
@@ -297,6 +313,7 @@ export default class ReadableAllureReporter extends AllureReporter {
   }
 
   async onEnd(): Promise<void> {
+    await Promise.allSettled([...this.ending]);
     await super.onEnd();
     const entries: RunEntry[] = [...this.tests.values()].map((test) => ({
       test,

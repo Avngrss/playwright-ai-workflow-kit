@@ -12,7 +12,7 @@ const PATTERN_RULES = [
   { in: ["specs"], forbid: /waitForTimeout\s*\(/, says: "waits a fixed time (waitForTimeout) — wait for a state: a locator, a response, a URL" },
   // A check: expect(…), an expect… helper, an answer taken through answerTo (it checks inside), or a
   // rule of the app's assertions (a `check:` rule named after what it proves, `paidAsInBilling`).
-  { in: ["specs"], require: /\bexpect\w*\s*\(|\banswers?To\(|from\s+["'][^"']*\/assertions\//, says: "checks nothing — add expect(…), an assertion helper (expectJson, expectSignedIn, …) or an app's rule from src/assertions/<app>/" },
+  { in: ["specs"], require: /\bexpect\w*(?:\.poll)?\s*\(|\banswers?To\(|from\s+["'][^"']*\/assertions\//, says: "checks nothing — add expect(…) in the step, on what a reader returns (answerOf, signedIn, toastWith) or what an app's rule from src/assertions/<app>/ finds" },
   { in: ["ui", "e2e", "smoke"], require: /\btest\.step\(/, says: "has no test.step() — the report shows a browser test as the steps a person takes" },
   { in: ["specs"], forbid: /import\s*{[^}]*\btest\b[^}]*}\s*from\s*["']@playwright\/test["']/, says: 'imports test from @playwright/test — import { test, expect } from "src/fixtures/<app>/test" (the app of its folder)' },
   // E2E may: a second role's browser context has its own page (agents/rules/specs.md).
@@ -26,6 +26,7 @@ const PATTERN_RULES = [
   // A test switched off says why; a known bug is marked with its ticket, so the report links it and says when it looks fixed.
   { in: ["specs"], forbid: /\btest\.fail\(/, says: 'marks a known bug in the test\'s code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), "A bug confirmed by hand")' },
   { in: ["specs"], forbid: /\btest\.(skip|fixme)\(\s*(true\s*)?\)/, says: 'switches a test off without a reason — test.skip(condition, "<why>"); a known bug is a row of specs/known-bugs.md, an unstable test @flaky' },
+  { in: ["specs"], code: true, forbid: /\btest(?:\.describe)?(?:\.serial|\.parallel)?\.only\s*\(|\btest\.step\.skip\s*\(/, says: "focuses or skips part of the suite (.only, test.step.skip) — a focused or skipped test passes without running as written; run one test with --grep or its file:line" },
   // An app under a path (https://host/shop) keeps it only with a relative address (src/setup/platforms.ts urlOf).
   { in: ["specs", "uiModels"], forbid: /\.goto\(\s*["'`]\//, says: 'opens an address from the host\'s root (goto("/…")) — an app under a path loses it: goto("./"), goto("orders/42")' },
 

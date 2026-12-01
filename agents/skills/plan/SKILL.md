@@ -56,6 +56,9 @@ formula, §18 a TMS case split into scenarios), `01-workflow.md` (asking, the TM
    noticed; `area` groups siblings — an existing area clearly holding them → ask "1. <area> · 2. New area". An
    existing feature folder clearly the same feature → ask which is meant, never a near-duplicate.
 7. The plan file exists → §3, never straight to code.
+8. **Branch** — before the first file, as `01-workflow.md` §A branch before the first file says.
+9. **A big source is planned in parts** (`plans.md` §A big source in parts) — more than about 8 cases is split
+   before any case is drafted; this pass plans part 1 only, the later parts wait as *Not now* `Part <n>` lines.
 
 ## 2. Gates — before any case is drafted
 
@@ -93,9 +96,11 @@ TMS cases pasted for an existing plan, or its TMS folder changed: the plan and t
    plan-only";
 4. one `## Change log` line; then step 4 above, or the confirm (§8).
 
-### One or two cases of a planned feature
+### One or two cases of a planned feature, or its next part
 
-Adding, unblocking or reworking one or two cases, no change named — **read only**: §1 steps 1 and 7, the plan; §4
+Adding, unblocking or reworking one or two cases, no change named, or the next part of a feature planned in parts
+(its *Not now* `Part <n>` line: that part's cases, up to 8, its line removed, a `## Change log` line naming the
+part) — **read only**: §1 steps 1, 7 and 8, the plan; §4
 for the case's source and §4.5; §5 with what the case meets; §6 Whole case (the rating only for a case with no TMS
 priority); §8. Not read: the stability gate, the owner check (unless the run is limited), §6 Smoke. A case leaving
 *Not now* becomes a new block; its *Not now* line, the `## Owners` count, the briefs' and the map's lock lines it
@@ -177,7 +182,9 @@ lacks.
 
 Confirm every candidate on the stand before it gets a status — a targeted confirm/refute pass, not exploration
 (`plans.md` §Sources of truth), with the tool `live-app.md` names for it (the MCP explores, the saved-session
-script checks). Record as you go what `plans.md` §Sources of truth asks — each action's requests (the evidence
+script checks). **One walk:** read the screen map first (`live-app.md` §The screen map) and add to it, in the same
+pass, the elements each case's steps touch and the requests read on each screen — implement writes from it, never a
+second walk; no headers, tokens or personal data in it; test ids missing there → the UI brief's `Test ids:`. Record as you go what `plans.md` §Sources of truth asks — each action's requests (the evidence
 of §6), the exact messages (the brief's `Messages:`), a lock (registered in the map, the setup skill §5; the
 brief's `Locks:`), an app-wide overlay or spinner (the map's ```app-wide block, said in one line) — and the probe
 of `live-app.md` §Browsers, phone, screenshots on each UI screen (the evidence for §6).
@@ -191,7 +198,10 @@ Try every case's `Data:` and `Preconditions:` now, before the confirm table (`da
 - `UI setup` — the probe that answers a request (none for state only the browser keeps); a probe that changes
   something kept or shared → all such probes in one question first (`live-app.md` §Probes);
 - removal is tried with the create; what cannot be removed is the finding: ask "1. Keep one object made once for the
-  tests (named in the plan and the map) · 2. Block the case".
+  tests (named in the plan and the map) · 2. Block the case";
+- an approved kept item (a test shop, its data, an account's role in it) is made right after the answer, before the
+  cases it serves are drafted, so their routes are tried on it now — never "made at implement"; in a plan in parts,
+  by the first part that needs it.
 
 ### What the tests can neither read nor make
 
@@ -226,7 +236,8 @@ stated)`, `GET /api/shops as manager (2 shops, none closed)`, `kept team offered
 ## 6. Rating, whole case, smoke
 
 Read the app's other plans (`specs/<app>/**`) first, then rate every candidate (`plans.md` §Rating); a case
-without `Why` is not written.
+without `Why` is not written. A P3 case costs nothing more: its *Not now* reason is "P3, low value / low risk" —
+nothing searched, live-checked or drafted for it.
 
 ### Whole case
 
@@ -273,7 +284,8 @@ implement skill §5 and the verify skill §2, §3 per further role, §6.2 **Full
 
 **More than 8 ready scenarios → the plan's independent review first** (`plans.md` §Confirm before any code):
 `/review <plan>` in a new chat, each finding checked against the plan, the cases and the stand, then fixed or
-answered; then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered`.
+answered; then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered`. A part
+of 8 ready scenarios or fewer (§1 step 9) needs none.
 
 `npm run plan:confirm -- <plan>` prints it; show it as `plans.md` §Confirm before any code says, its `<…>` filled.
 **A pass that only changes tests** — the rule's short form; *Not now* there only for a case entering or leaving it.

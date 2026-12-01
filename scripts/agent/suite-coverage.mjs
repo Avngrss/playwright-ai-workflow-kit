@@ -8,8 +8,10 @@
  * two tests prove (written before routing) is `to rework`; a case tests link while its plan keeps it
  * in Not now, or with a scenario no test covers, is `inconsistent`: the plan or the tests are to be
  * fixed (the gate fails it too). A plan with no TMS ids is matched by title (`withoutTms`; its counts,
- * in all and per plan, `withoutTmsSummary` beside `summary`). The
- * suite's own case list is the agent's part (a script cannot call the TMS). Read-only; JSON.
+ * in all and per plan, `withoutTmsSummary` beside `summary`). How strongly each case is proven — `proof`, its
+ * weakest scenario's (`exact` · `invariant` · `consistency` · `structure` · `display`, plans.md §Routes "How
+ * strongly"), `undeclaredRules` the check: rules whose strength its plan does not say — and `proofs`, the automated
+ * cases by proof. The suite's own case list is the agent's part (a script cannot call the TMS). Read-only; JSON.
  *
  *   npm run suite:coverage                 every app
  *   npm run suite:coverage -- --app crm    one app — a TMS suite belongs to one app's TMS project
@@ -24,7 +26,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { keepsOut, readPlans, scenarioOf } from "../gate/plans.mjs";
+import { keepsOut, PROOFS, proofOf, readPlans, scenarioOf, weakestProof } from "../gate/plans.mjs";
 
 const ROOT = process.cwd();
 const read = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -132,12 +134,13 @@ const plans = readPlans(ROOT, onlyApp);
 const unreadable = plans.flatMap(({ plan, unreadable: lines }) => lines.map((line) => ({ plan, line })));
 for (const { plan, cases: planned, notNow } of plans) {
   // A plan written before routing has no `Route:` lines: no routes, the scenario from its title.
-  for (const { ids, title, scenario = scenarioOf(title), level, status, needs, routes = [] } of planned) {
+  for (const block of planned) {
+    const { ids, title, scenario = scenarioOf(title), level, status, needs, routes = [] } = block;
     for (const id of ids) {
       entry(id).plan ??= { plan, title, status };
       entry(id).planned = true;
       entry(id).needs ??= needs;
-      if (routes.length) entry(id).scenarios.push({ scenario, title, owner: level, status, route: routes.map(({ line }) => line).join(" | ") });
+      if (routes.length) entry(id).scenarios.push({ scenario, title, owner: level, status, route: routes.map(({ line }) => line).join(" | "), ...proofOf(block) });
     }
   }
   for (const line of notNow) {
@@ -159,6 +162,8 @@ for (const { plan, cases: planned, notNow } of plans) {
 //    inconsistent  — tests link it while its plan keeps it in Not now, a scenario has no test, or a
 //                    test sits outside its scenario's owner (`missing`): the gate fails it too.
 const summary = { automated: 0, "to rework": 0, "not automated": 0, inconsistent: 0 };
+// The automated cases by how strongly they are proven, strongest first.
+const proofs = Object.fromEntries([...PROOFS].reverse().map((proof) => [proof, 0]));
 for (const known of Object.values(cases)) {
   const layers = [...new Set(known.tests.map((test) => test.layer))];
   known.layers = layers;
@@ -187,6 +192,12 @@ for (const known of Object.values(cases)) {
         ? "to rework"
         : "automated";
   summary[known.coverage]++;
+  // How strongly it is proven: its weakest ready scenario (plans.md §Routes "How strongly").
+  const proven = ready.length ? ready : known.scenarios;
+  known.proof = weakestProof(proven.map(({ proof }) => proof));
+  const undeclared = [...new Set(proven.flatMap(({ undeclared: names }) => names ?? []))];
+  if (undeclared.length) known.undeclaredRules = undeclared;
+  if (known.coverage === "automated" && known.proof) proofs[known.proof]++;
 }
 
 // 5. Plans written from requirements (no TMS ids): each ready scenario matched to its test by title,
@@ -198,11 +209,14 @@ for (const { plan, app, cases: planned, notNow } of plans) {
     const tests = [...everyTest.values()].filter((test) => test.app === app && test.title === entry.title);
     const ran = tests.map((test) => lastRunOf(test)?.status ?? "not run");
     const rework = [...(tests.length > 1 ? ["tested twice"] : []), ...(tests.length && !entry.routes.length ? ["not routed"] : [])];
+    const { proof, undeclared } = proofOf(entry);
     withoutTms.push({
       plan,
       title: entry.title,
       owner: entry.level,
       status: entry.status,
+      proof,
+      ...(undeclared.length ? { undeclaredRules: undeclared } : {}),
       tests: tests.map((test) => ({ title: test.title, layer: test.layer, file: test.file, lastRun: lastRunOf(test)?.status ?? "not run", lastRunAt: lastRunOf(test)?.at ?? null })),
       lastRun: ran.find((status) => status === "failed" || status === "broken") ?? (ran.length && ran.every((status) => status === "passed") ? "passed" : "not run"),
       rework: rework.length ? rework : undefined,
@@ -233,6 +247,7 @@ const result = {
   plans: plans.map(({ plan }) => plan),
   summary,
   withoutTmsSummary,
+  proofs,
   cases,
   withoutTms,
   unreadableNotNowLines: unreadable,

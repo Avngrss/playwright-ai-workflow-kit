@@ -101,8 +101,9 @@ function draftOf(block) {
   if (unfilled.length) stop(`block "${block.title}" still holds the plan template's words in: ${unfilled.join("; ")} — fill them from the live check first (the plan skill §5)`);
   const status = value("Status") ?? "";
   if (!/^ready/i.test(status)) stop(`"${block.title}" is ${status || "without a Status"} — only a scenario ready to implement now gets its test`);
-  const tags = [...new Set([`@${LAYER[owner]}`, ...[...(level.Tag ?? "").replace(/\[[^\]]*\]/g, "").matchAll(/@[a-z0-9-]+/gi)].map(([tag]) => tag.toLowerCase())])];
-  return { title: block.title, owner, layer: LAYER[owner], role, ids: caseIds(level.TMS), severity: severity.toLowerCase(), tags, data, cleanup, steps: block.steps, routes: block.routes };
+  // Only the plan's tags — when the test runs; the folder already says its layer.
+  const tags = [...new Set([...(level.Tag ?? "").replace(/\[[^\]]*\]/g, "").matchAll(/@[a-z0-9-]+/gi)].map(([tag]) => tag.toLowerCase()).filter((tag) => !["@api", "@ui", "@e2e"].includes(tag)))];
+  return { title: block.title, owner, layer: LAYER[owner], role, ids: caseIds(level.TMS), tags, data, cleanup, steps: block.steps, routes: block.routes };
 }
 
 // ── The map: the app's default role, its case link ────────────────────────────────────────────────
@@ -195,8 +196,10 @@ function testLines(draft) {
     (into ? into.lines : top).push(comment(into || step === null ? "Route" : `Route (step ${step}, which the plan lacks)`, line));
   }
   for (const step of steps) if (step.expect) step.lines.push(comment("expect", step.expect));
-  const annotation = [`severity.${draft.severity}`, ...draft.ids.map((id) => `tms(${id})`)];
-  const options = `{ tag: [${draft.tags.map(quote).join(", ")}], annotation: ${annotation.length > 1 ? `[${annotation.join(", ")}]` : annotation[0]} }`;
+  // The case link only: the report takes the severity from the plan (src/reporting/report-tree.ts).
+  const annotation = draft.ids.map((id) => `tms(${id})`);
+  const annotated = annotation.length === 0 ? "" : `, annotation: ${annotation.length > 1 ? `[${annotation.join(", ")}]` : annotation[0]}`;
+  const options = `{ tag: [${draft.tags.map(quote).join(", ")}]${annotated} }`;
   const head = [...(/^none\b/i.test(draft.data) ? [] : [comment("Data", draft.data)]), ...(/^none\b/i.test(draft.cleanup) ? [] : [comment("Cleanup", draft.cleanup)]), ...top];
   return [
     "test(",
@@ -275,10 +278,6 @@ function withImports(source, draft, app, tmsLine) {
       text = text.replace(found[0], `import { ${names.join(", ")} } from "src/fixtures/${app}/test";`);
     } else text = `import { caseLinks } from "src/fixtures/${app}/test";\n${text}`;
   }
-  if (!/from\s*["']src\/reporting\/severity["']/.test(text)) {
-    const end = importsEnd(text);
-    text = `${text.slice(0, end)}${end ? "\n" : ""}import { severity } from "src/reporting/severity";${end ? "" : "\n"}${text.slice(end)}`;
-  }
   if (draft.ids.length && !/\bconst\s+tms\s*=\s*caseLinks\(/.test(text)) {
     const end = importsEnd(text);
     text = `${text.slice(0, end)}\n\n${tmsLine()}${text.slice(end)}`;
@@ -307,7 +306,7 @@ function routeNotes(routes) {
   const kinds = new Set(routes.map(({ line }) => /^(api|intercept|no-request|screen-only)\b/.exec(line)?.[1]).filter(Boolean));
   return [
     ...(kinds.has("intercept") ? ["an intercept route: the action's answer through answerTo / answersTo (src/fixtures/pages.fixture.ts) — never a second read of it"] : []),
-    ...(kinds.has("api") ? ["an api route: the call through the app's bound client, its answer through expectJson / expectStatus (src/assertions/shared/http.ts)"] : []),
+    ...(kinds.has("api") ? ["an api route: the call through the app's bound client, its answer read with answerOf and checked in the step: expect(answer.status, answer.says) (src/assertions/shared/http.ts)"] : []),
     ...(kinds.has("no-request") || kinds.has("screen-only") ? ["a no-request / screen-only route listens to nothing — the screen's checks only"] : []),
   ];
 }
@@ -353,7 +352,7 @@ function main(argv) {
     text = text.replace(/\n/g, eol);
   } else {
     const heading = /^# (.+)$/m.exec(plan)?.[1]?.trim() ?? place.name;
-    const imports = [`import { ${draft.ids.length ? "caseLinks, " : ""}test } from "src/fixtures/${app}/test";`, 'import { severity } from "src/reporting/severity";'];
+    const imports = [`import { ${draft.ids.length ? "caseLinks, " : ""}test } from "src/fixtures/${app}/test";`];
     const body = draft.role === defaultRole ? test : roleDescribe(draft.role, test);
     text = [...imports, "", ...(draft.ids.length ? [tmsLine(), ""] : []), `test.describe(${quote(heading)}, () => {`, indented(body, 2), "});", ""].join("\n");
     where = "a new spec";

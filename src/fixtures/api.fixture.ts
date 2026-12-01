@@ -1,6 +1,9 @@
-import { request, type APIRequestContext } from "@playwright/test";
+import { request, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { expect, test as reportingTest } from "./reporting.fixture";
 import { defaultPlatform, missingUrl, urlOf } from "../setup/platforms";
+
+/** The undos a running test has not run yet (data.fixture.ts `cleanup`), run before its API context closes. */
+export const pendingUndos = new WeakMap<TestInfo, () => Promise<void>>();
 
 /**
  * API layer. `platform` is the app a test belongs to — set by its Playwright project
@@ -14,13 +17,18 @@ import { defaultPlatform, missingUrl, urlOf } from "../setup/platforms";
  */
 export const test = reportingTest.extend<{ platform: string; apiRequestContext: APIRequestContext }>({
   platform: [defaultPlatform(), { option: true }],
-  apiRequestContext: async ({ platform }, use) => {
-    const baseURL = urlOf(platform, "api");
-    if (!baseURL) throw new Error(missingUrl(platform, "api"));
-    const context = await request.newContext({ baseURL: `${baseURL.replace(/\/+$/, "")}/`, ignoreHTTPSErrors: true });
-    await use(context);
-    await context.dispose();
-  },
+  // Its own timeout: the undos it may run before closing never turn a long test red (data.fixture.ts).
+  apiRequestContext: [
+    async ({ platform }, use, testInfo) => {
+      const baseURL = urlOf(platform, "api");
+      if (!baseURL) throw new Error(missingUrl(platform, "api"));
+      const context = await request.newContext({ baseURL: `${baseURL.replace(/\/+$/, "")}/`, ignoreHTTPSErrors: true });
+      await use(context);
+      await pendingUndos.get(testInfo)?.();
+      await context.dispose();
+    },
+    { timeout: 60_000 },
+  ],
 });
 
 export { expect };

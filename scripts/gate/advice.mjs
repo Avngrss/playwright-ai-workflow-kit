@@ -42,7 +42,7 @@ function adviseCodeWeight(files, report) {
       if (start.isTest && size > TEST_LINES_GUIDE) report.warn(spec, `the test at line ${start.index + 1} has ~${size} statements (guide ≤ ${TEST_LINES_GUIDE})`);
     });
 
-    if (/\}\s*finally\s*\{/.test(lines.join("\n"))) report.warn(spec, "try/finally in a spec — register created data with cleanup.add(…) instead");
+    if (/\}\s*finally\s*\{/.test(lines.join("\n"))) report.warn(spec, "try/finally in a spec — register created data with cleanup.undo(…) instead");
   }
 
   // An app's contract types (npm run api:types) are written from its contract, never by hand: their comments are the contract's examples.
@@ -76,10 +76,11 @@ function adviseCodeWeight(files, report) {
   }
 
   // Product code nobody uses (pages, clients, builders). The template's own toolbox (fixtures,
-  // setup, reporting, assertions/shared) is not checked, nor are types.
+  // setup, reporting, assertions/shared, data/sweeps.ts and data/baseline.ts) is not checked, nor are types.
   const productCode = /[\\/]src[\\/](pages|components|api[\\/]clients|data)[\\/]/;
+  const toolbox = /[\\/]src[\\/]data[\\/](sweeps|baseline)\.ts$/;
   const sources = files.testCode.map((file) => ({ file, text: read(file) }));
-  for (const { file, text } of sources.filter(({ file }) => productCode.test(file))) {
+  for (const { file, text } of sources.filter(({ file }) => productCode.test(file) && !toolbox.test(file))) {
     for (const [, name] of text.matchAll(/^export\s+(?:async\s+)?(?:function|const|class)\s+([A-Za-z0-9_]+)/gm)) {
       const used = sources.some((other) => other.file !== file && new RegExp(`\\b${name}\\b`).test(other.text));
       if (!used) report.warn(file, `export '${name}' is not used anywhere — delete it until a test needs it`);

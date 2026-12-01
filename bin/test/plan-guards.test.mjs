@@ -203,6 +203,36 @@ test("more than 8 ready scenarios: an independent review no older than the last 
   assert.match(stale.out, /^✗ .*changed on 2026-11-21, after its independent review of 2026-11-20/m, stale.out);
 });
 
+test("a plan in parts: a Part line reads as Not now, a part of 8 needs no review, more than 8 a part fails", () => {
+  const home = project();
+  const blocks = (count) => Array.from({ length: count }, (_, i) => block(i + 1, `TC-3${10 + i}`, { title: `Customer sees order ${i + 1}` }));
+  const part = "- Part 2 · Lists and counts · TMS: TC-330, TC-331 · Postponed since 2026-11-20 — part 2 of 2, planned once part 1 is committed\n";
+  const firstPart = (text) => text.replace("— new plan —", "— new plan, part 1 of 2 —");
+  home.write(PLAN, firstPart(planOf(blocks(8), { notNow: part })));
+  const eight = home.gate();
+  home.write(PLAN, firstPart(planOf(blocks(9), { notNow: part })));
+  const nine = home.gate();
+  assert.deepEqual(lines(eight.out, "independent review"), [], eight.out);
+  assert.deepEqual(lines(eight.out, "Part 2"), [], eight.out);
+  assert.deepEqual(lines(eight.out, "Not now"), [], eight.out);
+  assert.deepEqual(lines(eight.out, "TC-33"), [], eight.out);
+  assert.match(nine.out, /^✗ .*planned in parts, yet 9 new ready scenarios for 1 part\(s\)/m, nine.out);
+});
+
+test("a plan in parts counts only the part lines new on this branch: part 1 on main, part 2 here and 16 new ready scenarios fail", () => {
+  const home = project();
+  const blocks = (from, count) => Array.from({ length: count }, (_, i) => block(from + i, `TC-3${10 + from + i}`, { title: `Customer sees order ${from + i}` }));
+  const part = (n) => `- Part ${n} · Lists and counts · TMS: TC-390 · Postponed since 2026-11-20 — part ${n} of 3, planned once part ${n - 1} is committed\n`;
+  const firstPart = (text) => text.replace("— new plan —", "— new plan, part 1 of 3 —");
+  home.write(PLAN, firstPart(planOf(blocks(1, 8), { notNow: part(2) })));
+  home.commit(PLAN);
+  home.git("checkout", "-q", "-b", "feature/next");
+  const secondPart = (text) => text.replace(/^(- .*— new plan, part 1 of 3 —.*)$/m, "$1\n- 2026-11-22 — part 2 of 3 — cases affected: TC-319…TC-334");
+  home.write(PLAN, secondPart(firstPart(planOf([...blocks(1, 8), ...blocks(9, 16)], { notNow: part(3) }))));
+  const sixteen = home.gate();
+  assert.match(sixteen.out, /^✗ .*planned in parts, yet 16 new ready scenarios for 1 part\(s\) new on this branch/m, sixteen.out);
+});
+
 test("a block where the branch began is left alone — moved down a number, or its plan renamed with git mv", () => {
   const home = project();
   const old = planOf([block(1, "TC-307", { drafted: false, steps: ["Open the order; check it in DevTools"] })]);
@@ -346,4 +376,28 @@ test("GitLab CI's gate job has the default branch to compare with — else the b
   assert.match(baseline, /GIT_DEPTH: "0"/);
   assert.match(baseline, /AQA_BASE_BRANCH: origin\/\$CI_DEFAULT_BRANCH/);
   assert.match(baseline, /git fetch --quiet origin "\+refs\/heads\/\$CI_DEFAULT_BRANCH:refs\/remotes\/origin\/\$CI_DEFAULT_BRANCH"/);
+});
+
+test("proof strength: a check: rule without its strength on Rules fails in a block being written, warns once left alone; proofOf reads the weakest", async () => {
+  const home = project();
+  const ruled = (rules) => block(1, "TC-311", { title: "The order list's totals add up", route: "intercept GET /api/orders → check: totalsAddUp · screen list=value", extra: [`- Rules: ${rules}`] });
+  home.write(PLAN, planOf([ruled("totalsAddUp — PRD §Orders")]));
+  const undeclared = home.gate();
+  home.write(PLAN, planOf([ruled("`totalsAddUp` (consistency) — PRD §Orders")]));
+  const declared = home.gate();
+  home.write(PLAN, planOf([ruled("totalsAddUp — PRD §Orders")]));
+  home.commit(PLAN);
+  home.git("checkout", "-q", "-b", "feature/next");
+  const old = home.gate();
+  const finding = 'its rule(s) `totalsAddUp` say no strength on "- Rules:"';
+  assert.match(undeclared.out, new RegExp(`^✗ .*${finding.replace(/[()]/g, "\\$&")}`, "m"), undeclared.out);
+  assert.deepEqual(lines(declared.out, "say no strength"), [], declared.out);
+  assert.match(old.out, new RegExp(`^! .*${finding.replace(/[()]/g, "\\$&")}`, "m"), old.out);
+
+  const { proofOf, parseRoute } = await import("../../scripts/gate/plans.mjs");
+  const routes = (...lines) => lines.map((line) => ({ line, ...parseRoute(line) }));
+  assert.deepEqual(proofOf({ rules: "", routes: routes("no-request · screen save=state") }), { proof: "display", undeclared: [] });
+  assert.deepEqual(proofOf({ rules: "", routes: routes("intercept POST /api/orders → 201 · id, total · screen list=value") }), { proof: "exact", undeclared: [] });
+  assert.deepEqual(proofOf({ rules: "`periodHoldsWeek` (invariant) — PRD", routes: routes("api GET /api/report → 200 · check: periodHoldsWeek") }), { proof: "invariant", undeclared: [] });
+  assert.deepEqual(proofOf({ rules: "", routes: routes("api GET /api/report → check: totalsAddUp(week)") }), { proof: "consistency", undeclared: ["totalsAddUp"] });
 });

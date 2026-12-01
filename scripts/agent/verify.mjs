@@ -49,6 +49,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { CASE_PREFIX } from "../gate/plans.mjs";
 import { appsOfMap } from "../run-tests.mjs";
+import { browserOf, ran, readSpoil, resultOf, smokeFailed } from "./spoil-reading.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
 
 const ROOT = process.cwd();
@@ -59,11 +60,6 @@ const RESULTS_DIR = path.join(ROOT, "reports", "allure", "results");
 const OUT_DIR = path.join(ROOT, "test-results");
 const PLAYWRIGHT = path.join(ROOT, "node_modules", "@playwright", "test", "cli.js");
 const USAGE = "npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--with-browsers] | --restore";
-// Causes that are the stand's, not the check's (src/reporting/failure-cause.ts); "test code" and
-// "screenshot without a baseline" are a spoil that broke the test, not its check catching a wrong value.
-const NOT_THE_CHECK = new Set(["setting missing", "stand unavailable", "out of time", "sign-in or access", "server error", "stand data", "cleanup", "test code", "screenshot without a baseline"]);
-// The other-browser projects of playwright.config.ts (firefox:<app>, webkit:<app>, mobile:<app>) — only --with-browsers runs them.
-const browserOf = (project) => /^(firefox|webkit|mobile)(?::|$)/.exec(project ?? "")?.[1];
 const BIG = 256 * 1024 * 1024;
 const log = [];
 
@@ -300,16 +296,6 @@ function holders(spoils) {
   });
 }
 
-/** Whether lines a and b are one statement: no line between them ends one (";") or opens a block ("=> {", ") {"). */
-function oneStatement(lines, a, b) {
-  const [from, to] = a < b ? [a, b] : [b, a];
-  for (let at = from; at < to; at += 1) {
-    const text = (lines[at - 1] ?? "").replace(/(^|\s)\/\/.*$/, "").trimEnd();
-    if (/;$/.test(text) || /(=>|\)|\belse|\btry|\bfinally|\bdo)\s*\{$/.test(text)) return false;
-  }
-  return true;
-}
-
 // ── Spoiling and putting back, every file's hash proven ───────────────────────────────────────────
 let spoiledNow = null;
 
@@ -413,7 +399,6 @@ function results(since) {
   }
   return { summary, tests: [...latest.values()] };
 }
-const smokeFailed = ({ tests }) => tests.some(({ file, status }) => file.startsWith("tests/smoke/") && (status === "failed" || status === "broken"));
 
 /**
  * One run through the runner (its second pass included); once more when the app's sign-in smoke failed.
@@ -428,52 +413,6 @@ function runTests(apps, paths, withBrowsers = false) {
     const read = results(since);
     if (!smokeFailed(read) || attempt === 2) return { command, status, out, ...read, smokeAgain: attempt === 2 };
   }
-}
-
-const causeOf = (result) => /^Cause: (.+)$/m.exec(result.statusDetails?.message ?? "")?.[1];
-const failedSteps = (steps = []) => steps.flatMap((step) => (step.status === "failed" || step.status === "broken" ? [step.name, ...failedSteps(step.steps)] : []));
-// A test Playwright did not run (its app's sign-in smoke failed, the run was cut off) still gets a
-// "skipped" Allure result — one without a reason: a skip on purpose always gives one (the gate refuses
-// test.skip() without it) and a known bug carries its verdict. Such a result is no run.
-const ran = (result) => result.status !== "skipped" || !!result.statusDetails?.message;
-
-/** A test's result when it ran — in its app's own project when it also ran in another browser. */
-const resultOf = (run, file, title) => {
-  const of = run.tests.filter((result) => result.file === file && result.name === title && ran(result));
-  return of.find(({ project }) => !browserOf(project)) ?? of[0];
-};
-
-/** What a spoiled check did: red at its line, red elsewhere, green (blind) or not run. */
-function readSpoil(item, run) {
-  const outcomes = item.tests.map(({ title }) => {
-    const result = resultOf(run, item.file, title);
-    if (!result) {
-      const why = smokeFailed(run)
-        ? "the app's sign-in smoke failed"
-        : /SyntaxError|Unexpected token|Transform failed/.test(run.out ?? "")
-          ? "the spoiled spec does not load (a syntax error) — give the whole line, its brackets kept"
-          : "it did not run — test-results/verify.log says why";
-      return { result: "not run", why };
-    }
-    const message = result.statusDetails?.message ?? "";
-    if (result.status === "passed") return { result: "green — blind", why: "it passes with the spoiled line" };
-    if (result.status === "skipped" && !/^Known bug/.test(message)) return { result: "not run", why: "skipped" };
-    const cause = causeOf(result);
-    // The innermost frame inside the test itself — a helper's frames (another file, or the spec's own
-    // functions outside the test) are passed over: the test's line that called it is the one that counts.
-    const [{ line: from, end: to }] = item.tests;
-    const frame = [...(result.statusDetails?.trace ?? "").matchAll(/([^\s()]+?\.[cm]?[jt]s):(\d+):\d+/g)]
-      .filter(([, file]) => posix(file).endsWith(item.file))
-      .map(([, , line]) => Number(line))
-      .find((line) => from <= line && line <= to);
-    const steps = failedSteps(result.steps);
-    const inItsStep = item.step !== undefined && steps.includes(item.step.title);
-    const onLine = frame ? oneStatement(item.lines, frame, item.line) || (frame === item.step?.line && inItsStep) : inItsStep;
-    const where = frame ? `${item.file}:${frame}` : steps.length ? `step "${steps.at(-1)}"` : "before its first step";
-    if (onLine && !NOT_THE_CHECK.has(cause)) return { result: "red at its line", failedAt: where, cause };
-    return { result: "red elsewhere", failedAt: where, cause, why: `${cause ?? "failed"} at ${where}` };
-  });
-  return outcomes.find(({ result }) => result !== "red at its line") ?? outcomes[0];
 }
 
 /** The run's counts as reports/run-summary.json words them (src/reporting/run-summary.ts). */
@@ -528,7 +467,7 @@ function coverage(app, files, report) {
     .filter(([, known]) => known.tests.some(({ file }) => files.has(file)))
     .map(([key, known]) => {
       const prefix = known.tests.map(({ title }) => new RegExp(`^(${CASE_PREFIX})${key}\\b`).exec(title)?.[1]).find(Boolean) ?? "";
-      return { case: `${prefix}${key}`, coverage: known.coverage, lastRun: known.lastRun, ran: known.ran, missing: known.missing?.length ? known.missing : undefined, rework: known.rework?.length ? known.rework : undefined };
+      return { case: `${prefix}${key}`, coverage: known.coverage, proof: known.proof ?? undefined, lastRun: known.lastRun, ran: known.ran, missing: known.missing?.length ? known.missing : undefined, rework: known.rework?.length ? known.rework : undefined };
     });
   // A plan with no TMS ids: its own counts (suite:coverage withoutTmsSummary), for each plan whose tests are among these specs.
   const plans = [...new Set((data.withoutTms ?? []).filter(({ tests }) => tests.some(({ file }) => files.has(file))).map(({ plan }) => plan))];
@@ -618,7 +557,7 @@ function finish(report, reason, code) {
     const items = Array.isArray(report.coverage) ? report.coverage : [];
     const words = items
       .filter((item) => item.case)
-      .map((item) => `${item.case} ${item.coverage}, last run ${item.lastRun}${item.ran ? ` (${item.ran})` : ""}${item.missing ? `, missing ${item.missing.join(", ")}` : ""}`);
+      .map((item) => `${item.case} ${item.coverage}${item.proof ? ` (proof: ${item.proof})` : ""}, last run ${item.lastRun}${item.ran ? ` (${item.ran})` : ""}${item.missing ? `, missing ${item.missing.join(", ")}` : ""}`);
     const plans = items.filter((item) => item.plan).map(planWords);
     const said = [words.join(" · "), ...plans].filter(Boolean).join("; ");
     block.push(`- Coverage (${report.app}): ${report.coverage.error ?? (said || "no case links these specs")}`);

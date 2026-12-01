@@ -1,12 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
-import { at, read, rel, statementsOf } from "./context.mjs";
+import { at, read, rel, statementsOf, uncommitted } from "./context.mjs";
 import { CASE_PREFIX } from "./plans.mjs";
 
-/** What a spec declares: its layer and scope tags, its quarantine reasons, hooks, mocks and case links — and no skeleton left. */
+/** What a spec declares: its scope tag, its quarantine reasons, hooks, mocks and case links — and no skeleton left. */
 
 // The suite's own vocabulary; anything else must be registered in specs/project-map.md §Allowed tags.
-const BUILT_IN_TAGS = ["@api", "@ui", "@e2e", "@smoke", "@regression", "@wip", "@flaky"];
+// A tag says only when a test runs: its scope (@regression, after every deploy), a quarantine (@wip, @flaky) and
+// @smoke. The folder already says the layer, so the old layer tags (@api, @ui, @e2e) are still accepted but no
+// longer needed. The browser, phone and screenshot runs (@visual, @cross-browser, @responsive) are the map's own.
+const LAYER_TAGS = ["@api", "@ui", "@e2e"];
+const SCOPE_TAGS = ["@regression"];
+const QUARANTINE_TAGS = ["@wip", "@flaky"];
+const BUILT_IN_TAGS = [...LAYER_TAGS, "@smoke", ...SCOPE_TAGS, ...QUARANTINE_TAGS];
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The `code` values in the first column of a table in the map's section (prose examples do not count). */
@@ -36,21 +42,18 @@ function checkTags(files, report) {
     }
   }
 
+  // The layer tag is advice for a spec being typed now; a committed one keeps it until it is changed.
+  const typing = uncommitted("tests");
   for (const layer of ["api", "ui", "e2e"]) {
     for (const spec of files[layer]) {
       const content = read(spec);
-      if (layer === "e2e" && content.includes("@ui")) report.fail(spec, "an E2E spec is tagged @e2e, not @ui");
-      // Tags on a describe reach its tests — then the file as a whole is checked.
-      if (/\.describe\([^)]*\{\s*tag\s*:/.test(content)) {
-        if (!content.includes(`@${layer}`)) report.fail(spec, `the tests carry the layer tag @${layer}`);
-        if (!/@regression|@wip|@flaky/.test(content)) report.fail(spec, "no scope tag — add @regression, or quarantine with @wip / @flaky");
-        continue;
+      if ((!typing || typing.changed.has(spec)) && LAYER_TAGS.some((tag) => tagsOf(content).has(tag))) {
+        report.warn(spec, "a layer tag (@api / @ui / @e2e) is no longer needed — the folder tests/<layer>/ says the layer; a tag says only when a test runs");
       }
-      // Otherwise every test on its own: one without @regression never runs in test:regression.
+      // Every test on its own, with what its describes give it: one without a scope tag never runs in test:regression.
       for (const { title, tags } of testsOf(content)) {
-        if (!tags.has(`@${layer}`)) report.fail(spec, `"${title}" has no layer tag @${layer}`);
-        if (!["@regression", "@wip", "@flaky"].some((tag) => tags.has(tag))) {
-          report.fail(spec, `"${title}" has no scope tag — add @regression, or quarantine with @wip / @flaky (without it test:regression never runs it)`);
+        if (![...SCOPE_TAGS, ...QUARANTINE_TAGS].some((tag) => tags.has(tag))) {
+          report.fail(spec, `"${title}" has no scope tag — add @regression (runs after every deploy), or quarantine with @wip / @flaky (without it test:regression never runs it)`);
         }
       }
     }
@@ -66,14 +69,56 @@ function checkTags(files, report) {
 /** A title as written: from its opening quote to the same quote — an apostrophe ("the parent's …") stays in it. */
 const TITLE = /^(["'`])((?:\\.|(?!\1)[^\\])*)\1/;
 
-/** Each test a spec declares: its title, its own options (tags, annotations), the tags in them, its line and its text up to the next test. */
+/** Where the bracket opening at `open` closes, strings and comments skipped; the text's end when it never does. */
+function closingOf(content, open) {
+  const pair = { "{": "}", "(": ")", "[": "]" }[content[open]];
+  let depth = 0;
+  for (let index = open; index < content.length; index += 1) {
+    const char = content[index];
+    if (char === "/" && (content[index + 1] === "/" || content[index + 1] === "*")) {
+      const end = content[index + 1] === "/" ? content.indexOf("\n", index) : content.indexOf("*/", index) + 1;
+      if (end <= 0) return content.length;
+      index = end;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      const end = TITLE.exec(content.slice(index))?.[0].length;
+      if (end) index += end - 1;
+      continue;
+    }
+    if (char === content[open]) depth += 1;
+    if (char === pair && --depth === 0) return index;
+  }
+  return content.length;
+}
+
+/** Each `test.describe("…", { tag, annotation }, () => { … })` with options: the options' text and where its block runs. */
+function describesOf(content) {
+  const found = [];
+  for (const match of content.matchAll(/\btest\.describe(?:\.\w+)?\(\s*(["'`])(?:\\.|(?!\1)[^\\])*\1\s*,\s*(?=\{)/g)) {
+    const optionsAt = match.index + match[0].length;
+    const options = content.slice(optionsAt, closingOf(content, optionsAt) + 1);
+    const arrow = content.indexOf("=>", optionsAt + options.length);
+    const open = arrow === -1 ? -1 : content.indexOf("{", arrow);
+    if (open !== -1) found.push({ options, start: open, end: closingOf(content, open) });
+  }
+  return found;
+}
+
+/**
+ * Each test a spec declares: its title, its own options (tags, annotations), what its describes declare
+ * (`inherited`), every tag it runs with (its own and its describes'), its line and its text up to the next test.
+ */
 export function testsOf(content) {
+  const describes = describesOf(content);
   const starts = [...content.matchAll(/\btest\(\s*(?=["'`])/g)].map((match) => match.index);
   return starts.map((start, index) => {
     const chunk = content.slice(start, starts[index + 1]).replace(/^test\(\s*/, "");
     const title = TITLE.exec(chunk)?.[2] ?? "";
     const options = chunk.slice(0, chunk.search(/\basync\b|=>/) + 1 || undefined);
-    return { title, options, tags: tagsOf(options), line: content.slice(0, start).split("\n").length - 1, body: chunk };
+    const inherited = describes.filter(({ start: from, end }) => start > from && start < end).map((describe) => describe.options).join("\n");
+    const tags = new Set([...tagsOf(inherited), ...tagsOf(options)]);
+    return { title, options, inherited, tags, line: content.slice(0, start).split("\n").length - 1, body: chunk };
   });
 }
 
