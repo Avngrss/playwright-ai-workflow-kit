@@ -105,12 +105,24 @@ async function answersToActions(page: Page, targets: readonly AnswerTarget<unkno
  * test home: an app's Page Objects are wired in src/fixtures/<app>/pages.fixture.ts
  * (`npm run app:add -- <app>` creates it), and its specs take `test` from src/fixtures/<app>/test.
  */
-export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answerTo: AnswerTo; answersTo: AnswersTo }>({
+/** answerTo on the given page — the test's own, or another browser's. */
+const answerToIn =
+  (page: Page): AnswerTo =>
+  async <T>(target: AnswerTarget<T>, action: () => Promise<unknown>, expected?: AnswerExpected<T>) => {
+    const [answer] = await answersToActions(page, [target], action, [expected as AnswerExpected<unknown> | undefined]);
+    return answer as T;
+  };
+
+export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answerTo: AnswerTo; answersTo: AnswersTo; answerToOn: (page: Page) => AnswerTo }>({
   answerTo: async ({ page }, use) => {
-    await use(async <T>(target: AnswerTarget<T>, action: () => Promise<unknown>, expected?: AnswerExpected<T>) => {
-      const [answer] = await answersToActions(page, [target], action, [expected as AnswerExpected<unknown> | undefined]);
-      return answer as T;
-    });
+    await use(answerToIn(page));
+  },
+  // The same on another browser's page — a second role of an E2E journey (agents/rules/specs.md
+  // §E2E specs and several roles), which answerTo, bound to the test's own page, never hears:
+  // `const managerAnswerTo = answerToOn(managerPage)`.
+  // eslint-disable-next-line no-empty-pattern
+  answerToOn: async ({}, use) => {
+    await use(answerToIn);
   },
   answersTo: async ({ page }, use) => {
     await use((async (targets: readonly AnswerTarget<unknown>[], action: () => Promise<unknown>, expected?: readonly (AnswerExpected<unknown> | undefined)[]) =>
@@ -135,8 +147,13 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
     // Toasts and alerts the app shows, recorded as they appear — a failure quotes them (they close themselves).
     const messages = await recordAppMessages(page.context());
     const background: string[] = [];
-    page.on("response", (response) => {
-      if (response.status() >= 500) background.push(`Server ${response.status()}: ${response.request().method()} ${new URL(response.url()).pathname}`);
+    page.on("response", async (response) => {
+      if (response.status() < 500) return;
+      const where = `${response.request().method()} ${new URL(response.url()).pathname}`;
+      // An answer the test itself fulfilled (a mocked server error) comes from no server: it is listed,
+      // never read as the stand's error — else a mocked case could never be proven red at its own line.
+      const mocked = !response.fromServiceWorker() && (await response.serverAddr().catch(() => null)) === null;
+      background.push(mocked ? `Mocked ${response.status()} (the test's own route): ${where}` : `Server ${response.status()}: ${where}`);
     });
     page.on("pageerror", (error) => background.push(`Page error: ${error.message.split("\n")[0]}`));
     page.on("console", (message) => {

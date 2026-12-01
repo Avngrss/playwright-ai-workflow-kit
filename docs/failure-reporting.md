@@ -22,8 +22,8 @@ found`) are one entry: the locator once, then its tests. Then come more lists:
 - tests that passed only on a retry;
 - tests the stand alone failed that passed on their second pass (below): "Stand was slow — passed
   alone on a second pass";
-- tests whose cleanup failed, which may have left data on the stand (`npm run data:sweep` removes
-  `AQA`-marked leftovers);
+- tests whose cleanup failed, which may have left data on the stand (`npm run data:sweep` sends the
+  undos the journal still holds, then removes `AQA`-marked leftovers);
 - `Plans to refresh: …` — the plans of the tests the product changed under.
 
 The last line names the one thing to tell the agent, by how many tests need a look (a test that
@@ -53,7 +53,7 @@ Every failure opens with two lines: the verdict, and `Cause: <cause>`.
 | Verdict | Causes |
 |---|---|
 | **Known bug looks fixed — retest the ticket** | `known bug looks fixed`: a test listed in `specs/known-bugs.md` passed |
-| **Possible bug — retest by hand** | `check did not match` · `element not found` · `server error` (a 5xx, also one in the background) · `request did not match` (the page sent other data than the case expects) · `answer did not match` (the server answered the action with another status or other data) · `screenshot differs` |
+| **Possible bug — retest by hand** | `check did not match` · `element not found` · `server error` (a 5xx, also one in the background; a mocked one is not) · `request did not match` (the page sent other data than the case expects) · `answer did not match` (the server answered the action with another status or other data) · `screenshot differs` |
 | **Not a bug — the product changed: refresh the plan** | `API changed`: a 404/405 on a path the app's contract (the Docs cell of its API row in `specs/project-map.md`) no longer lists — with the path most like it — or a field the tests read missing or retyped in the answer (its schema names it; `npm run api:types`, then `npm run typecheck` names every place) · `screen changed`: the page shows the expected text reworded (another case or spacing, a letter or two). Read only under a committed spec: a new or changed one cannot see the product change under it, so its failure keeps its usual verdict with the finding as a note |
 | **Not a bug — the stand or its data** | `setting missing` (an app's address empty: `<NAME> is not set in .env` — set it in `.env`, or as the CI's variable of that name; the run summary's last line says so, never "heal") · `stand data` · `stand unavailable` (no answer, 502–504) · `sign-in or access` (401/403, session ended) · `out of time` · `cleanup` |
 | **Not a bug — the test needs fixing** | `test code` (a TypeError or similar in the suite's own code) · `element not found` in a spec not committed yet — a new or changed test has not been green on the stand, so its locator is the first suspect (read from git; without git the failure reads as a possible bug) · `screenshot without a baseline` (look at the image; right → `/implement <plan> Layer: visual · Approve baseline: yes`) |
@@ -72,7 +72,8 @@ The message continues in this order:
   such as "Could not click the element within 5 s" or "The test ran out of time (limit 30 s)".
 - **`Page: <url>`.** The page the UI test was on when it failed.
 - **`Messages the app showed during the test`.** The toasts it saw.
-- **`Background errors during the test`.** Server 5xx answers, page errors and console errors.
+- **`Background errors during the test`.** Server 5xx answers, page errors and console errors. A 5xx the test
+  answered itself (its own route) is listed as `Mocked …`, never read as the stand's server error.
   These are also attached to passing tests.
 - **`Check by hand: …`.** One concrete thing to do, for example: "Open <page>: is <element> there?
   Under another name → update the locator; not there → a bug or a changed requirement."
@@ -138,8 +139,8 @@ Only names, stand-data checks and the shared HTTP checks:
 - `expect(value, "Add address button")`: the name leads the failure text.
 - `standDataMissing(…)` / `expectStandData(…)` from `src/assertions/shared/stand-data.ts`: these
   turn missing stand data into the `stand data` cause, with what to check by hand.
-- `expectJson` / `expectStatus` (`src/assertions/shared/http.ts`): an HTTP mismatch then reads
-  `/api/… answered 400 instead of 201`, with the body. A client's answer schema adds "a field the
+- `answerOf` (`src/assertions/shared/http.ts`) and the step's `expect(answer.status, answer.says)`: an HTTP
+  mismatch then reads `/api/… answered 400`, with the body. A client's answer schema adds "a field the
   tests read is missing or retyped", naming the field.
 - `answerTo` / `answersTo` (the `pages` fixture): the answer a UI action got, checked as its route
   says. A mismatch reads `The server's answer to the action — …` or `The request the action sent — …`,

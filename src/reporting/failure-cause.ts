@@ -104,6 +104,12 @@ interface Rule {
   checkByHand: (facts: FailureFacts) => string;
 }
 
+/**
+ * The failure's own words, before a matcher's comparison: a status a check's compared values hold (a rule's list saying
+ * "answered 503") is the case's data, not how the stand answered.
+ */
+const headlineOf = (message: string): string => message.split(/\n\s*(?:expect\(received\)|Expected:|- Expected\b|Received:)/)[0];
+
 const lineOf = (message: string, label: string): string | undefined =>
   message.split("\n").find((line) => line.startsWith(`${label}:`));
 
@@ -161,20 +167,20 @@ const RULES: Rule[] = [
     matches: ({ message, sessionEnded }) =>
       sessionEnded ||
       // The browser's sign-in, the API's own (a login request, a token endpoint), a paused account, a map line to fix.
-      /did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13] /.test(message),
+      /did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b/.test(headlineOf(message)),
     checkByHand: () =>
       "Sign in once by hand as this test's account in a fresh browser — never retry a failing password: each wrong one counts toward a lock. Signed in but refused (403) → compare the account's rights with the case's role.",
   },
   {
     cause: "stand unavailable",
     matches: ({ message }) =>
-      /Could not reach|No answer within|The page did not open|net::ERR_|answered 50[234] |waiting for event "(response|request)"/.test(message),
+      /Could not reach|No answer within|The page did not open|net::ERR_|answered 50[234]\b|waiting for event "(response|request)"/.test(headlineOf(message)),
     checkByHand: (facts) =>
       `Open ${whereTo(facts)} in a browser. It does not load → the stand is down or deploying: rerun later. It loads → rerun the test; failing again only here points at the test's wait.`,
   },
   {
     cause: "server error",
-    matches: ({ message, background }) => /answered 5\d\d /.test(message) || /^Server 5\d\d/m.test(background ?? ""),
+    matches: ({ message, background }) => /answered 5\d\d\b/.test(headlineOf(message)) || /^Server 5\d\d/m.test(background ?? ""),
     checkByHand: (facts) =>
       `Repeat ${stepOf(facts)} by hand and watch for an error. A server error (5xx) on a valid request is a bug — give the developers the request and the time of the run for the server log.`,
   },

@@ -100,7 +100,9 @@ const SOURCE_LAYOUT = [
   /^pages\/[a-z0-9-]+\/[a-z0-9-]+\.page\.ts$/,
   /^components\/[a-z0-9-]+\/[a-z0-9-]+\.component\.ts$/,
   /^data\/(builders|generators|datasets)\/[a-z0-9-]+\/[a-z0-9-]+\.(builder|generator|dataset)\.ts$/,
-  /^data\/sweeps\.ts$/,
+  // A baseline period's signed-off figures (agents/rules/data-and-fixtures.md §A baseline period) and baseline() itself.
+  /^data\/datasets\/[a-z0-9-]+\/[a-z0-9-]+\.baseline\.ts$/,
+  /^data\/(sweeps|baseline)\.ts$/,
   /^assertions\/[a-z0-9-]+\/[a-z0-9-]+\.ts$/,
   /^setup\/([a-z0-9-]+\/)?[a-z0-9.-]+\.ts$/,
   /^fixtures\/([a-z0-9-]+\.fixture|test)\.ts$/,
@@ -117,7 +119,7 @@ function checkSourceLayout(files, report) {
       report.fail(
         file,
         "outside the support-code layout — api/clients/<platform>/*.client.ts, pages/<platform>/*.page.ts, " +
-          "components/<platform>/*.component.ts, data/builders|generators|datasets/<platform>/ (generators and datasets no app owns: shared/), data/sweeps.ts, " +
+          "components/<platform>/*.component.ts, data/builders|generators|datasets/<platform>/ (generators and datasets no app owns: shared/; a baseline period: datasets/<platform>/*.baseline.ts), data/sweeps.ts, " +
           "assertions/<shared|platform>/, setup/, fixtures/*.fixture.ts, fixtures/<platform>/*.fixture.ts; no utils/, helpers/ or other folders (agents/rules/code.md)",
       );
     }

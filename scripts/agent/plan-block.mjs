@@ -13,8 +13,9 @@
  *   --owner  its one owner; --why the reason on its Level line — where the result is
  *   --role   a role of specs/project-map.md
  *   --tag    a tag besides @regression on its Level line (@smoke, @cross-browser, @responsive); once per tag
- *   --rules  where the rule a route checks is written (a route with `check:`): the block's Rules line —
- *            without it the block has none (agents/rules/plans.md §Routes: stand data only)
+ *   --rules  the rule a route checks (a route with `check:`), its strength and where it is written — "`totalsAddUp`
+ *            (consistency) — PRD §Reports": the block's Rules line; without it the block has none
+ *            (agents/rules/plans.md §Routes: stand data only, "How strongly")
  *   --steps  one argument per step, in the case's words; a scenario of several steps gets one "Route (step <n>)" line per step
  *
  * Drafted from a source the agent saved — a TMS case or a confirmed bug (scripts/agent/plan-draft.mjs,
@@ -40,8 +41,8 @@ export const PLACEHOLDER = {
   routeOfStep: "<one line, docs/Layer Routing Algorithm.md §7>",
   value: "Core | Common | Rare | — · Severity: Critical | Major | Minor · Priority: P1 | P2 | P3",
   basis: "<the basis in ≤ 8 words>",
-  data: 'none | stand | API setup | UI setup | mocked — <what; an illustration: case says "<value>" → <the criterion>>',
-  rules: "<each check: rule of the routes — where it is written: the case, the PRD, a doc>",
+  data: 'none | stand | baseline period | API setup | UI setup | mocked — <what; an illustration: case says "<value>" → <the criterion>>',
+  rules: "<each check: rule of the routes — `<rule>` (exact | invariant | consistency | structure) — where it is written: the case, the PRD, a doc>",
   answer: "<API: the answer's own fields — an API scenario of the case | UI check: the answer against the screen — this block listens to it>",
   preconditions: "<what must exist | none>",
   step: "<what the person or the client does>",
@@ -63,7 +64,7 @@ const isPrep = (step) => /^(Setup|Cleanup):/.test(step);
 export function addTag(call, value) {
   const tag = String(value ?? "").trim().toLowerCase();
   if (!/^@[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tag)) stop(`--tag takes one tag, "@" and kebab-case (@smoke, @cross-browser, @responsive) — not "${value}"`);
-  if (/^@(api|ui|e2e)$/.test(tag)) stop(`--tag ${tag}: the layer tag comes from --owner (spec:draft adds it), not the block's Tag`);
+  if (/^@(api|ui|e2e)$/.test(tag)) stop(`--tag ${tag}: a test has no layer tag — its folder (from --owner) says the layer; a Tag says only when it runs`);
   if (tag !== "@regression" && !(call.tags ??= []).includes(tag)) call.tags.push(tag);
 }
 

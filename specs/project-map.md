@@ -71,7 +71,7 @@ its elements for tests with (`test id:`, only when it is not `data-testid`; `get
 kit's skills record them here when they meet them; `src/setup/app-wide.ts` closes the overlays on every page
 and Page Objects wait for `appReady(page)` after navigating. Specs and Page Objects never handle them.
 Never a toast here: a toast after an action is the app's answer to it — tests check it
-(`expectToast`), and a line here would close it before they could. One block per app, starting with
+(`toastWith`), and a line here would close it before they could. One block per app, starting with
 `platform: <app>`.
 
 Two optional lines set the time zone and language the app's browser runs in — dates, weeks, months and
@@ -148,11 +148,14 @@ the folder carries the feature name (select by path, filter in Allure by the tre
 
 | Tag | Kind | Apply when |
 |---|---|---|
-| `@api` `@ui` `@e2e` | layer | exactly one per test, by the folder it lives in |
 | `@smoke` | scope | the template's sign-in check (`tests/smoke/`), and besides `@regression` the one test of a feature that proves it works at all — its main scenario, first account (§Smoke); `test:smoke`, on every deploy to QA |
 | `@regression` | scope | every feature test (all of `tests/api`, `tests/ui`, `tests/e2e`), each test on its own; `test:regression`, nightly and before a release |
 | `@wip` | quarantine | the test is not finished; needs `// wip: <reason>` above it |
 | `@flaky` | quarantine | passes and fails on the same code and stand; needs `// flaky: <cause> — <ticket or plan note>`; runs only in `test:flaky` |
+
+A tag says only when a test runs: every test has one scope (`@regression`) or a quarantine; the others only when
+they apply. The folder says the layer (`tests/api`, `tests/ui`, `tests/e2e`) — no layer tag; the report reads a
+test's Severity from its plan, never from the test.
 
 Cross-cutting tags (properties that do not follow folders) are added here first, with their
 "apply when", before any spec uses them — e.g. `@destructive` for tests that mutate shared data.

@@ -389,6 +389,7 @@ product even in a generic folder, sample tests not marked as templates, visual s
 docs and URLs, committed credentials or sessions, app-specific CI) · **generated** (`state/`, `reports/allure/**`, `reports/run-summary.*`,
 `test-results/`, `playwright-report/`, `.playwright-mcp/`, scratch scripts and dumps, traces, videos, logs, a
 local `.env` — delete or ignore) · **unsure** (ask, never delete); `.github/**` per file. Nothing is deleted
-before the user decides on the lists; then `npm run test:list` and `npm run qa:gate`. The map, known-bugs and
-`docs/test-strategy.md` become blank templates, `src/data/sweeps.ts` an empty list. Report Removed · Preserved
+before the user decides on the lists; then `npm run test:list` and `npm run qa:gate`. The map and known-bugs
+become blank templates, `src/data/sweeps.ts` an empty list; `docs/test-strategy.md` is the kit's own file, kept
+as the kit ships it (a product fact written into it goes, never a blank to fill). Report Removed · Preserved
 · Unsure · Verification · Remaining risks; not complete while unsure files remain unless the user accepted it.

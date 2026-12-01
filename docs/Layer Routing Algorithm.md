@@ -109,7 +109,7 @@ The truth comes in four kinds:
 | screen only | the fact exists only on the screen (a card mask, a total the client computes) | — the network is not listened to | the screen's own expected value |
 | no request | the browser decides alone (a disabled button, a search on the client) | — the network is not listened to | a control's state, a message; a list the browser searches or sorts — from the earlier answer, by the browser's rule |
 
-A rule that only retells the answer ("the list has rows") proves nothing. Where the rule comes from is the plan's `- Rules:` line (the case, the PRD, a document); a rule nobody wrote down is a guess. The rule's oracle (another endpoint, a source system) is read by a fixture or the app's helper, not by a spec step.
+A rule that only retells the answer ("the list has rows") proves nothing. Where the rule comes from and how strongly it proves is the plan's `- Rules:` line — `` `totalsAddUp` (consistency) — PRD §Reports `` (the case, the PRD, a document); a rule nobody wrote down is a guess. How strongly, weakest first: `display` (the screen against the answer) · `structure` (fields present, one row each) · `consistency` (parts add up inside one answer) · `invariant` (a relation between two answers) · `exact` (a value known before the run: the case's data, a kept item's facts, a baseline period, an outside source). A route's fields, status, `read` or `until` fields are `exact`; an undeclared `check:` counts `consistency` and `qa:gate` fails it in a block being written; a scenario is as strong as its weakest check, a case as its weakest scenario (`suite:coverage` `proof`, the confirm's and the coverage table's Proof column). Stand figures people decide on want `exact`: a baseline period (`agents/rules/data-and-fixtures.md` §A baseline period). The rule's oracle (another endpoint, a source system) is read by a fixture or the app's helper, not by a spec step.
 
 **Reflection.** A message appeared, the button became disabled, the summary shows the same status and amount. The proof is a block's reader or the message's exact text. The expectation is built from the case data (`shownPaidSummary(order)`), the same object the body was matched against. The spec does not format money and dates and does not pull out `(await answer).status` — `scripts/gate/reading.mjs` already forbids that, and the new algorithm does not weaken it.
 
@@ -180,7 +180,7 @@ screen-only · screen <token>=<kind>, …
 A scenario of several steps has a line per step: `- Route (step <n>): …`, numbered as the case numbers its steps (a scenario split out of a case keeps the numbers: S1 — steps 1 and 4, S2 — 2 and 3). A step that waits for several answers has a line per answer under the same number (one `answersTo` takes them). Each step with a route is proven in its own `test.step`: the gate counts a check of each screen kind in each such step. Steps the test added (opening a page) have no route and do not shift the numbers; the opening request belongs to the first step of the case whose result it shows. A later step that sends nothing but shows more of an earlier answer (a reopen from the front end's cache, a value the browser works out of it) is `no-request · screen …`, its fields or `check:` on the route of the step the answer came in; `screen-only` stays for what no answer holds (a message, a label).
 
 - `<METHOD>` matters: GET and PUT on one address are two requests; the client's `answerPath` carries the method.
-- `<status>` is optional. When given (`201`, `400`, `204`), the test passes it: `answerTo(…, { status: 201 })`; an API test checks it in `expectJson` / `expectStatus`. When not given, it is `200`. A line of a status alone (`intercept GET /api/reports → 403`) is a refusal the page gets to its own request.
+- `<status>` is optional. When given (`201`, `400`, `204`), the test passes it: `answerTo(…, { status: 201 })`; an API test checks it in its step: `expect(answer.status, answer.says).toBe(201)` on what `answerOf` read. When not given, it is `200`. A line of a status alone (`intercept GET /api/reports → 403`) is a refusal the page gets to its own request.
 - `sent:` — the request body's fields the case expects (`answerTo(…, { sent })`); `query:` — its URL parameters (`answerTo(…, { query })`). This is what the frontend sent; `api` has neither — an API test builds the request itself.
 - `<field>` — only the fields of the expected result (`error.code` — `code` inside `error`; `items.sku` — `sku` of each element of `items`). It is the contract of the author and the review, not what the gate reads out of a helper's source; in the test they are in `has:`.
 - `check: <rule>` — stand data (§5): the proof is a named helper (`check: totalsAddUp`, with arguments — `check: paidAsInBilling(billing)`); no fields are listed. The test passes it in `answerTo(…, { check })`; an API test calls the rule on its answer.
@@ -248,18 +248,18 @@ The expectation of both the body and the screen is the case data (`order`). The 
 ```ts
 test(
   "TC-401 · Customer pays for the order and sees it as paid",
-  { tag: ["@ui", "@regression"], annotation: [severity.critical, tms(401)] },
+  { tag: ["@regression"], annotation: tms(401) },
   async ({ page, order, ordersPage, answerTo }) => {
     await test.step("Pay for the order and verify it is paid", async () => {
       await answerTo(payOf(order.id), () => ordersPage.pay(), { has: { status: "Paid", charged: order.total } });
       expect(await ordersPage.summary.read(), "Order summary").toEqual(shownPaidSummary(order));
-      await expectToast(page, "Payment successful");
+      await expect(toastWith(page, "Payment successful"), 'Message "Payment successful"').toBeVisible();
     });
   },
 );
 ```
 
-`answerTo` checks the browser's answer the way `expectJson` checks an API client's answer: the status (and `status:`), the schema of the fields the tests read (from the client's `answerPath`), `has:` / `check:` / `sent:` / `query:`; a miss names the request and starts with the words "The server's answer to the action —" (or "The request the action sent —"), by which the report sets the cause. The spec does not parse `response.json()` itself.
+`answerTo` checks the browser's answer the way an API test's step checks what `answerOf` read of a client's answer: the status (and `status:`), the schema of the fields the tests read (from the client's `answerPath`), `has:` / `check:` / `sent:` / `query:`; a miss names the request and starts with the words "The server's answer to the action —" (or "The request the action sent —"), by which the report sets the cause. The spec does not parse `response.json()` itself.
 
 The Page Object in this gesture only clicks. `whenAnswered` inside a Page Object stays for opening a page, when the screen has nothing to show that the data arrived and the case does not take those fields as its truth.
 
@@ -267,7 +267,9 @@ The variant with an empty mutation body — one client call in the check step, t
 
 ```ts
 await answerTo(payOf(order.id), () => ordersPage.pay(), { status: 204 });
-expect(await expectJson(orders.get(order.id)), "Order").toEqual(expect.objectContaining({ status: "Paid", charged: order.total }));
+const saved = await answerOf(orders.get(order.id));
+expect(saved.status, saved.says).toBe(200);
+expect(saved.body, "Order").toEqual(expect.objectContaining({ status: "Paid", charged: order.total }));
 expect(await ordersPage.summary.read(), "Order summary").toEqual(shownPaidSummary(order));
 ```
 
@@ -280,12 +282,13 @@ No browser. The fields are the same as in `Route`. It is not a retelling of TC-4
 ```ts
 test(
   "TC-410 · A discount never exceeds 20%",
-  { tag: ["@api", "@regression"], annotation: [severity.major, tms(410)] },
+  { tag: ["@regression"], annotation: tms(410) },
   async ({ orders, cleanup }) => {
     const placed = await test.step("Place an order whose raw discount would pass 20%", async () => {
-      const created = await expectJson(orders.create(orderOverCap.build()), 201);
-      cleanup.add(() => orders.remove(created.id));
-      return created;
+      const created = await answerOf(orders.create(orderOverCap.build()));
+      expect(created.status, created.says).toBe(201);
+      cleanup.undo(orders.createUndo(created.body.id));
+      return created.body;
     });
 
     await test.step("Verify the discount is capped", async () => {
@@ -299,12 +302,12 @@ test(
 
 The `API+UI` column and the pair of ticks go away. `Route` is not copied into the report: it lives in the plan, and the same phrase "Network Intercept + DOM Render" on every UI row does not tell validation before submit from an intercept.
 
-| Case | Owner | Run | Status |
-|---|---|---|---|
-| TC-401 Customer pays and sees the order as paid | UI | passed | automated |
-| TC-410 A discount never exceeds 20% | API | passed | automated |
+| Case | Owner | Run | Status | Proof |
+|---|---|---|---|---|
+| TC-401 Customer pays and sees the order as paid | UI | passed | automated | exact |
+| TC-410 A discount never exceeds 20% | API | passed | automated | exact |
 
-The statuses of `npm run suite:coverage`: **automated** — every scenario of the case has one hand-written test in its owner's folder; **to rework** — written before routing: the plan has no `Route`, or a scenario is proven by two tests (API and UI) — the second test is not "better coverage", it is merged into the owner's test when the plan is refreshed; **not automated** — there are no tests, the reason is in a *Not now* line or the plan's status; **inconsistent** — tests link a case the plan keeps in *Not now*, a scenario has no test, or a test lies outside its owner's folder: when part of the scenarios is written and the rest is not, a manual run of this case is still needed (the gate fails this too). One TMS id is not split into two layers. It is split into scenarios when it holds several independent obligations.
+The statuses of `npm run suite:coverage`: **automated** — every scenario of the case has one hand-written test in its owner's folder; **to rework** — written before routing: the plan has no `Route`, or a scenario is proven by two tests (API and UI) — the second test is not "better coverage", it is merged into the owner's test when the plan is refreshed; **not automated** — there are no tests, the reason is in a *Not now* line or the plan's status; **inconsistent** — tests link a case the plan keeps in *Not now*, a scenario has no test, or a test lies outside its owner's folder: when part of the scenarios is written and the rest is not, a manual run of this case is still needed (the gate fails this too). One TMS id is not split into two layers. It is split into scenarios when it holds several independent obligations. **Proof** is how strongly the case is proven — its weakest scenario's (§5 Check).
 
 ## 9. The gate
 
@@ -327,9 +330,9 @@ The test. The gate checks the structure, not the meaning of the fields. It does 
 - The file's folder matches `Level`.
 - `intercept`: the test has `answerTo` / `answersTo`; `check:`, `sent:`, `query:` and a status other than `200` from `Route` are passed in it (`{ check | sent | query | status }`).
 - `no-request` and `screen-only` (all of the scenario's routes): the test has neither `answerTo` nor `whenAnswered`.
-- Client reads (`expectJson`) in check steps — no more than the `read`s in the routes; `Setup:` and `Cleanup:` do not count. A `Setup:` step that reads (`expectJson`), registers nothing for cleanup, and whose result is then expected, is a check under another name.
+- Client reads (`answerOf(<client>.<call>(…))`, or the older `expectJson`) in check steps — no more than the `read`s in the routes; `Setup:` and `Cleanup:` do not count. A `Setup:` step that reads (`answerOf` on a call), registers nothing for cleanup, and whose result is then expected, is a check under another name.
 - `shown…(answer)`, where the answer is the result of `answerTo`, without a `check:` route — the screen compared with the answer where the case knew the values: the expectation is built from the case data (`shown…(case data, answer)` for server fields).
-- The screen kind is checked in each step with a route: `value` — `toEqual` / `toMatchObject` / `toContainEqual` with a call of `shown…`, or a named check; `text` — `toHaveText` / `toContainText` / `toHaveValue` (a field's text) / `toHaveURL`, `expectToast` or a named check; `state` — `toBeDisabled`, `toBeEnabled`, `toBeHidden`, `toHaveCount`, `toHaveAttribute` and the like; `visible` — `toBeVisible`. One check for all the steps does not count.
+- The screen kind is checked in each step with a route: `value` — `toEqual` / `toMatchObject` / `toContainEqual` with a call of `shown…`, or a named check; `text` — `toHaveText` / `toContainText` / `toHaveValue` (a field's text) / `toHaveURL`, `expect(toastWith(…)).toBeVisible()` or a named check (an app's rule the step expects); `state` — `toBeDisabled`, `toBeEnabled`, `toBeHidden`, `toHaveCount`, `toHaveAttribute` and the like; `visible` — `toBeVisible`. One check for all the steps does not count.
 - `api`: the `check:` rule is called on the answer; a status other than `200` is checked.
 - A case is written whole (`cases.mjs`): a written case has a test for every ready scenario; a test does not link a case the plan keeps in *Not now* (except "Covered by …"); a `Blocked` line without a `· searched:` tail is a warning.
 - A mock does not stand in for a mutation's truth: `mocked` shows a state the stand cannot honestly be brought to, and is never the answer of the action under check (`data-and-fixtures.md`).
@@ -398,7 +401,7 @@ Next to this idea there was an adoption checklist. Only what matched the kit's d
 | `agents/rules/plans.md` §Layers, §Routes, §A case is written whole or not at all | The scenario's owner and its reason, the `Route` line, a whole case; `Needs` and layer pairs are not written |
 | `agents/rules/specs.md`, `code.md`, `ui.md`, `api.md` | One manual case — one test per scenario (`TC-101 · S2 · …`, without ` — `); the gesture's answer — `answerTo` in the spec; the Page Object does not listen to it; answer paths and schemas — in the client |
 | `src/fixtures/pages.fixture.ts` | The `answerTo` / `answersTo` fixtures: the action, the answer, the checks `has` / `check` / `sent` / `query` / `status` |
-| `src/assertions/shared/http.ts` | `answerPath` (method, path, answer schema), `expectAnswer` for the browser's answer next to `expectJson` for the client's answer |
+| `src/assertions/shared/http.ts` | `answerPath` (method, path, answer schema), `answerOf` reading the browser's answer or the client's, for the step's own `expect` (the older `expectAnswer` / `expectJson` kept for older tests) |
 | `src/setup/request-capture.ts` | `answersOf` — the listener behind `answerTo`; `whenAnswered` — the Page Object's wait for its own screen; `captureRequests` — "the request did not go out" |
 | `src/reporting/failure-cause.ts` | The causes "request did not match" (the frontend sent the wrong thing) and "answer did not match" (the server answered the wrong thing) |
 | `scripts/gate/plans.mjs` | `parseRoute`, `ownersOfRoute`, `scenarioOf`; a plan written before routing is read with its `Needs` |
@@ -513,7 +516,7 @@ S1 in code is one test. The expectation of both the body and the list is the inv
 await test.step("Add the admin and verify they appear", async () => {
   await answerTo(membersOf(workspace.id), () => membersPage.addAdmin(person.email), { status: 201, has: { email: person.email, role: "admin" } });
   expect(await membersPage.list.read(), "Members").toEqual(shownMembers(workspace.withAdmin(person)));
-  await expectToast(page, "Admin added");
+  await expect(toastWith(page, "Admin added"), 'Message "Admin added"').toBeVisible();
 });
 ```
 

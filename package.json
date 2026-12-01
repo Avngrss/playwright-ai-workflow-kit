@@ -32,6 +32,7 @@
     "test:smoke": "node scripts/run-tests.mjs smoke",
     "test:app": "node scripts/run-tests.mjs app",
     "test:regression": "node scripts/run-tests.mjs regression",
+    "test:feature": "node scripts/run-tests.mjs feature",
     "data:sweep": "npx playwright test --grep @data-sweep-only --pass-with-no-tests --reporter=null",
     "auth:check": "node scripts/auth.mjs check",
     "auth:sign-in": "node scripts/auth.mjs sign-in",

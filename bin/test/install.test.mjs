@@ -84,7 +84,7 @@ test("an install for GitHub Copilot: its instructions, rules by file, skills and
   assert.match(read(".github/copilot-instructions.md"), /^# GitHub Copilot in this kit$/m);
   assert.match(read(".github/instructions/plans.instructions.md"), /^applyTo: "specs\/\*\*"$/m);
   assert.ok(!fs.existsSync(path.join(dir, ".github/instructions/02-guardrails.instructions.md")), "an always-on rule is in copilot-instructions.md, not by file");
-  for (const skill of ["setup", "plan", "implement", "verify", "heal", "triage", "coverage"]) assert.match(read(`.github/skills/${skill}/SKILL.md`), new RegExp(`^name: ${skill}$`, "m"), skill);
+  for (const skill of ["setup", "plan", "implement", "verify", "heal", "triage", "coverage", "escaped-bugs"]) assert.match(read(`.github/skills/${skill}/SKILL.md`), new RegExp(`^name: ${skill}$`, "m"), skill);
   assert.match(read(".github/agents/reviewer.agent.md"), /^name: reviewer$/m);
   assert.equal(JSON.parse(read(".github/hooks/playwright-ai-kit.json")).hooks.agentStop[0].command, "node scripts/agent/stop-check.mjs --agent copilot");
   assert.equal(JSON.parse(read(".mcp.json")).mcpServers.playwright.type, "stdio");

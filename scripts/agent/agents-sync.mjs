@@ -10,7 +10,7 @@
  *   Copilot      .github/copilot-instructions.md (agents/notes/copilot.md and the always-on rules, one file),
  *                .github/instructions/<name>.instructions.md (`applyTo` from the other rules' globs),
  *                .github/skills/<name>/ — the skills, and as skills the commands no skill is named after
- *                (/heal, /triage, /coverage) — .github/agents/reviewer.agent.md, .github/hooks/playwright-ai-kit.json
+ *                (/heal, /triage, /coverage, /escaped-bugs) — .github/agents/reviewer.agent.md, .github/hooks/playwright-ai-kit.json
  *                (agentStop), .mcp.json (written by Claude Code's target when both are chosen)
  *   Cursor's skills are Claude's (.claude/skills/) when Claude Code is chosen — Cursor reads that folder too, a
  *                second copy would show every skill twice there — else .cursor/skills/<name>/

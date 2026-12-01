@@ -166,6 +166,44 @@ export function stepRangeOf(why) {
   return range ? [Number(range[1]), Number(range[2] ?? range[1])] : null;
 }
 
+/**
+ * How strongly a check proves its result (plans.md §Routes "How strongly"), weakest first: `display` — the screen
+ * against the answer; `structure` — fields present, a value absent, one row each; `consistency` — parts add up inside
+ * one answer; `invariant` — a relation between two answers; `exact` — a value known before the run (the case's data,
+ * a kept item's facts, a baseline period, an outside source).
+ */
+export const PROOFS = ["display", "structure", "consistency", "invariant", "exact"];
+const weakestOf = (proofs) => proofs.reduce((weakest, proof) => (PROOFS.indexOf(proof) < PROOFS.indexOf(weakest) ? proof : weakest));
+
+/** A block's `- Rules:` line → each rule's declared proof: "`totalsAddUp` (consistency) — PRD §Reports" → { totalsAddUp: "consistency" }. */
+export function ruleProofsOf(rules) {
+  return Object.fromEntries([...String(rules ?? "").matchAll(new RegExp(`\`([\\w$]+)\`\\s*\\(\\s*(${PROOFS.join("|")})\\b`, "g"))].map(([, name, proof]) => [name, proof]));
+}
+
+/**
+ * How strongly a scenario is proven: the weakest of its routes' checks of the answer — fields, a status, a read's or
+ * an until's fields are the case's own values (`exact`); a `check:` rule is what its `- Rules:` line declares it,
+ * `consistency` when it declares nothing (`undeclared` names those) — and `display` when no route checks an answer.
+ */
+export function proofOf(block) {
+  const declared = ruleProofsOf(block.rules);
+  const proofs = [];
+  const undeclared = new Set();
+  for (const route of block.routes ?? []) {
+    if (route.kind !== "api" && route.kind !== "intercept") continue;
+    if (route.check) {
+      const name = /^[\w$]+/.exec(route.check)?.[0];
+      if (!declared[name]) undeclared.add(name);
+      proofs.push(declared[name] ?? "consistency");
+    }
+    if (route.fields.length || route.status !== null || route.read?.fields.length || route.until?.fields.length) proofs.push("exact");
+  }
+  return { proof: proofs.length ? weakestOf(proofs) : "display", undeclared: [...undeclared] };
+}
+
+/** The weakest of several proofs — a case is proven as strongly as its weakest scenario. */
+export const weakestProof = (proofs) => (proofs.length ? weakestOf(proofs) : null);
+
 /** A plan text's case blocks, as readPlans gives them (cases[]) — also for another version of the same plan. */
 export function casesOf(planText) {
   const text = planText.replace(/\r\n/g, "\n");
@@ -200,6 +238,7 @@ export function casesOf(planText) {
         answer: field(block, "Answer steps"),
         drafted: field(block, "Drafted from"),
         data: field(block, "Data"),
+        rules: field(block, "Rules"),
         priority: /Priority:\s*(P[123])\b(?!\s*\|)/.exec(value)?.[1] ?? null,
         why: field(block, "Why"),
         steps,
@@ -211,10 +250,17 @@ export function casesOf(planText) {
 /** A section's text, up to the next `## ` heading — "" without it. */
 const sectionOf = (text, heading) => new RegExp(`^## ${heading}\\s*$([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m").exec(text)?.[1] ?? "";
 
+/** The `## Change log` lines naming `part <n> of <m>` (plans.md §A big source in parts), trimmed. */
+export const partLinesOf = (text) =>
+  sectionOf(text.replace(/\r\n/g, "\n"), "Change log")
+    .split("\n")
+    .map((row) => row.trim())
+    .filter((row) => /^- .*\bpart \d+ of \d+\b/i.test(row));
+
 /**
  * Every plan under specs/ (the map left out), of one app when given:
  * { plan, app, file, journey, owners, header, review, corrections, newestChange, brief,
- *   cases: [{ number, ids, written, title, scenario, status, needs, level, tags, routes, route, text, answer, drafted, data, priority, why, steps }],
+ *   cases: [{ number, ids, written, title, scenario, status, needs, level, tags, routes, route, text, answer, drafted, data, rules, priority, why, steps }],
  *   notNow: [{ title, ids, status, since, line, reason, searched }], otherChecks, unreadable: [line] }.
  * A case block is one scenario: `routes` are its parsed `Route:` lines — one, or one per step
  * (`- Route (step 2): …`), several for a step awaiting several answers; `route` is the first. None in
@@ -222,7 +268,9 @@ const sectionOf = (text, heading) => new RegExp(`^## ${heading}\\s*$([\\s\\S]*?)
  * its `- Drafted from:` source (plan:block --case's), `steps` its Steps' texts with their expects. A journey
  * plan (specs/e2e/<app>/<area>/<journey>.md) has no `## Owners`: E2E owns each of its blocks, named on the
  * block's `Level:`. `header` is the text above `## Test cases`; `review` its `- Review: independent <date>`
- * date; `newestChange` the newest date of `## Change log`; `brief` the text of `## API brief`.
+ * date; `newestChange` the newest date of `## Change log`; `brief` the text of `## API brief`; `parts` the count of the
+ * change-log lines naming `part <n> of <m>` (`partLines` those lines) and `inParts` a plan planned in parts (such a line, or a *Not now* `Part <n> · …` line —
+ * plans.md §A big source in parts).
  */
 export function readPlans(root, onlyApp) {
   const list = (dir) =>
@@ -238,7 +286,10 @@ export function readPlans(root, onlyApp) {
     const cases = casesOf(text);
     const header = text.split(/^## Test cases\s*$/m)[0];
     const review = /^- Review:\s*independent\s+(\d{4}-\d{2}-\d{2})\b/m.exec(header)?.[1] ?? null;
-    const newestChange = [...sectionOf(text, "Change log").matchAll(/^- (\d{4}-\d{2}-\d{2})\b/gm)].map(([, date]) => date).sort().at(-1) ?? null;
+    const changeLog = sectionOf(text, "Change log");
+    const partLines = partLinesOf(text);
+    const parts = partLines.length;
+    const newestChange = [...changeLog.matchAll(/^- (\d{4}-\d{2}-\d{2})\b/gm)].map(([, date]) => date).sort().at(-1) ?? null;
     const section = sectionOf(text, "Not now");
     const notNow = [];
     const unreadable = [];
@@ -267,6 +318,9 @@ export function readPlans(root, onlyApp) {
         notNow,
         otherChecks: otherChecksOf(text),
         unreadable,
+        parts,
+        partLines,
+        inParts: parts > 0 || notNow.some(({ title }) => /^Part \d+\b/.test(title)),
       },
     ];
   });

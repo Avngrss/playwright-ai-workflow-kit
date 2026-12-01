@@ -1,5 +1,5 @@
 ---
-description: Feature and journey plans — the stability gate, the map first, sources and the live check, searched before blocked, scenarios with one owner and one route each, whole cases, rating, smoke choice, TMS cases and case drift, E2E journey plans, the plan body and status words (read by the gate), later passes and "to rework", confirmation, refresh vs heal vs triage, known bugs
+description: Feature and journey plans — the stability gate, the map first, sources and the live check, searched before blocked, scenarios with one owner and one route each, whole cases, rating, smoke choice, TMS cases and case drift, E2E journey plans, the plan body and status words (read by the gate), a big source planned in parts, later passes and "to rework", confirmation, refresh vs heal vs triage, known bugs
 globs: specs/**
 alwaysApply: false
 ---
@@ -46,9 +46,11 @@ Words alone mean "explore the app live" — never consult documentation the user
 spec → say so in the plan. Never a scenario no source, live app or contract grounds. An API collection
 (Bruno) informs a plan but never defines it (`api.md`).
 
-**Live check — docs drift; confirm every candidate before giving it a status** (`live-app.md`). A later
-pass or a refresh explores only what the plan does not hold yet (a changed screen, a new route, a case whose
-text changed, a re-checked `Blocked` line):
+**Live check — docs drift; confirm every candidate before giving it a status** (`live-app.md`). **One walk**:
+the screen map (`live-app.md` §The screen map) is read first, and on each screen the walk opens the elements
+the case's steps touch and the requests it reads are added in the same pass — a screen a ready case uses is in
+the map before the confirm table. A later pass or a refresh explores only what the plan and the screen map do
+not hold yet (a changed screen, a new route, a case whose text changed, a re-checked `Blocked` line):
 - UI: the real page by the case's own gesture; a documented block missing → `blocked`, drift noted.
 - **Routes**, per action: the network requests — does it reach the server, its method, path and query, what
   it sent and what came back — decide the `Route:` (§Routes). **Twice where the app caches** (first open,
@@ -121,7 +123,7 @@ never changes it.
 
 | Route | When | The test |
 |---|---|---|
-| `api <METHOD> <path> → <status>? <fields>` | an API scenario | the bound client, `expectJson` |
+| `api <METHOD> <path> → <status>? <fields>` | an API scenario | the bound client, `answerOf` + `expect` in the step |
 | `intercept <METHOD> <path> → <status>? (sent: … ·)? (query: … ·)? <fields> · screen <token>=<kind>, …` | the gesture's answer holds the result | `answerTo(<answer path>, () => <page>.<action>(…), { has, sent, query, status })`, then the screen |
 | `… → <status>? check: <rule>[(<args>)] · screen …` | stand data nobody knows beforehand | `answerTo(…, { check: <rule> })` (an API scenario: the rule called on its answer) |
 | `… → empty · read <METHOD> <path> → <fields>` / `… → empty · until <helper> → <fields>` | the answer is not the new state (204, 202, an echo, a job id) — a reload decides | one client read, or the registered helper, in the check step |
@@ -134,14 +136,33 @@ never changes it.
 - **The answer's truth**: *case data* (the test made it, the case states it, a kept item's facts) — `has:`,
   the screen from `shown<Block>(caseData)` (`, answer` for what only the server knows); *stand data* — `check:
   <rule>`, a named rule of `src/assertions/<app>/` stating what the server could get wrong (parts add up, a
-  period's bounds — never "the list has items"), its source on `- Rules:`, its oracle (another endpoint) read by
-  a fixture or the app's helper, never a spec step; only then the screen from `shown<Block>(answer)`.
+  period's bounds — never "the list has items"), its source and strength on `- Rules:`, its oracle (another endpoint)
+  read by a fixture or the app's helper, never a spec step; only then the screen from `shown<Block>(answer)`. A
+  baseline period's signed-off figures are case data (`data-and-fixtures.md` §A baseline period).
 - A later step that shows more of an earlier answer — a reopen from the front end's cache, a value the browser
   works out of it (a masked card, a client-side total) — is `no-request · screen …`, its fields or `check:` on the
   route of the step the answer came in; `screen-only` holds only what no answer does (a message, a label) —
   `qa:gate` fails a `=value` token on a `screen-only` step after an `intercept` in a block being written.
 - The path is evidence, like a locator: moved with the same fields → updated with the test, never a new
   scenario. A route the stand does not hold goes back to the plan, never into a changed check.
+
+**How strongly** a scenario is proven — a second fact beside "automated", shown in the confirm and the coverage
+(Proof). Weakest first:
+
+| Proof | The check | What a wrong server still passes |
+|---|---|---|
+| `display` | the screen against the answer only | any wrong figure — the screen shows it faithfully |
+| `structure` | fields present, a value absent, one row each, an order | wrong figures in the right shape |
+| `consistency` | parts add up to a total inside one answer | a rule wrong the same way in parts and total |
+| `invariant` | a relation between two answers (a month holds its weeks, before and after an action) | a rule wrong the same way in both |
+| `exact` | a value known before the run: the case's own data, a kept item's facts, a baseline period, an outside source | nothing of what it compares |
+
+A route's fields, status, `read` or `until` fields are `exact`; a `check:` rule is what its `- Rules:` line declares —
+`` `totalsAddUp` (consistency) — PRD §Reports `` — (undeclared counts `consistency`; `qa:gate` fails it in a block being
+written); no check of an answer → `display`. A scenario is as strong as its weakest check, a case as its weakest
+scenario. **Stand figures people decide on** (a report's totals, a dashboard's counts, durations) want `exact` — a
+baseline period or an outside source; `consistency` alone is said on `Data:` as a choice ("baseline period: none —
+<why>").
 
 ## A case is written whole or not at all
 
@@ -174,7 +195,8 @@ never silence.
    | Major | P1 | P2 | P3 |
    | Minor | P2 | P3 | — |
 
-P1 and P2 are written; P3 goes to *Not now* `Postponed` (`qa:gate` warns of a ready one). Priority is for triage, never for choosing a run:
+P1 and P2 are written; P3 goes to *Not now* `Postponed` (`qa:gate` warns of a ready one), its reason those words alone
+("P3, low value / low risk") — nothing searched, live-checked or drafted for it. Priority is for triage, never for choosing a run:
 every feature case is `@regression`. A case another plan of the app already holds (same outcome, same screen
 or request) → *Not now* `Covered by <that plan> #N`. More than ~8 API or ~6 UI scenarios for one feature
 usually means variants of one rule rated apart — fold them. A mutation whose contract documents an error gets
@@ -277,6 +299,7 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 - Ticket: <KEY>-<number> | none
 - Cases: <TMS> <the folder's or the cases' links> | none
 - Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered (more than 8 ready scenarios)
+- Escaped bugs: <YYYY-MM-DD> — … (written only by the verify skill §11; kept as it is)
 
 ## Owners
 - this run: auto | api | ui | e2e
@@ -300,8 +323,8 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 - Value: Core | Common | Rare | — · Severity: Critical | Major | Minor · Priority: P1 | P2 | P3
 - Why: <the basis in ≤ 8 words, starting main scenario | frequent scenario | rare scenario | risk | case TC-… | rule AC-…; an API scenario: what no screen shows — "another input of the cap">
 - Status: ready to implement now
-- Data: none | stand | API setup | UI setup | mocked — <what; an illustration: case says "<value>" → <the criterion>>
-- Rules: <each check: rule of the routes — where it is written: the case, the PRD, a doc> (only when a route names a rule)
+- Data: none | stand | baseline period | API setup | UI setup | mocked — <what; an illustration: case says "<value>" → <the criterion>>
+- Rules: <each check: rule of the routes — `<rule>` (exact | invariant | consistency | structure) — where it is written: the case, the PRD, a doc> (only when a route names a rule)
 - Answer steps: <n> — <API: the answer's own fields | UI check: the answer against the screen> (only when a step reads the server's answer itself)
 - Preconditions: <what must exist | none>
 - Steps:
@@ -336,6 +359,7 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 - Messages: <action> → success "<exact text>" · error "<exact text>" | none
 - Components: reuse <Name> · new <Name> (reason) | none
 - Lands: <switch> on <page> → <page it lands on> | none
+- Test ids: all present | missing on <elements> — <the locator kind used instead: role, label, text> (from the screen map)
 - Locks: <lock> — <the shared state> — cases #N | none
 
 ## E2E brief (a journey plan)
@@ -349,6 +373,19 @@ Status words, exact: `ready to implement now` · `blocked` · `postponed` · `ca
 only `ready to implement now` or `blocked`. A *Not now* line keeps its TMS id and its first `since` date while
 the reason stays. "Covered by #N" (another case here proves the step) and "Covered by <spec path>" (another
 feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole.
+
+## A big source in parts
+
+A source of more than about 8 cases — or a plan that would hold more than 8 ready scenarios — is split before any
+case is drafted, by what the cases prove together (one screen's main actions, a list and its counts, access,
+failures, a journey), at most 8 scenarios a part: part 1 the main scenarios and the P1 cases, the P2 cases in the
+parts after it. A pass drafts, live-checks and confirms one part; every later part waits in *Not now* as one line:
+`- Part <n> · <what it proves> · TMS: <its case ids> · Postponed since <date> — part <n> of <m>, planned once part
+<n−1> is committed`. Each part runs plan → implement → verify → commit (on the user's ask) before the next, in the
+same session (the rules read once), as a later pass from its line: its cases drafted, the line removed, a
+`## Change log` line naming `part <n> of <m>`. Kept test data is made by the first part that needs it. A part of 8
+ready scenarios or fewer needs no independent review (§Confirm before any code); `qa:gate` fails a plan in parts
+whose new ready scenarios outnumber 8 per part its change log names.
 
 ## A later pass
 
@@ -368,7 +405,7 @@ feature or a journey automates it) keep a case written; every other *Not now* re
 ## Confirm before any code
 
 `npm run plan:confirm -- <plan>` prints the confirm from the plan: **Will be written** (each ready case without
-its test — owner and why, its route in plain words, suite, priority, why it is needed), the Test data, Priority,
+its test — owner and why, its route in plain words, its proof, suite, priority, why it is needed), the Test data, Priority,
 Smoke and Browsers lines, Already automated, **Not now**, and "Write these <n> now?" with the options that apply.
 Show it in chat as it is — the user decides from this message alone — with its `<…>` filled: **Test data** in
 plain words (the setups tried, exceptions by number — a faked answer, a setup proven in part, a kept object to
@@ -377,14 +414,17 @@ plan's: fix the plan, print it again — never edit the table. Added by hand:
 - **Will be changed or removed (<c>)** — when the pass edits or deletes tests (a refresh, a rework): `Test | Spec
   | Change | Why`, `edited: <what>` or `removed — folded into #N | the twin of #N | the case dropped the step`,
   counted in the question's `<n>`. **A pass that only changes tests** shows the plan line and this table alone.
-- findings outside this plan — a word about another plan's test only after running it with `--retries=0`.
+- findings outside this plan (a possible bug, a screen oddity, the UI brief's missing test ids when their locator
+  is fragile — a finding for the developers) — a word about another plan's test only after running it with `--retries=0`.
 
 **A plan of more than 8 ready scenarios is reviewed first** — the writer of a big plan does not see its own gaps:
 `/review <plan>` in a new chat (Claude Code: the reviewer subagent), each finding checked against the plan, the
 cases and the stand — a review is not a source — then fixed, or answered in one line; a choice only the user makes
 goes into one question. Then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or
-answered`; a change after that date → the review again. `qa:gate` fails such a plan, new on the branch or gaining
-blocks, without the line or changed after its date.
+answered`; a change after that date → the review again, of the changed blocks only (the brief lists them and their
+cases; the rest stands reviewed). The reviewer runs on a lighter tier of the same model family where the host lets
+the caller choose: it only reads and judges. A plan in parts needs none for a part of 8 or fewer (§A big source in
+parts). `qa:gate` fails such a plan, new on the branch or gaining blocks, without the line or changed after its date.
 
 Only after "write them" does implementation start. After implementing, the plan matches the code: wherever a
 test does or checks something other than the plan's step or `expect`, fix the case and add a change-log line.

@@ -46,8 +46,9 @@ test("the confirm: ready cases without a test, the lines, Not now, the owner lim
   const shown = renderConfirm({ plan, text, existing, lastResults: [{ title: "Customer edits an address", status: "passed" }] });
   assert.match(shown, /^Plan: `specs\/shop\/account\/addresses\/addresses\.md` · basis: value-and-risk · role: customer$/m);
   assert.match(shown, /^\*\*Will be written \(2\)\*\*$/m);
-  assert.match(shown, /^\| 1 \| Customer adds a delivery address \| UI \| the list on this screen \| answer: 201, street, city · screen: list, toast \(text\) \| Regression \+ Smoke \| P1 · Critical \| main scenario: keep my addresses \|$/m);
-  assert.match(shown, /^\| 2 \| Save stays disabled without a street \| UI \|/m);
+  assert.match(shown, /^\| 1 \| Customer adds a delivery address \| UI \| the list on this screen \| answer: 201, street, city · screen: list, toast \(text\) \| exact \| Regression \+ Smoke \| P1 · Critical \| main scenario: keep my addresses \|$/m);
+  assert.match(shown, /^\| 2 \| Save stays disabled without a street \| UI \| .* \| display \| Regression \|/m);
+  assert.doesNotMatch(shown, /^Proof: /m, "no stand figure checked by adding up");
   assert.doesNotMatch(shown, /^\| 3 \|/m, "a case with its test is not written again");
   assert.match(shown, /^Test data: #1 API setup · #2 none — </m);
   assert.match(shown, /^Smoke: #1 — Customer adds a delivery address — say "no smoke"/m);
@@ -64,4 +65,18 @@ test("nothing ready without its test: no table, no question", () => {
   const shown = renderConfirm({ plan, text, existing });
   assert.match(shown, /^Nothing to write — every ready case has its test \(#1, #2, #3\)\.$/m);
   assert.doesNotMatch(shown, /Write these/);
+});
+
+test("the confirm's Proof: a declared rule's strength; stand figures only added up get a line on a baseline period", () => {
+  const figures = [
+    "# Shop — Sales report",
+    "- Ticket: none",
+    "## Owners",
+    "- this run: api",
+    "## Test cases",
+    block(1, "The month's totals add up", { level: "API — no screen holds the sums", route: "api GET /api/reports/sales → 200 · check: totalsAddUp", data: "stand — the kept shop's sales" }) + "\n- Rules: `totalsAddUp` (consistency) — PRD §Reports",
+  ].join("\n");
+  const shown = renderConfirm({ plan: { plan: "specs/shop/reports/sales/sales.md", notNow: [] }, text: figures, existing: [] });
+  assert.match(shown, /^\| 1 \| The month's totals add up \| API \| .* \| consistency \| Regression \|/m);
+  assert.match(shown, /^Proof: #1 check stand figures by adding up or by shape only — <.*baseline period/m);
 });

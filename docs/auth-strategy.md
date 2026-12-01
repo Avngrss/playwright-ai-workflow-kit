@@ -77,6 +77,9 @@ uses a browser only for the `session-*` and `refresh-token` modes, once per run.
 - A spec picks the role with `test.use({ role: "member" })`. The `page`, the Page Objects and
   `authHeaders` follow the role. `role: "none"` runs signed out.
 - A role whose `.env` entries are empty blocks its cases until you fill them.
+- An E2E journey with several roles opens one browser context per role. An action's answer on another role's
+  page is taken with `answerToOn(<that role's page>)`: the same checks as `answerTo`, which hears only the
+  test's own page.
 
 ## Saved sessions — `state/`
 

@@ -24,7 +24,8 @@ with what to do; a question it must ask you still gets through.
 | `/verify` | verify | Check what was just written or healed: one `npm run verify`, the report, one automatic heal after a fresh implement, the reviews, a summary | the target (default: what this session wrote or healed) |
 | `/heal` | verify, §8 Heal | One or two red tests, each from its verdict, or only explain the failures | the failing tests `<spec>:<line> …` (default: the "heal the red tests" line of `reports/run-summary.md`) · mode `heal` or `explain` |
 | `/triage` | verify, §10 Triage the run | Three or more red tests, or a CI run: every failure sorted by its verdict, every changed expectation traced to a source | the run (default: `reports/run-summary.json`) · later, your answers: `1 yes, 2 no` |
-| `/coverage` | verify, §9 Coverage | A TMS suite case by case: automated, to rework, not automated or inconsistent. Read-only | the TMS folder link |
+| `/coverage` | verify, §9 Coverage | A TMS suite case by case: automated, to rework, not automated or inconsistent, and how strongly each is proven. Read-only | the TMS folder link |
+| `/escaped-bugs` | verify, §11 Escaped bugs | A feature's bugs from the tracker since the last check, each sorted by whether the suite would catch it, the changes grouped. Writes only the plan's `- Escaped bugs:` line | the feature (a plan path or name) |
 | `/review` | — (in a new chat; Claude Code: the `reviewer` subagent) | An independent review of new tests against their cases, or of a plan of more than 8 ready scenarios before its confirm | the plan and its blocks, the spec paths — the verify summary gives the whole line; a plan's review: the plan alone |
 
 Without a command of its own — ask in words, or name the skill (`.claude/skills/<name>/SKILL.md`):
@@ -34,7 +35,8 @@ Without a command of its own — ask in words, or name the skill (`.claude/skill
 - **A Page Object, an API client, a fixture, a builder, generator or dataset**, and the decision
   whether a UI block becomes a component: the implement skill §7. `/implement` makes them as its
   cases need them.
-- **Allure metadata** (severity, a `tms(<id>)` case link): `/implement` writes it from the plan.
+- **Allure metadata**: `/implement` writes the `tms(<id>)` case link; the report reads each test's severity from
+  its plan scenario.
   Readable failures and the report tree are built in; there is nothing to configure.
 - **A refactor of passing tests** ("split OrdersPage into components"): on request only — §4.
 - **Turning a project back into the reusable kit**: the setup skill §6.
@@ -67,7 +69,7 @@ One feature:
 ```text
 /plan → "Yes, write them" → implement (each test from spec:draft) → verify (one npm run verify, one automatic heal on red)
      → /review in a new chat (new tests)
-later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder)
+later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder) · /escaped-bugs (a feature's bugs the suite misses)
 ```
 
 ### Which command after a run
@@ -256,7 +258,21 @@ Give the TMS folder link. You get every case of the suite with one of four statu
 
 The table is printed by `npm run suite:coverage -- --app <app> --table` from the TMS folder's cases, the plans and each test's last
 result, kept until a later run holds that test. It is read-only. Without a TMS, or for a plan without TMS
-ids, you get the plan's own scenarios and counts.
+ids, you get the plan's own scenarios and counts. **Proof** says how strongly each case is proven, its weakest
+scenario's: `display` (the screen against the answer) < `structure` < `consistency` (parts add up) < `invariant`
+(two answers agree) < `exact` (a value known before the run). Report figures proven only by adding up can be
+checked exactly against a **baseline period** — a closed past period whose figures you checked once outside the app
+and signed off (`src/data/datasets/<app>/<feature>.baseline.ts`).
+
+### Escaped bugs: `/escaped-bugs`
+
+Name the feature. The agent reads the map's tracker (read-only) for the feature's bugs since the plan's
+`- Escaped bugs:` date, at most 60, and sorts each by whether the suite would catch it if it came back:
+**caught**, **caught weakly** (a check exists but a weaker proof lets the bug pass), **no case**, **blocked**,
+**out of reach** (the stand never holds that state) or **not a product bug**. Verdicts come from reading the
+tests — nothing runs. You get the table and the changes grouped (new case drafts, stronger checks, unblock, a person
+checks, flags); the only file written is that header line, whose counts show over time how many product bugs the
+suite would catch.
 
 ### Before a commit
 
@@ -400,7 +416,8 @@ If the new app uses the very same sign-in service (the same sign-in page host), 
 `sign-in like: <app>`. It then tries the first app's account once. If the account is refused, you
 add an account of its own. See [Auth strategy](auth-strategy.md).
 
-To run one app: `npm run test:app -- <app> [layer]`; several: `npm run test:app -- shop,backoffice`.
+To run one app: `npm run test:app -- <app> [layer]`; several: `npm run test:app -- shop,backoffice`. The
+feature folder's API and UI tests: `npm run test:feature -- wishlist`.
 With several apps in one run, each app gets its own report in `reports/allure/html/awesome-<app>/`, next
 to the all-apps report. One app's broken sign-in stops only that app's tests.
 
@@ -408,8 +425,8 @@ to the all-apps report. One app's broken sign-in stops only that app's tests.
 
 - `npm run test:flaky` runs the quarantined tests. Five green runs bring a test back
   ([docs/test-strategy.md](test-strategy.md) §8a).
-- `npm run data:sweep` removes `AQA`-marked leftovers from the stand. The same sweep also runs before
-  and after every test run.
+- `npm run data:sweep` puts back what interrupted runs left: the undos still in `state/undo-journal/`, then
+  `AQA`-marked leftovers. The same sweep also runs before and after every test run.
 - `npm run api:types` again when the API changed; `npm run typecheck` then names every client and test
   to update.
 - Shared code (`src/setup/`, `src/reporting/`, `src/fixtures/*.ts`, `src/assertions/shared/`,
@@ -428,7 +445,7 @@ concern is covered here:
 | A red run | one or two red tests → `/heal` (verify §8); three or more, or a CI run → `/triage` (verify §10) |
 | Coverage of a TMS suite | `/coverage` (verify §9); the plan's part closes every `/verify` summary |
 | Stability: flaky patterns, weak waits, hidden flows | the gate (fixed waits, a test without a check, misused `beforeAll` or serial mode, UI login in `beforeEach`, quarantine without a reason); `npm run verify` runs once with `--retries=0` — a pass on a retry is unstable, not green; the stand's second pass tells a slow stand from a broken test; `/heal` classifies a flaky test and quarantines it with `@flaky`; the review's synchronisation line |
-| Test data: shared data, cleanup, isolation | the plan proves every case's `Data:` and setup on the stand before you confirm, and searches every account and tenant (`npm run stand:find`) before a case is blocked; the gate (a `disposable…` fixture without its sweep, a UI/E2E spec shaping data, copied setup); `npm run data:sweep`; the review's data line |
+| Test data: shared data, cleanup, isolation | the plan proves every case's `Data:` and setup on the stand before you confirm, and searches every account and tenant (`npm run stand:find`) before a case is blocked; the gate (a `disposable…` fixture without its undo or sweep, a UI/E2E spec shaping data, copied setup); `npm run data:sweep`; the review's data line |
 | Security: secrets and sensitive data | the gate (tokens, `process.env`, raw `console.*`, unmasked attachments); the CI secret scan (gitleaks) over the whole repository; the review's two security lines for changed code, config and CI ([Security and data](security-data-handling.md)) |
 | An API collection: inventory and coverage | `/plan <collection path>` (plan §4.4) |
 | Refactor: an over-abstraction, a Page Object grown too large, siblings repeating their base | on request only, usually after a gate warning: a behaviour-preserving refactor, then `npm run verify` of the impacted specs; a component split only for one of the three reasons (`ui.md` §Ownership decisions and refactoring) |
@@ -446,12 +463,12 @@ Plan: `specs/shop/account/addresses/addresses.md` · basis: test-cases · role: 
 
 **Will be written (4)**
 
-| # | Test | Owner | Why this owner | Checks | Suite | Priority | Why it is needed |
-|---|------|-------|----------------|--------|-------|----------|------------------|
-| 1 | TC-401 · Customer adds a delivery address | UI | the result on the same screen: the list | answer: street, city · screen: the list, the toast | Regression + Smoke | P1 · Critical | case TC-401 |
-| 2 | TC-402 · Another customer cannot read the addresses | API | no screen: a direct request is refused | answer: 403 · error code | Regression | P1 · Critical | case TC-402 |
-| 3 | TC-403 · An address without a street is refused | UI | the form refuses before any request | no request · screen: Save disabled, "Street is required" | Regression | P2 · Major | case TC-403 |
-| 4 | TC-404 · Customer edits a delivery address | UI | the result on the same screen: the list | answer: street · screen: the list, the toast | Regression | P2 · Major | case TC-404 |
+| # | Test | Owner | Why this owner | Checks | Proof | Suite | Priority | Why it is needed |
+|---|------|-------|----------------|--------|-------|-------|----------|------------------|
+| 1 | TC-401 · Customer adds a delivery address | UI | the result on the same screen: the list | answer: street, city · screen: the list, the toast | exact | Regression + Smoke | P1 · Critical | case TC-401 |
+| 2 | TC-402 · Another customer cannot read the addresses | API | no screen: a direct request is refused | answer: 403 · error code | exact | Regression | P1 · Critical | case TC-402 |
+| 3 | TC-403 · An address without a street is refused | UI | the form refuses before any request | no request · screen: Save disabled, "Street is required" | display | Regression | P2 · Major | case TC-403 |
+| 4 | TC-404 · Customer edits a delivery address | UI | the result on the same screen: the list | answer: street · screen: the list, the toast | exact | Regression | P2 · Major | case TC-404 |
 
 Test data: the tests create their own addresses and remove them (create and delete tried today).
 Priority: P1 is looked at first when it fails · Critical / Major / Minor — how bad a breakage is.
@@ -581,13 +598,14 @@ Time: gate 0:35 · can fail 0:40 · run 1:10 · coverage 0:02 · total 2:27
 
 ```markdown
 Suite "Orders" (TMS) — 4 cases · automated 1 (25%) · to rework 1 · not automated 2 · inconsistent 0 · last run 2026-10-21
+Proof of the automated: exact 1 · invariant 0 · consistency 0 · structure 0 · display 0
 
-| Case | Title | Scenarios | Owners | Last run | Status | Why not |
-|------|-------|:---------:|--------|:--------:|--------|---------|
-| TC-501 | Customer places an order and sees it in the list | 1 | UI | ✅ | automated | — |
-| TC-503 | Customer cancels an order | 1 | API 1 · UI 1 | ✅ | to rework | — |
-| TC-508 | Another customer cannot edit my order | 1 | API | — | not automated | Blocked — step 2: needs a second test account without admin rights (since 2026-10-07) |
-| TC-517 | Repeat an order | — | — | — | not automated | not planned yet |
+| Case | Title | Scenarios | Owners | Last run | Status | Proof | Why not |
+|------|-------|:---------:|--------|:--------:|--------|-------|---------|
+| TC-501 | Customer places an order and sees it in the list | 1 | UI | ✅ | automated | exact | — |
+| TC-503 | Customer cancels an order | 1 | API 1 · UI 1 | ✅ | to rework | exact | — |
+| TC-508 | Another customer cannot edit my order | 1 | API | — | not automated | — | Blocked — step 2: needs a second test account without admin rights (since 2026-10-07) |
+| TC-517 | Repeat an order | — | — | — | not automated | — | not planned yet |
 ```
 
 Under it, one line each when they apply (the cases to rework and their plans, inconsistent cases,
@@ -617,3 +635,4 @@ paths with your own.
 | 14 | `I retested it by hand — it is a bug, ticket SHOP-456. Add it to known bugs.` | Asks before it adds the row to `specs/known-bugs.md` and a line to the plan's change log. The test keeps its code and shows grey at its step until the ticket is fixed |
 | 15 | `/plan specs/shop/account/addresses/addresses.md — Street is now required` | A refresh: "Already automated" first, the `Blocked` lines re-checked, only the changed part checked again, the touched cases and tests updated, a `## Change log` line, asks before writing anything |
 | 16 | `/coverage https://tms.example/p/1/folders/42` | The coverage table of that folder: every case automated, to rework, not automated (why, since when) or inconsistent |
+| 17 | `/escaped-bugs specs/shop/account/addresses/addresses.md` | The tracker's bugs of that feature since the last check, each caught, caught weakly, no case, blocked, out of reach or not a product bug — from reading the tests; the changes grouped; writes only the plan's `- Escaped bugs:` line |

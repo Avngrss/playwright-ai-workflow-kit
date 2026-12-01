@@ -112,7 +112,7 @@ function mostLike(sent: string, paths: string[]): string | undefined {
  * (`The page's request /api/… answered 404`) — checked against the app's contract; none for any other failure.
  */
 export async function contractFinding(app: string, message: string): Promise<ContractFinding | undefined> {
-  const sent = /(?:^|The page's request )(\/\S*) answered 40[45] /m.exec(message)?.[1];
+  const sent = /(?:^|The page's request )(\/\S*) answered 40[45]\b/m.exec(message)?.[1];
   const docs = sent ? docsOf(app) : undefined;
   if (!sent || !docs) return undefined;
   const paths = await pathsIn(docs);

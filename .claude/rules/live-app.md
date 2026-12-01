@@ -44,7 +44,7 @@ user, for a plan's live check (`plans.md`), and when healing a locator:
   the value a test will see — the script above, pinned as the tests are, gives both.
 
 The session is a throwaway: nothing from either goes into a spec or Page Object except the resulting locators
-and findings.
+and findings — and the screen map below.
 
 ## A signed-in session
 
@@ -61,8 +61,34 @@ and findings.
 - Default to the map's default role; explore as another role only when the scenario is role-specific, once
   per role. A role without `.env` values gets no exploration — its cases go straight to `blocked`.
 
+## The screen map — one walk serves the plan and the code
+
+What the plan's live check sees on each screen is kept for implement instead of a second walk: one file per app,
+`state/screen-map/<app>.md` — local (`state/` is git-ignored, never committed), kept between runs, parts and
+features, never removed at cleanup; missing → the next live check writes it again.
+
+```markdown
+## <screen as a person names it> — <path, no host> — seen <YYYY-MM-DD> as <role>
+- <element as the case names it> → `<locator, as written in a Page Object>` · test id: yes | no · in: <its block>
+- Requests:
+  - <action> → <METHOD> <path with its query> · sent: <body, trimmed> · <status>: <answer, trimmed>
+```
+
+- **Written by the plan's walk** (`plans.md` §Sources of truth): read it first; on a screen it lacks, or whose
+  entry a case's step does not find, add in the same pass the elements the case's steps touch (snapshot, the test
+  id check of step 5 below) and each request read for its route (the cart's save, the order's create, the answer
+  a route checks). Only what the cases touch — never a whole page's inventory.
+- **Read by implement**: a Page Object's locators, a client's answer paths, builders and setup fixtures are
+  written from it; the browser or a probe only for what it lacks or what fails its first run — the entry then
+  corrected with the date. **A locator heal** corrects its entry too.
+- **Never in it:** headers, cookies, tokens, passwords; a person's name, e-mail or id → `<person>`; an answer
+  trimmed to the fields the routes and builders need (a list: its first item).
+- A working note, not a source of truth: a run that disagrees with it wins, and the entry is fixed.
+
 ## Writing a new Page Object
 
+0. **The screen map first** (§The screen map): its elements for this screen go straight into the Page Object;
+   the steps below only for what it lacks.
 1. Navigate to the real URL from the map / `.env`, never an invented one.
 2. Snapshot — the interactive elements with their real accessible names.
 3. Walk the path the test will take — its clicks, no shortcut by address (a new tab, a redirect, a dialog on
@@ -117,7 +143,8 @@ Only when the failure looks like a moved or renamed element: read its error (`Pa
 in `test-results/`; then **the saved-session script first** — the page opened as the test opens it, walked by
 the case's gesture to the failing step, printing the candidates' texts and roles, the app's test id, how many
 match and the block they sit in (the MCP browser when the script cannot reach the state); the corrected
-locator, scoped to its block, proven by the script printing `1` for it; the smallest fix to the Page Object.
+locator, scoped to its block, proven by the script printing `1` for it; the smallest fix to the Page Object,
+and to its screen-map entry (§The screen map).
 The element or flow no longer existing as documented is requirement drift — stop and route to the plan
 (`plans.md` §When the product changes). Unclear which Page Object or component owns a block → `ui.md`
 §Ownership decisions.

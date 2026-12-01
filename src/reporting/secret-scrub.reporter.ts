@@ -17,7 +17,7 @@ import { maskTokens } from "./readable-error";
  * its Authorization header in the call log. The test's errors and output are masked too, before the
  * list, HTML and Allure reporters print them.
  */
-const SECRET_NAME = /PASSWORD|SECRET|TOKEN|(^|_)KEY$/;
+export const SECRET_NAME = /PASSWORD|SECRET|TOKEN|(^|_)KEY$/;
 const MARK = Buffer.from("[secret]");
 
 function secretForms(): Buffer[] {
