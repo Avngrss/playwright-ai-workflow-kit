@@ -10,7 +10,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { CASE_PREFIX, parseRoute, readPlans } from "../gate/plans.mjs";
+import { CASE_PREFIX, parseRoute, proofOf, readPlans } from "../gate/plans.mjs";
 import { titlesIn } from "./test-result.mjs";
 
 const cell = (text) => String(text ?? "").replace(/\|/g, "\\|").trim();
@@ -48,6 +48,8 @@ function blocksOf(text) {
       const level = /^- Level:\s*(API|UI|E2E)\s*(?:[—–]\s*([^·\n]*?))?\s*(?:·|$)/m.exec(block);
       const value = field(block, "Value") ?? "";
       const routes = [...block.matchAll(/^- Route(?:\s*\(step\s*(\d+)\))?:\s*(.+)$/gm)].map(([, step, line]) => ({ step, line: line.trim() }));
+      // How strongly it proves its result (agents/rules/plans.md §Routes "How strongly") — none while it has no route.
+      const proof = routes.length ? proofOf({ rules: field(block, "Rules"), routes: routes.map(({ line }) => parseRoute(line)) }).proof : "—";
       return {
         number: /^(\d+)\./.exec(block)?.[1],
         title: block.split("\n")[0].replace(/^\d+\.\s*/, "").trim(),
@@ -58,6 +60,7 @@ function blocksOf(text) {
         why: field(block, "Why") ?? "—",
         status: field(block, "Status") ?? "",
         data: field(block, "Data") ?? "",
+        proof,
         checks: routes.length ? routes.map(({ step, line }) => `${step ? `step ${step}: ` : ""}${checksOf(line)}`).join("; ") : "<no route yet — the plan skill routes it first>",
       };
     });
@@ -86,10 +89,10 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
     return `${out.join("\n")}\n`;
   }
 
-  out.push(`**Will be written (${toWrite.length})**`, "", "| # | Test | Owner | Why this owner | Checks | Suite | Priority | Why it is needed |", "|---|------|-------|----------------|--------|-------|----------|------------------|");
+  out.push(`**Will be written (${toWrite.length})**`, "", "| # | Test | Owner | Why this owner | Checks | Proof | Suite | Priority | Why it is needed |", "|---|------|-------|----------------|--------|-------|-------|----------|------------------|");
   for (const block of toWrite) {
     const suite = block.tags.includes("@smoke") ? "Regression + Smoke" : "Regression";
-    out.push(`| ${block.number} | ${cell(block.title)} | ${block.owner} | ${cell(block.ownerWhy)} | ${cell(block.checks)} | ${suite} | ${block.priority} | ${cell(block.why)} |`);
+    out.push(`| ${block.number} | ${cell(block.title)} | ${block.owner} | ${cell(block.ownerWhy)} | ${cell(block.checks)} | ${block.proof} | ${suite} | ${block.priority} | ${cell(block.why)} |`);
   }
   out.push("");
 
@@ -99,6 +102,9 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
     kinds.set(kind, [...(kinds.get(kind) ?? []), block]);
   }
   out.push(`Test data: ${[...kinds].map(([kind, list]) => `${numbers(list)} ${kind}`).join(" · ")} — <in plain words: what the tests make and remove, the setups tried today; a faked answer, a setup proven in part, a kept object to approve, by number>.`);
+  // Stand figures checked only by adding up: the user chooses whether a baseline period checks them exactly.
+  const summed = toWrite.filter(({ proof, data }) => /^stand\b/.test(data) && ["consistency", "structure"].includes(proof));
+  if (summed.length) out.push(`Proof: ${numbers(summed)} check stand figures by adding up or by shape only — <when people decide on them: a baseline period would check them exactly (the period, what to compare it with)>.`);
   out.push("Priority: P1 is looked at first when it fails · Critical / Major / Minor — how bad a breakage is.");
   const smoke = blocks.find(({ tags }) => tags.includes("@smoke"));
   out.push(smoke ? `Smoke: #${smoke.number} — ${smoke.title}${has(smoke) ? " (written already)" : ""} — say "no smoke" to keep it regression only.` : 'Smoke: none — <why no case of this feature fits>.');

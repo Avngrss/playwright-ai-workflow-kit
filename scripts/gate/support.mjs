@@ -57,16 +57,52 @@ function checkRolesFromMap(files, report) {
   }
 }
 
+// What a cleanup.add may hold — only this run's memory: closing a page, a tab or a context, removing a route, with
+// any call chain before it and any arguments: `page.unroute("**/api/orders")`, `managerPage.context().close()`,
+// `async () => { await tab.close(); }`. Anything else changes the stand and belongs in cleanup.undo.
+const IN_MEMORY_CALL = String.raw`(?:await\s+)?[\w$]+(?:\??\.[\w$]+(?:\([^()]*\))?)*\??\.(?:unroute|unrouteAll|close)\([^()]*\)`;
+const IN_MEMORY_UNDO = new RegExp(String.raw`^(?:async\s*)?\(\s*\)\s*=>\s*(?:${IN_MEMORY_CALL}|\{\s*(?:${IN_MEMORY_CALL}\s*;?\s*)+\})$`);
+
+/** Each `cleanup.add(…)` of a text: its callback on one line however it is laid out, and the line it starts on. */
+export function cleanupAdds(text) {
+  return [...text.matchAll(/\bcleanup\.add\(/g)].map((match) => {
+    const from = match.index + match[0].length;
+    let depth = 1;
+    let end = from;
+    for (; end < text.length && depth > 0; end += 1) {
+      if (text[end] === "(") depth += 1;
+      if (text[end] === ")") depth -= 1;
+    }
+    return { callback: text.slice(from, end - 1).replace(/\s+/g, " ").trim(), line: text.slice(0, match.index).split("\n").length };
+  });
+}
+
+/** Whether a cleanup.add callback changes the stand: anything but closing a page, tab or context, or removing a route. */
+export const changesStand = (callback) => !IN_MEMORY_UNDO.test(callback);
+
 function checkSweeps(files, report) {
-  // Every disposable fixture has its sweep, or a run cut short leaves that data on the stand for good
-  // (docs/test-strategy.md §6). The sweep list names the fixture it backs up.
+  // Every disposable fixture is put back after a run cut short — its undo goes to the journal
+  // (cleanup.undo) or src/data/sweeps.ts names it — or that data stays on the stand for good
+  // (docs/test-strategy.md §6).
   const dataFixtures = [at("src", "fixtures", "data.fixture.ts"), ...registeredPlatforms().map((app) => at("src", "fixtures", app, "data.fixture.ts"))].filter((file) => fs.existsSync(file));
   const sweepsFile = at("src", "data", "sweeps.ts");
   const sweeps = fs.existsSync(sweepsFile) ? read(sweepsFile) : "";
   for (const dataFixture of dataFixtures) {
-    const disposables = new Set([...read(dataFixture).matchAll(/^\s+(disposable\w+)\s*:\s*async/gm)].map((m) => m[1]));
-    for (const name of [...disposables].filter((fixture) => !sweeps.includes(fixture))) {
-      report.fail(dataFixture, `${name} creates data that src/data/sweeps.ts does not sweep — add its entry, with ${name} named in a comment`);
+    const code = read(dataFixture);
+    const starts = [...code.matchAll(/^\s+(\w+)\s*:\s*(?:async|\[)/gm)];
+    starts.forEach((start, index) => {
+      const name = start[1];
+      if (!name.startsWith("disposable") || sweeps.includes(name)) return;
+      const body = code.slice(start.index, starts[index + 1]?.index ?? code.length);
+      if (!/\bcleanup\.undo\(/.test(body)) {
+        report.fail(dataFixture, `${name} creates data that a run cut short leaves on the stand — register its undo with cleanup.undo(<client>.…Undo(…)), or name it in src/data/sweeps.ts`);
+      }
+    });
+  }
+  // An undo held only in memory is lost when the run is cut short: the next run cannot put it back.
+  for (const file of [...files.specs, ...files.support]) {
+    for (const { callback, line } of cleanupAdds(read(file))) {
+      if (changesStand(callback)) report.warn(file, `cleanup.add at line ${line} changes the stand — a run cut short loses it; register cleanup.undo(<client>.…Undo(…)) instead`);
     }
   }
   // Every sweep names its app from the first app on — a second app then changes no entry.
@@ -75,6 +111,37 @@ function checkSweeps(files, report) {
     const labels = (code.match(/\blabel\s*:/g) ?? []).length;
     const named = (code.match(/\bplatform\s*:/g) ?? []).length;
     if (labels > named) report.fail(sweepsFile, `${labels - named} sweep entr${labels - named === 1 ? "y names" : "ies name"} no app — every entry says platform: "<app>" (the app whose API lists and deletes it)`);
+  }
+}
+
+/**
+ * A baseline period's figures stand only on their sign-off (agents/rules/data-and-fixtures.md §A baseline period):
+ * every `baseline({ … })` of a `*.baseline.ts` says its closed period — it ends before today — and who checked the
+ * figures, when and against what. A figure nobody checked is the app's own answer copied: it proves nothing.
+ */
+export function baselineProblems(text, today = new Date().toISOString().slice(0, 10)) {
+  // The value between its own quotes: "the shop's export" keeps its apostrophe.
+  const quoted = (key) => new RegExp(`\\b${key}\\s*:\\s*(["'\`])((?:(?!\\1)[^\\\\]|\\\\.)*)\\1`);
+  const parts = text.split(/\bbaseline\s*\(/).slice(1);
+  if (!parts.length) return ["holds no baseline({ … }) — a baseline period file keeps each period's signed-off figures through baseline() of src/data/baseline.ts"];
+  const problems = [];
+  parts.forEach((part, index) => {
+    const value = (key) => quoted(key).exec(part)?.[2]?.trim() ?? "";
+    const [from, to, on, by, how] = ["from", "to", "on", "by", "how"].map(value);
+    const where = parts.length > 1 ? `baseline period ${index + 1}` : "its baseline period";
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (!day.test(from) || !day.test(to)) problems.push(`${where} names no period — period: { from: "YYYY-MM-DD", to: "YYYY-MM-DD" }`);
+    else if (to >= today) problems.push(`${where} ends ${to}, not before today — a baseline period is closed, so nothing new lands in it`);
+    if (!day.test(on) || !by || by.includes("<") || how.split(/\s+/).filter(Boolean).length < 3 || how.includes("<")) {
+      problems.push(`${where} is not signed off — signedOff: { on: "YYYY-MM-DD", by: "<a role, never a name>", how: "<what the figures were checked against>" }: a figure nobody checked is the app's own answer copied (agents/rules/data-and-fixtures.md §A baseline period)`);
+    }
+  });
+  return problems;
+}
+
+function checkBaselinePeriods(files, report) {
+  for (const file of files.support.filter((each) => each.endsWith(".baseline.ts"))) {
+    for (const problem of baselineProblems(read(file))) report.fail(file, problem);
   }
 }
 
@@ -134,4 +201,4 @@ function checkAppFixtureNames(files, report) {
   }
 }
 
-export const supportRules = [checkFixtureChain, checkRolesFromMap, checkSweeps, checkMapBlocks, checkAppFixtureNames];
+export const supportRules = [checkFixtureChain, checkRolesFromMap, checkSweeps, checkBaselinePeriods, checkMapBlocks, checkAppFixtureNames];

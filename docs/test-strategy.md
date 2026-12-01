@@ -1,23 +1,25 @@
-# Test Automation Strategy — <product>
+# Test Automation Strategy
 
-<!-- Template from the automation setup. Replace every <…> with the project's own values; delete
-what does not apply. It describes principles and process for the people working with the
-tests — the exact rules are applied by the kit's skills and checked by `npm run qa:gate`. -->
+<!-- The kit's own file: nothing here is filled in — the project's facts (apps, the stand's addresses,
+accounts, the TMS) live in `specs/project-map.md` and `.env`. It describes principles and process for
+the people working with the tests — the exact rules are applied by the kit's skills and checked by
+`npm run qa:gate`. -->
 
 How automated tests are planned, written, run and kept alive in this repository, and how they
 relate to manual QA, stories and CI. For QA engineers, developers and leads.
 
-Scope: <product> — the platforms (apps) registered in `specs/project-map.md`; with several, each
-has its own addresses, sign-in, smoke, report and tag, and its tests live under its own folders.
+Scope: the apps registered in `specs/project-map.md` — each with its own addresses, sign-in, smoke,
+report and tag, its tests under its own folders.
 Stack: TypeScript +
 Playwright (API, UI, E2E), Allure reports, one convention gate (`npm run qa:gate`).
 
 ## 1. Goals and principles
 
-- **Regression safety on the QA stand.** Tests run against `<qa-stand>`, the stand releases go out
-  from — never against feature branches or developer sandboxes.
+- **Regression safety on the shared stand.** Tests run against the stand `.env` points the map's
+  addresses at (QA, dev, staging: the project's choice; another stand is other addresses) — never
+  against feature branches or developer sandboxes.
 - **Automation follows manual QA by one step.** A story is tested manually first (its test cases in
-  `<TMS>`, exploratory), accepted, and only then automated. Automation locks in behaviour already
+  the TMS — `specs/project-map.md` §Test cases — exploratory), accepted, and only then automated. Automation locks in behaviour already
   agreed to be correct; it does not discover it.
 - **Every test earns its place.** It exists because a user needs that scenario to work, or because
   a breakage there is expensive — and its plan says which.
@@ -48,13 +50,23 @@ connect it is a UI case. A UI test checks the answer its own action got from the
 screen shows, so no API test proves the same thing again; a feature may have both layers, never the
 same scenario twice. A case is automated whole — every scenario — or not at all.
 
+### Proof — how strongly a test proves
+
+"Automated" says a test exists; its proof says what a wrong answer still gets past it. Weakest first:
+`display` (the screen shows what the server sent) · `structure` (fields filled, one row each) ·
+`consistency` (parts add up to the total) · `invariant` (two answers agree) · `exact` (a value known
+before the run: the test's own data, an outside source, a baseline period). Each rule a plan checks names
+its proof; the coverage shows each case's weakest. Figures people decide on (totals, counts, durations)
+are checked `exact` — on stand data against a **baseline period**, a closed period whose figures a person
+signed off once — or the plan says why not.
+
 ### Coverage — how much is tested
 
 The source given for a feature decides what enters its plan:
 
 | Source | What enters the plan |
 |---|---|
-| test cases in `<TMS>` | exactly those cases; gaps are shown, the engineer decides |
+| test cases in the TMS | exactly those cases; gaps are shown, the engineer decides |
 | a story or requirements doc | every documented rule and acceptance criterion |
 | a confirmed bug | the result the bug says the feature should have; what it does now is noted, never checked |
 | only a description | the user scenarios and risks found on the live stand, rated by value and risk |
@@ -75,9 +87,10 @@ and in the regression; a red one never stops the others.
 
 ### Tags
 
-Layer (`@api` / `@ui` / `@e2e`) and scope (`@smoke`, `@regression`, quarantine `@wip` / `@flaky`).
-No feature or area tags — the folder carries them; select by path (`npx playwright test
-tests/ui/<platform>/<area>`). A cross-cutting tag (e.g. `@permissions`) exists only when registered
+A tag says only when a test runs: its scope (`@regression`), a quarantine (`@wip` / `@flaky`) and
+`@smoke`; `@visual`, `@cross-browser`, `@responsive` add their own runs. No layer, feature or area tags — the
+folder carries them; select by path (`npx playwright test tests/ui/<platform>/<area>`). No severity in a test
+either — the report takes it from the plan. A cross-cutting tag (e.g. `@permissions`) exists only when registered
 in `specs/project-map.md` §Allowed tags with its meaning.
 
 ### Naming
@@ -98,7 +111,8 @@ tests/<api|ui>/<platform>/<area>/<feature>/         the feature's tests
 tests/e2e/<platform>/<area>/                        journeys of an area
 tests/smoke/sign-in.smoke.spec.ts                   smoke's sign-in check (the template's); a feature's smoke test is tagged @smoke in its own folder
 src/                                           support code — clients, Page Objects, data, fixtures, reporting
-src/data/sweeps.ts                             what the sweep removes after an interrupted run
+src/data/sweeps.ts                             the marker sweep: what no undo journal knows
+src/data/datasets/<app>/<feature>.baseline.ts  a baseline period: a closed period's figures signed off by a person — the exact check of stand figures
 scripts/run-tests.mjs, auth.mjs                     running the tests (test:*, test:failed); the accounts (auth:check, auth:sign-in)
 scripts/gate/                                       the gate (qa:gate): check.mjs and its rules by topic
 scripts/agent/                                      what the kit's skills run: verify, plan:block, spec:draft, stand:find,
@@ -111,7 +125,7 @@ Folders are by **feature**, never by ticket: stories come and go, features stay;
 
 ```
 1. The story is developed                                    (dev)
-2. It is deployed to the QA stand and tested manually         (QA, test cases in <TMS>)
+2. It is deployed to the stand and tested manually            (QA, test cases in the TMS)
 3. It is accepted                                             (QA)
 4. The feature's plan is written or refreshed                 (QA + the plan skill)
    from: the test cases / the story / a description → live check on the stand
@@ -138,7 +152,7 @@ we do not control, anything the plan marks "cannot be automated" with a reason.
 The manual case and the autotest are one row: written first by hand, then automated. The test
 follows the case in meaning, not word for word.
 
-**A TMS suite's coverage** is a table built fresh from the suite in `<TMS>`, the tests' case links,
+**A TMS suite's coverage** is a table built fresh from the suite in the TMS, the tests' case links,
 the plans and the last run: what is automated (each scenario by its owner, how it ended last time),
 what is **to rework** (automated before scenarios had one owner: a scenario tested twice, to merge
 into one test when its feature is next refreshed), what is not automated and why — blocked (and what
@@ -147,20 +161,32 @@ date each reason was recorded, and what is inconsistent (a part of a case writte
 it). It is shown at the end of writing tests and on request; the Allure report shows only what ran.
 No TMS → each plan's own scenarios instead.
 
+**Escaped bugs** (`/escaped-bugs`) — per feature, best once a release: the tracker's bugs about it since the
+last check, each sorted by whether a test would fail if it came back — caught, caught weakly, no case,
+blocked, out of reach, not a product bug — and the changes that would catch the rest. The plan's header keeps
+the date and the counts, so the share the suite would catch is seen check after check.
+
 ## 6. Environments, roles and data
 
-- **Environment** — the QA stand only. Hosts and secrets come from `.env` / CI variables; their
-  **names** are registered in `specs/project-map.md`, values never leave `.env`.
+- **Environment** — the shared stand (§1); another stand is the same tests with other addresses in
+  `.env`. Hosts and secrets come from `.env` / CI variables; their **names** are registered in
+  `specs/project-map.md`, values never leave `.env`.
 - **Roles** — listed in `specs/project-map.md` §Auth with the default role; the tests read them
   from there. A role is added or changed by editing the map and `.env`; a role missing from the
   map is never invented.
-- **Data** — every test creates what it needs and removes it, with a recognisable marker in its
-  name; leftovers of interrupted runs are swept at the start and the end of every run. A test never
+- **Data** — every test creates what it needs and puts back what it created or changed, with a
+  recognisable marker in its name. Each undo is written to the run's journal (`state/undo-journal/`)
+  before the test goes on, so the start and the end of every run put back what an interrupted run left —
+  any app, no per-app list (an undo the stand keeps refusing is given up after 3 sweeps or a day, and
+  logged); AQA-marked leftovers no journal knows are swept too. The CI templates do not
+  keep `state/` between jobs: a CI job cut short is put back only by the marker sweep. A test never
   assumes how much data a shared account holds. A case is not called blocked for missing data
   before every account and tenant was searched (`npm run stand:find`) and a way to make it tried.
-  A state the stand cannot give honestly is shown with a faked server answer, and the test says so.
-- **Accounts** — <shared QA accounts | dedicated test users>. Shared accounts mean runs on one stand
-  must not overlap.
+  What only the stand holds (figures other systems sent, history) is read and checked as strongly as
+  §2 Proof allows; a missing item is reported as missing stand data, not a product failure. A state the
+  stand cannot give honestly is shown with a faked server answer, and the test says so.
+- **Accounts** — the test accounts of `specs/project-map.md` §Auth, one per role, their values in `.env`
+  (names in `.env.example`). A stand others use too means runs on it must not overlap.
 - **Same on every machine** — the browser runs in the app's time zone and language (UTC and en-US
   unless the map names others), test code in UTC, so a date check gives the same result on a laptop
   and on CI, at midnight and at a month's edge. Nothing outlives one test: no state at a file's top
@@ -168,26 +194,26 @@ No TMS → each plan's own scenarios instead.
 
 ## 7. Continuous integration
 
-<CI system> in this repository, a runner with network access to the QA stand, secrets as masked
-CI variables named as in `.env.example`.
+Without CI, runs are started by hand — `npm run test:smoke`, `npm run test:regression`, `npm run verify`
+— one at a time on the stand. With CI: this repository, a runner with network access to the stand, secrets as
+masked CI variables named as in `.env.example`, by this table:
 
 | Trigger | Runs | Purpose |
 |---|---|---|
 | merge request | gate + smoke + regression of the changed area | keep conventions and touched features green |
-| deploy to QA | smoke | is the stand alive after the deployment |
-| nightly | regression (without `@wip`, `@flaky`) | full regression |
+| deploy to the stand | smoke, then regression (`@regression`, without `@wip`, `@flaky`) | is the stand alive; did the deployment break a feature |
 | nightly, allowed to fail | `@flaky` only | keep quarantined tests visible (§8a) |
 | manual | a chosen suite | on demand |
 
 The report (Allure HTML, history between runs) is published with **restricted access**:
 screenshots, videos and traces show real data from the stand. Runs on a shared stand are
-serialised (<the CI's lock on the stand>).
+serialised (by hand, one at a time; with CI, its lock on the stand).
 
 ## 8. Definition of done
 
 A test is done when its case is ready in the plan and was live-checked; one `npm run verify` passed:
 the gate, its check proven able to fail (red when the expected value is spoiled), one run on the
-stand without a retry; a review that did not write it (a new chat, or Claude Code's `reviewer` subagent)
+stand without a retry; a review that did not write it (a new chat, or the host's `reviewer` subagent)
 found no way it passes while its
 case is broken, or its findings were fixed or answered; it cleans up what it created; the report shows
 it in the right place with readable steps; the plan and, when there is one, the manual case are
@@ -206,9 +232,9 @@ the stand — never hidden with waits, retries in the test body or a softened as
 | Stage | Rule |
 |---|---|
 | **Detect** | A failed test is retried once locally, twice on CI (smoke never); one that passed on the retry shows as unstable (flaky) in the report and the run's summary, not red. A new or healed test passes without a retry (`npm run verify` runs once with `--retries=0`); `--repeat-each 3` confirms a suspected flaky test before its fix. |
-| **Quarantine** | Flaky in 2 consecutive nightly runs → `@flaky` with a reason comment (`// flaky: <cause> — <ticket>`); it leaves regression (and smoke) and runs in its own nightly job. |
 | **Heal** | Classify the cause first — timing / locator, data collision, the stand — and fix only that cause, keeping the assertion. |
-| **Exit** | 5 consecutive green runs (or `--repeat-each 5` after the fix) → back to `@regression`, the fix noted in the plan. |
+| **Quarantine** | A cause that cannot be fixed now (it needs data, the stand or a team decision) → `@flaky` instead of `@regression`, with a reason comment (`// flaky: <cause> — <ticket or plan note>`); it leaves regression (and smoke) and runs in its own nightly job. |
+| **Exit** | 5 consecutive green runs in that job (or `--repeat-each 5` after the fix) → back to `@regression`, the fix noted in the plan. |
 | **Never** | `@flaky` without a reason, a fixed wait, a `try/catch` around an assertion, a quarantine older than two sprints without a ticket. |
 
 ### 8b. Known bugs — a test failing on a filed bug

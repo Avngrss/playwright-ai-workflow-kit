@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { at, atBase, inProgress, read, ROOT } from "./context.mjs";
-import { ANSWER_STEP, CASE_PREFIX, caseIds, caseLinksIn, casesOf, keepsOut, numberedLines, readPlans, scenarioOf, stepRangeOf } from "./plans.mjs";
+import { ANSWER_STEP, CASE_PREFIX, caseIds, caseLinksIn, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, scenarioOf, stepRangeOf } from "./plans.mjs";
 import { isVisualCheckpoint, testsOf } from "./specs.mjs";
 
 /**
@@ -150,7 +150,7 @@ let progress;
  * The plans being written on this branch (new or changed since the default branch, or in the working tree),
  * each with `isNew` (no such plan where the branch began; a plan renamed on the branch is read at its old name),
  * its blocks that are new (`fresh`: no block of that case and scenario there) or changed (`touched`: new, or its
- * text differs, its number aside), and `briefChanged` (its `## API brief` differs). A plan the branch left alone
+ * text differs, its number aside), `newParts` (its change log's `part <n> of <m>` lines new on the branch) and `briefChanged` (its `## API brief` differs). A plan the branch left alone
  * — renamed, or only its change log touched — keeps what it had. Read once per run.
  */
 function plansInProgress() {
@@ -167,7 +167,10 @@ function plansInProgress() {
           for (const block of before ? casesOf(before) : []) was.set(keyOf(block), [...(was.get(keyOf(block)) ?? []), bodyOf(block.text)]);
           const fresh = plan.cases.filter((block) => !was.has(keyOf(block)));
           const touched = plan.cases.filter((block) => !was.get(keyOf(block))?.includes(bodyOf(block.text)));
-          return { ...plan, isNew: !before, fresh, touched, briefChanged: !before || briefOf(before) !== plan.brief.trim() };
+          // The change log's part lines this branch added — earlier parts were planned (and counted) before it.
+          const partsBefore = new Set(before ? partLinesOf(before) : []);
+          const newParts = plan.partLines.filter((line) => !partsBefore.has(line)).length;
+          return { ...plan, isNew: !before, fresh, touched, newParts, briefChanged: !before || briefOf(before) !== plan.brief.trim() };
         });
   return progress;
 }
@@ -313,10 +316,18 @@ function checkExampleCorrections(_files, report) {
 /**
  * A plan of more than 8 ready scenarios that is new on this branch or gains new blocks has had an independent
  * review (plans.md §Confirm before any code, `/review <plan>`) no older than its last change: its header's
- * `- Review: independent <YYYY-MM-DD> — …`. A heal or a refresh changing its blocks needs none.
+ * `- Review: independent <YYYY-MM-DD> — …`. A heal or a refresh changing its blocks needs none. A plan in parts
+ * (plans.md §A big source in parts) needs none: its new ready scenarios stay within 8 per part line its change log
+ * gains on this branch — a part planned before the branch began allows nothing now.
  */
 function checkPlanReview(_files, report) {
-  for (const { plan, cases, review, newestChange, isNew, fresh } of plansInProgress()) {
+  for (const { plan, cases, review, newestChange, isNew, fresh, inParts, newParts } of plansInProgress()) {
+    if (inParts) {
+      const added = fresh.filter(({ status }) => /^ready/i.test(status)).length;
+      const allowed = 8 * Math.max(1, newParts);
+      if (added > allowed) report.fail(at(...plan.split("/")), `planned in parts, yet ${added} new ready scenarios for ${Math.max(1, newParts)} part(s) new on this branch — at most 8 a part (plans.md §A big source in parts): move the rest into a later part's "- Part <n> · … · Postponed since …" line, or name each part planned in a "## Change log" line (part <n> of <m>)`);
+      continue;
+    }
     const ready = cases.filter(({ status }) => /^ready/i.test(status));
     if (ready.length <= 8 || (!isNew && !fresh.length)) continue;
     const where = at(...plan.split("/"));
@@ -425,6 +436,26 @@ function checkLaterScreenOnly(_files, report) {
   }
 }
 
+/**
+ * Every `check:` rule a ready block routes says how strongly it proves its result (plans.md §Routes "How strongly"),
+ * on the block's `- Rules:` line: "`totalsAddUp` (consistency) — PRD §Reports". Coverage reads it — without it the
+ * rule counts as `consistency`. Fails in a block being written, warns in one the branch left alone.
+ */
+function checkRuleProofs(_files, report) {
+  for (const { plan, file, cases } of readPlans(ROOT)) {
+    const writing = new Set((inProgressPlan(file)?.touched ?? []).map(keyOf));
+    for (const block of cases.filter(({ status }) => /^ready/i.test(status))) {
+      const { undeclared } = proofOf(block);
+      if (!undeclared.length) continue;
+      const say = withoutGit() || writing.has(keyOf(block)) ? report.fail : report.warn;
+      say(
+        at(...plan.split("/")),
+        `"${block.title}" — its rule(s) ${undeclared.map((name) => `\`${name}\``).join(", ")} say no strength on "- Rules:" — "\`<rule>\` (${PROOFS.filter((proof) => proof !== "display").join(" | ")}) — <where it is written>": what a wrong but consistent server would still pass decides it (plans.md §Routes "How strongly")`,
+      );
+    }
+  }
+}
+
 export const caseRules = [
   checkWholeCases,
   checkBrowsersPhoneScreens,
@@ -437,4 +468,5 @@ export const caseRules = [
   checkP3Postponed,
   checkApiBrief,
   checkLaterScreenOnly,
+  checkRuleProofs,
 ];

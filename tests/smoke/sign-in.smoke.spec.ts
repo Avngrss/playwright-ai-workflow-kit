@@ -1,6 +1,6 @@
 import { expect, test } from "src/fixtures/test";
-import { expectStatus } from "src/assertions/shared/http";
-import { expectAppOpened, expectSentToSignIn, expectSignedIn, sessionCheckUrl } from "src/assertions/shared/sign-in";
+import { answerOf } from "src/assertions/shared/http";
+import { expectAppOpened, seesSignInForm, sessionCheckUrl, signedIn } from "src/assertions/shared/sign-in";
 import { authConfig, resolve, signInRoles, SINGLE_ACCOUNT } from "src/setup/auth/auth-config";
 import { isRegistered, platforms } from "src/setup/platforms";
 
@@ -51,7 +51,7 @@ for (const { slug: platform, ui: webApp } of platforms()) {
               await page.goto(guardedPage());
             });
             await test.step("Verify the app opens, not its sign-in page", async () => {
-              await expectSignedIn(page, platform);
+              await expect.poll(() => signedIn(page, platform), { message: "The user stays in the app, not on a sign-in page", timeout: 25_000 }).toBe(true);
             });
           });
         });
@@ -74,7 +74,8 @@ for (const { slug: platform, ui: webApp } of platforms()) {
 
           test(`The ${user}'s session is accepted for data requests`, smoke, async ({ request, authHeaders }) => {
             await test.step("Ask the server who is signed in", async () => {
-              await expectStatus(request.get(sessionCheckUrl(platform), { headers: authHeaders }), 200);
+              const answer = await answerOf(request.get(sessionCheckUrl(platform), { headers: authHeaders }));
+              expect(answer.status, answer.says).toBe(200);
             });
           });
         });
@@ -94,7 +95,7 @@ for (const { slug: platform, ui: webApp } of platforms()) {
           await page.goto(guardedPage());
         });
         await test.step("Verify the sign-in page is shown instead of the app", async () => {
-          await expectSentToSignIn(page, platform);
+          await expect.poll(() => seesSignInForm(page, platform), { message: "A signed-out visitor sees the sign-in form", timeout: 25_000 }).toBe(true);
         });
       });
     });

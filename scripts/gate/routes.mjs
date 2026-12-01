@@ -95,20 +95,24 @@ function stepsOf(body) {
 }
 
 const isPrepOrCleanup = (title) => /^(Setup|Cleanup):/.test(title ?? "");
-// A named assertion helper (expectToast, expectNoMessage, expectRowsAddUp) stands for the matcher it
-// holds; the HTTP and stand-data helpers check no screen.
-const HELPER = /\bexpect(?!(?:Json|Status|Answer|StandData)\()[A-Z]\w*\(/;
-// The matchers that check each kind on screen; a named helper counts for any kind.
+// A named check stands for the matcher it holds: an app's rule the step expects (expect(rowsNotAddingUp(…)),
+// expect(outOfOrder(…))) or an older assertion helper (expectToast, expectRowsAddUp); the HTTP and stand-data
+// helpers and the readers of an answer or a message check no screen.
+const HELPER = /\bexpect(?!(?:Json|Status|Answer|StandData)\()[A-Z]\w*\(|\bexpect\(\s*(?!(?:toastWith|answerOf|shown\w*)\()[a-z]\w*\(/;
+// A client's read: the older expectJson, or answerOf on a call (answerOf(orders.get(id))) — never on the
+// page's answer whenAnswered returned (answerOf(answer)).
+const READS = /\bexpectJson\(|\banswerOf\(\s*(?:await\s+)?[\w$]+\.[\w$]+\(/g;
+// The matchers that check each kind on screen; a named check counts for any kind.
 const KIND_PROOF = {
   value: /\.(toEqual|toStrictEqual|toMatchObject|toContainEqual|toContain)\(/g,
   // A field's value is its text too (toHaveValue) — and stays a state.
-  text: /\.(toHaveText|toContainText|toHaveValues?|toHaveURL|toContain)\(/g,
+  text: /\.(toHaveText|toContainText|toHaveValues?|toHaveURL|toContain)\(|\bexpect\(\s*toastWith\(/g,
   state: /\.(toBeDisabled|toBeEnabled|toBeHidden|toBeAttached|toBeFocused|toHaveCount|toHaveLength|toBeChecked|toBeEditable|toHaveAttribute|toHaveValue|toBe|toBeTruthy|toBeFalsy)\(/g,
   visible: /\.toBeVisible\(/g,
 };
 const KIND_WORDS = {
   value: "a reader compared with shown<Block>(…) (toEqual / toMatchObject / toContainEqual) — a value the case states too: shown<Block>() — or a named check",
-  text: "the exact words shown (a message, a label, a control's choice, the address) — expectToast, toHaveText, toHaveValue (a field's text), toHaveURL or a named check",
+  text: "the exact words shown (a message, a label, a control's choice, the address) — expect(toastWith(…)).toBeVisible(), toHaveText, toHaveValue (a field's text), toHaveURL or a named check",
   state: "a control's state — toBeDisabled / toBeEnabled / toBeHidden / toHaveCount / toHaveAttribute / toBe(true), or a named check",
   visible: "that it appeared — toBeVisible",
 };
@@ -145,7 +149,7 @@ function routeFindings(body, routes) {
 
   // A client read in a check step: only the reads the routes name. A read in a Setup step whose result
   // an expectation uses is a check under another name; a Setup step that creates (and cleans up) is not.
-  const reads = [...body.matchAll(/\bexpectJson\(/g)].filter((match) => !isPrepOrCleanup(stepAt(match.index)?.title));
+  const reads = [...body.matchAll(READS)].filter((match) => !isPrepOrCleanup(stepAt(match.index)?.title));
   const allowed = routes.filter(({ read }) => read).length;
   if (reads.length > allowed) {
     findings.push(`${reads.length} client read(s) in its checks — ${allowed ? `only the ${allowed} read(s) its routes name` : "none: the action's answer holds the data (answerTo), the screen is checked against the case's data"}; a rule's oracle comes from a fixture or the app's helper, never a spec step (${why} §9)`);
@@ -155,7 +159,7 @@ function routeFindings(body, routes) {
     // The step runs to the next step; after it, the rest of the test.
     const end = steps.find((step) => step.at > match.index + match[0].length)?.at ?? body.length;
     const stepText = body.slice(match.index, end);
-    if (!/\bexpectJson\(/.test(stepText) || /\bcleanup\.add\(/.test(stepText)) continue;
+    if (!new RegExp(READS.source).test(stepText) || /\bcleanup\.(?:undo|add)\(/.test(stepText)) continue;
     const later = statementsOf(body.slice(end)).map(({ text }) => text).filter((text) => /\bexpect\w*\(|\.to[A-Z]\w*\(/.test(text));
     const checked = namesOf(match[1]).filter((name) => later.some((text) => new RegExp(`(^|[^\\w$.])${name.replace(/\$/g, "\\$")}\\b`).test(text)));
     if (checked.length) {

@@ -20,16 +20,18 @@ sections its changed lines meet.
 
 ## Checks
 
-- Behaviour checks live in specs and assertion helpers. Page Objects and components expose locators, actions
-  and readers and never check; API clients compose and send requests and never check.
+- Behaviour checks live in the spec's steps (§Checks in the step). Page Objects and components expose locators,
+  actions and readers and never check; API clients compose and send requests and never check; an app's rule in
+  `src/assertions/<app>/` returns what it found.
 - Never weaken an expected outcome to make a test pass; never change it unless the plan changed.
 - Check real expected content from the contract or plan, not shape — a status code, `Array.isArray` or
   `toBeTruthy()` alone passes when the response is wrong in every way that matters:
 
   ```ts
   expect(Array.isArray(body)).toBe(true); // weak — any array passes
-  const addresses = await expectJson(customerAddresses.list()); // strong — the expected content
-  expect(addresses, "Addresses of the customer").toEqual(expect.arrayContaining([expect.objectContaining({ city: "Berlin", isDefault: expect.any(Boolean) })]));
+  const addresses = await answerOf(customerAddresses.list()); // strong — the expected content
+  expect(addresses.status, addresses.says).toBe(200);
+  expect(addresses.body, "Addresses of the customer").toEqual(expect.arrayContaining([expect.objectContaining({ city: "Berlin", isDefault: expect.any(Boolean) })]));
   ```
 
   A structural check only when the plan has no known content yet (a brand-new account), saying so.
@@ -41,14 +43,47 @@ sections its changed lines meet.
 - What a route names is what the test checks — the action's answer by `answerTo(…, { has | check })`, the
   screen by the token's kind — nothing more, nothing less; never a second read of what the answer held
   (`plans.md` §Routes). A stand-data rule says what the server could get wrong; one restating the answer
-  ("the list has items") checks nothing. A `check:` rule either throws (an `expect…` helper) or returns what
-  breaks it — a list, empty when it holds — and `answerTo` fails with that list; a spec calling such a rule
-  itself expects the list empty: `expect(totalsAddUp(answer), "totals").toEqual([])`.
+  ("the list has items") checks nothing. A `check:` rule returns what breaks it — a list, empty when it
+  holds — and `answerTo` fails with that list; a spec calling such a rule itself expects the list empty:
+  `expect(totalsAddUp(answer), "totals").toEqual([])`.
+- A check finds its element by the test's own data (its `AQA` name) or inside one block (the dialog, the
+  cart panel) — never a text searched over the whole page: a leftover or another run's row would pass it.
+- A 5xx from the real server is never a case's expected result: it is a bug, filed. Only a mocked UI case
+  shows one (`data-and-fixtures.md` §Data sources).
+
+## Checks in the step
+
+A check is an `expect` written in the test's own step — never inside a helper: a reader sees every check, and
+a later change cannot weaken one the step does not show. Helpers read and find; the step judges:
+
+| What is checked | The reader | The step |
+|---|---|---|
+| an HTTP answer (a client's call or the page's, `whenAnswered`) | `answerOf(…)` → `{ status, body, says }` (`says`: the endpoint, status, body; for a 401/403 session or rights) | `expect(order.status, order.says).toBe(201)`, then checks of `order.body` |
+| signed in / sent to sign-in | `signedIn(page, app)` / `seesSignInForm(page, app)` | `await expect.poll(() => signedIn(page, app), { message: "…" }).toBe(true)` |
+| a message after an action | `toastWith(page, "<exact text>")` | `await expect(toastWith(page, text), 'Message "…"').toBeVisible()` |
+| order, filters | `outOfOrder(values, "asc")` / `itemsNotMatching(items, rule)` | `.toBe("none")` / `.toEqual([])` (§Sorting and filtering) |
+| an app's rule | `rowsNotAddingUp(figures)` in `src/assertions/<app>/` — a value or what breaks it | `expect(rowsNotAddingUp(await table.figures()), "Rows whose parts do not add up").toEqual([])` |
+
+Two checks stay in the call, named on the step's own line: the action's answer handed to `answerTo(…, { has |
+check | sent | query | status })` and a stand-data precondition, `expectStandData(holds, { … })`. `qa:gate` fails
+an app's rule that calls `expect` in a file not committed yet (warns on older ones) and warns on the older
+`expectJson`, `expectStatus`, `expectAnswer`, `expectToast`, `expectSignedIn`, `expectSentToSignIn`,
+`expectSorted`, `expectEveryItemMatches` in a spec being written — older tests keep them until changed.
+`expect.arrayContaining` / `objectContaining` / `any` / `stringMatching` build an expected value; alone they
+check nothing.
+
+## One path, always run
+
+- No `if`, ternary or `try/catch` choosing what the test does or checks — a test with two paths can pass on
+  the wrong one. A table-driven `for` is fine.
+- Nothing focused or skipped in a spec, locally too: no `.only` (`test.only`, `test.describe.only`) and no
+  `test.step.skip` (`qa:gate` fails them). A test switched off for a missing setup is
+  `test.skip(condition, "<why>")`.
 
 ## Locators
 
-`getByTestId` → `getByRole` with its name → `getByLabel` → `getByPlaceholder` → `getByText` (stable) → CSS as
-a last resort; only in Page Objects and components, never raw selectors in specs (`ui.md` §Locators).
+`getByTestId` → `getByRole` with its name → `getByLabel` → `getByPlaceholder` → `getByText` (stable, inside a block) →
+CSS as a last resort; only in Page Objects and components, never raw selectors in specs (`ui.md` §Locators).
 
 ## Readable code
 
@@ -59,7 +94,7 @@ the two.** Deviate only when a case genuinely needs it, saying why in one commen
   quirk, a workaround and its reason). No dates, "confirmed live", "used to", "fixed after" — history goes
   to the plan's change log and git; no comment restating the next line; a class or fixture header at most
   three lines. Findings (an odd locator, a missing test id, stand drift) go to the change log, not the code.
-- **Names carry the meaning** (`disposableAddress`, `startCapturingCreateRequests()`, `expectSignedIn`) —
+- **Names carry the meaning** (`disposableAddress`, `startCapturingCreateRequests()`, `rowsNotAddingUp`) —
   no `data1`, `res2`, decoding abbreviations, never `helper`, `utils`, `data`, `manager`, `handleFlow`.
 - **Nothing speculative or dead**: no method, type, option or helper "for later". An unused Page Object
   member fails the gate, an unused import, variable, parameter or fixture fails `tsc`, an unused export is
@@ -68,7 +103,7 @@ the two.** Deviate only when a case genuinely needs it, saying why in one commen
   argument; one statement per line; constants that matter to the reader (`NONEXISTENT_ID`) named at the top.
   Assertion literals list the fields proving the case, not the whole response. In API tests and support
   code: name the intermediate value (`const ordersWithoutItems = orders.filter(…)`, then the check); read the
-  body, then pick from it — never `(await expectJson(…)).items.filter(…)[0]`; plain `filter`/`map`/loops,
+  body, then pick from it — never `(await answerOf(…)).body.items.filter(…)[0]`; plain `filter`/`map`/loops,
   not `flatMap` tricks or `reduce` spreading objects; no tables of field-name strings (`row[count]`). Two or
   three variants: write the lines out; a table only for four or more, or one table driving several checks.
 - Heavier code is justified for a table-driven `for` over variants of one rule, a Page Object method hiding a
@@ -85,7 +120,7 @@ request building) never lives as a local function in a `.spec.ts`:
 async function runSearchScenario(catalogPage, query) { … }
 // good — the scenario stays in the test
 await test.step("Search for shoes", async () => { await catalogPage.search("shoes"); });
-await test.step("Verify every result matches", async () => { expectAllNamed(await catalogPage.results.names(), "shoes"); });
+await test.step("Verify every result matches", async () => { expect(itemsNotMatching(await catalogPage.results.items(), namedShoes), "Results not named shoes").toEqual([]); });
 ```
 
 The narrow exception: a helper used once in the same file, ≤ ~3 lines, hiding no action under test and no
@@ -118,10 +153,10 @@ method, below); a `Setup:` step two tests share is then an app fixture calling i
 |---|---|---|
 | a lookup or constant over one resource (an id by name) | that resource's client file | `searchOptions(criteria).category("Books")` |
 | a default request body | the builder, called inside the client | `productSearch.search({ categoryIds: [id] })` |
-| the answer's schema (`json<T>(…)` only in an app without generated types) | the client | ``json(request.get(`orders/${id}`, { headers }), order)``, no `expectJson<T>(…)` in specs |
+| the answer's schema (`json<T>(…)` only in an app without generated types) | the client | ``json(request.get(`orders/${id}`, { headers }), order)``, no `answerOf<T>(…)` in specs |
 | reading, acting on or addressing a page (its URL and query format) | the Page Object | `productSearchPage.open({ categoryIds: [id] })` |
-| how a block shows data, a rule its figures follow — even in one test | `src/assertions/<app>/` | `shownDelivery(order)`, `expectRowsAddUp(figures)` |
-| a check used by 2+ specs | `src/assertions/<shared\|app>/` | `expectEveryItemMatches(…)` |
+| how a block shows data, a rule its figures follow — even in one test | `src/assertions/<app>/` | `shownDelivery(order)`, `rowsNotAddingUp(figures)` |
+| a check used by 2+ specs | `src/assertions/<shared\|app>/` | `itemsNotMatching(…)` |
 
 ## No repeats
 
@@ -145,7 +180,7 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
   justified when reused, non-trivial (parsing, normalizing, sorting, filtering, comparing), giving domain
   vocabulary, centralizing a contract-sensitive check or removing repeated technical noise; used once it is
   fine when it hides complex mechanics, suspicious when it wraps an obvious assertion.
-- Assertion helpers may use `expect`; they never act, send requests, create data, hide the action, weaken a
+- Assertion helpers return what they found, never `expect` (§Checks in the step); they never act, send requests, create data, hide the action, weaken a
   check or carry workflow logic, and are never named for action and check together (`sortAndVerify`,
   `submitAndValidate`, `createAndCheck`).
 - Export only what is used outside its module. Ownership: a shared contract lives in a neutral shared file,
@@ -167,15 +202,19 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
 ## Sorting and filtering
 
 A fixed count or order on data the test does not control proves nothing. Prove the behaviour with the
-template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in a spec:
-- `expectSorted(values, label, "asc" | "desc", { strict? })` — in order (equal neighbours allowed unless
-  `strict`); a failure names the first pair out of order. `expectEveryItemMatches(items, { label, name,
-  matches })` — at least one item and every one matches; a failure names the ones that do not. Both log what
-  a passing check inspected through `safeLogger` — never a console summary of your own.
+template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in a spec, the `expect` in the step:
+- `outOfOrder(values, "asc" | "desc", { strict?, label? })` returns the first pair out of order and its
+  position, or `"none"` (equal neighbours allowed unless `strict`): `expect(prices.length, …).toBeGreaterThan(1)`,
+  then `expect(outOfOrder(prices, "asc"), "Prices: first pair out of order").toBe("none")`.
+  `itemsNotMatching(items, { label, name, matches })` returns the names breaking the rule:
+  `expect(items.length, …).toBeGreaterThan(0)`, then `.toEqual([])`. Both log what they inspected through
+  `safeLogger` — never a console summary of your own. The older `expectSorted` / `expectEveryItemMatches`
+  check inside: an older test keeps them until changed.
 - Values are normalized first (prices and percentages as numbers, dates as timestamps, names lower-cased); in
   UI tests the reader returns text as shown and the app's display helper converts it
   (`src/assertions/<app>/display.ts`, `pricesOf(shown)`) — never `map` or `parseFloat` in the spec. A filter's predicate is wrapped once as a named
-  rule in `src/assertions/<app>/` (`expectAllInStock(items)`), which the spec calls.
+  rule in `src/assertions/<app>/` (`inStockOnly = { label, name, matches }`), never an `expect`, which the step
+  hands to `itemsNotMatching`.
 - Filtering: every visible item matches; a positive case has at least one result; a negative case asserts
   the empty state. Reset: controls and state back at baseline, not the exact original order. Paginated or
   virtualized lists: the loaded page only, unless the case is cross-page — never "the whole dataset is
@@ -187,8 +226,8 @@ template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in
 
 - Actionable: the action, expected vs observed, the endpoint, element or fixture involved — never a broad
   `try/catch` that logs and continues, never a generic message instead of the real failure. The spec
-  contributes names only (`expect(x, "Add address button")`, `expectJson` / `expectStatus`: `/api/… answered
-  400 instead of 201` + the body); missing stand data fails through `standDataMissing` / `expectStandData`.
+  contributes names only (`expect(x, "Add address button")`, `answer.says`: `/api/… answered 400` + the
+  body); missing stand data fails through `standDataMissing` / `expectStandData`.
 - The template adds (`src/reporting/readable-error.ts`, the `page` fixture): the call log dropped, the
   check's name first, Playwright phrases as sentences, long values by shape, codes and tokens in URLs masked,
   `Page: <url>`, **Background errors** (server 5xx, page and console errors — also on passing tests),
@@ -222,7 +261,8 @@ template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in
   test`, `<App> › User journeys (E2E) › <Area> › test`, `<App> › Smoke · is the stand alive › Sign-in` (in a
   smoke run the features' smoke tests appear under Smoke too); `layer` from the folder; the app as a
   `platform` label and tag (several apps → a report per app beside the all-apps one); `severity` from the
-  annotation (major → Allure normal; without one `@smoke` → critical, `@regression` → normal).
+  plan scenario whose heading is the test's title (Major → Allure normal; an older test's `severity.<…>`
+  annotation wins; neither → `@smoke` critical, `@regression` normal).
   `allure-playwright` records the project, describe title and tags; failure screenshots, traces and videos
   attach to the failed test; tooling labels are dropped.
 - **Specs, Page Objects, clients and data never call Allure** (`allure-js-commons`, `allure-playwright`,

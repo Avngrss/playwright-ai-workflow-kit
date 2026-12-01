@@ -1,5 +1,5 @@
 ---
-description: How the agent works here — the skill and command for each stage, which path (refresh, heal, triage, new tests), asking, never writing to the TMS or tracker without a yes, conduct, cleanup before "done", hardening rules, the one severity scale
+description: How the agent works here — the skill and command for each stage, which path (refresh, heal, triage, new tests), asking, never writing to the TMS or tracker without a yes, conduct, a branch before the first file, cleanup before "done", hardening rules, the one severity scale
 alwaysApply: true
 ---
 
@@ -24,7 +24,8 @@ Four skills, eight commands:
    heal after a fresh implement, a review of only what the gate cannot check — independent for a new test
    (`/review`, `02-guardrails.md` §Never fitted to the product) — the summary. Its Heal section (`/heal`,
    `/heal explain`) starts from the run summary and the failure's verdict (`code.md`) — a technical fix only;
-   its Triage (`/triage`) sorts a red run; its Coverage section (`/coverage`) shows a TMS suite case by case.
+   its Triage (`/triage`) sorts a red run; its Coverage section (`/coverage`) shows a TMS suite case by case; its
+   Escaped bugs (`/escaped-bugs`) sorts a feature's tracker bugs by whether the suite would catch them.
 
 A refactor of passing tests is done only on request (`ui.md` §Ownership decisions and refactoring).
 
@@ -64,6 +65,15 @@ failure before a change; every rerun after one is `npm run verify` of the touche
 - Commit or push only when the user asks. "Done" = verification ran (or the summary says what to run and why
   it did not) and the temporary artifacts are gone.
 
+## A branch before the first file
+
+A run that writes files (plan, implement, heal, triage — not a review, coverage or a verify that only reads)
+never writes them on the default branch. On it, before the first file: `git fetch`, then `git switch -c <name>
+origin/<default>` — uncommitted changes are carried along, never stashed or dropped — named after the task:
+`regression/<ticket>-<feature>` (tests of something already in the product), `refresh/<feature>`, `heal/<feature>`;
+`<ticket>` in lowercase, `<feature>` the plan's slug. A branch of this task → kept; of another task → ask once:
+"1. Switch to a new branch · 2. Keep writing here". Say it in one line: `branch: <name> (new | kept)`.
+
 ## Cleanup before "done"
 
 Debug in temporary artifacts, deliver in the proper layers. Before calling a task (implement, heal, verify,
@@ -71,7 +81,7 @@ explore) complete — even unasked, once at its end — move a probe's findings 
 decision to the plan) and delete every temporary file: one-off scripts, dumps, MCP snapshots copied into source,
 probe specs, throwaway copies, notes at the repo root. The gate fails the names that say so (`debug-*`,
 `discover-*`, `scratch-*`, `probe-*`, `*-discovery.json`). Code taken out of the suite is deleted, never kept in
-`state/`, beside the tests or commented out; a copy the user wants goes outside the repository. Files the user
+`state/`, beside the tests or commented out; a copy the user wants goes outside the repository. The screen map (`state/screen-map/`, `live-app.md`) is kept for the next part and run. Files the user
 made or asked to keep stay; unsure → report, never delete silently. A dump holding a secret is deleted, never
 summarized, and the user told to rotate it. The summary names what was removed and what was left as unsure.
 

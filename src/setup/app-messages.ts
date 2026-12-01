@@ -5,7 +5,8 @@ import type { BrowserContext } from "@playwright/test";
  * they appear, in every tab of the test. A toast closes itself after a few seconds, so by the time a
  * failed check gives up it is often gone: the failure quotes what the app said meanwhile ("Name
  * already exists") instead of only "not found". Part of the template's page layer
- * (src/fixtures/pages.fixture.ts); a test checks a message with expectToast().
+ * (src/fixtures/pages.fixture.ts); a test checks a message in its step with
+ * `expect(toastWith(page, text), …).toBeVisible()`.
  */
 const BINDING = "__aqaAppMessage";
 const KEPT = 20;

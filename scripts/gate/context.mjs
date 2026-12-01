@@ -182,6 +182,31 @@ export function inProgress(dir = "tests") {
   }
 }
 
+/**
+ * Files under `dir` changed in the working tree now, not yet committed: `added` — new files (untracked or
+ * staged as new), `changed` — every changed one, new ones included. For a rule that judges only what is being
+ * typed now: code committed on a branch keeps what it had until someone edits it. null without git.
+ */
+export function uncommitted(dir = "tests") {
+  try {
+    const prefix = git("rev-parse --show-prefix").trim();
+    const inHome = (file) => path.join(ROOT, file.slice(prefix.length));
+    const added = new Set();
+    const changed = new Set();
+    const records = git(`status --porcelain -z --untracked-files=all -- ${dir}`).split("\0");
+    for (let at = 0; at < records.length; at += 1) {
+      if (!records[at]) continue;
+      const file = inHome(records[at].slice(3));
+      changed.add(file);
+      if (/^(\?\?|A)/.test(records[at])) added.add(file);
+      if (/[RC]/.test(records[at].slice(0, 2))) at += 1;
+    }
+    return { added, changed };
+  } catch {
+    return null;
+  }
+}
+
 /** Failures fail the gate; warnings are smells a reviewer weighs. Every line says how to fix it. */
 export function createReport() {
   const failures = [];
