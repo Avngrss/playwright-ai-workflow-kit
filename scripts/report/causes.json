@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "about": "Core's failure vocabulary: every cause a pack may give a failure, the words the report and the run summary use (label), and its verdict. Verdicts in the order the report lists them — who acts first. Each pack maps its own error text to these causes.",
+  "verdicts": [
+    "Known bug looks fixed — retest the ticket",
+    "Possible bug — retest by hand",
+    "Not a bug — the product changed: refresh the plan",
+    "Not a bug — the stand or its data",
+    "Not a bug — the test needs fixing",
+    "Known bug — waiting for the fix"
+  ],
+  "causes": [
+    { "id": "setting-missing", "label": "setting missing", "verdict": "Not a bug — the stand or its data" },
+    { "id": "api-changed", "label": "API changed", "verdict": "Not a bug — the product changed: refresh the plan" },
+    { "id": "screen-changed", "label": "screen changed", "verdict": "Not a bug — the product changed: refresh the plan" },
+    { "id": "known-bug-looks-fixed", "label": "known bug looks fixed", "verdict": "Known bug looks fixed — retest the ticket" },
+    { "id": "known-bug", "label": "known bug", "verdict": "Known bug — waiting for the fix" },
+    { "id": "stand-data", "label": "stand data", "verdict": "Not a bug — the stand or its data" },
+    { "id": "sign-in-or-access", "label": "sign-in or access", "verdict": "Not a bug — the stand or its data" },
+    { "id": "stand-unavailable", "label": "stand unavailable", "verdict": "Not a bug — the stand or its data" },
+    { "id": "server-error", "label": "server error", "verdict": "Possible bug — retest by hand" },
+    { "id": "cleanup", "label": "cleanup", "verdict": "Not a bug — the stand or its data" },
+    { "id": "test-code", "label": "test code", "verdict": "Not a bug — the test needs fixing" },
+    { "id": "screenshot-without-baseline", "label": "screenshot without a baseline", "verdict": "Not a bug — the test needs fixing" },
+    { "id": "screenshot-differs", "label": "screenshot differs", "verdict": "Possible bug — retest by hand" },
+    { "id": "out-of-time", "label": "out of time", "verdict": "Not a bug — the stand or its data" },
+    { "id": "element-not-found", "label": "element not found", "verdict": "Possible bug — retest by hand" },
+    { "id": "request-did-not-match", "label": "request did not match", "verdict": "Possible bug — retest by hand" },
+    { "id": "answer-did-not-match", "label": "answer did not match", "verdict": "Possible bug — retest by hand" },
+    { "id": "check-did-not-match", "label": "check did not match", "verdict": "Possible bug — retest by hand" }
+  ]
+}

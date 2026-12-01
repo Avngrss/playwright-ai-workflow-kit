@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "language": "ts",
+  "files": [
+    {
+      "file": "tests/e2e/shop/orders/repeat-order.e2e.spec.ts",
+      "layer": "e2e",
+      "app": "shop",
+      "area": "orders",
+      "feature": null,
+      "journey": "repeat-order",
+      "plan": "specs/e2e/shop/orders/repeat-order.md",
+      "caseFolder": null,
+      "imports": [
+        "src/fixtures/shop/test.ts"
+      ],
+      "tests": [
+        {
+          "title": "A customer repeats the last order",
+          "line": 4,
+          "column": 7,
+          "endLine": 9,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "steps": [
+            {
+              "title": "Repeat it",
+              "line": 5,
+              "endLine": 8
+            }
+          ],
+          "checks": [
+            {
+              "line": 7,
+              "endLine": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/ui/shop/orders/checkout/checkout.ui.spec.ts",
+      "layer": "ui",
+      "app": "shop",
+      "area": "orders",
+      "feature": "checkout",
+      "journey": null,
+      "plan": "specs/shop/orders/checkout/checkout.md",
+      "caseFolder": "checkout",
+      "imports": [
+        "src/fixtures/shop/test.ts",
+        "src/pages/shop/cart.page.ts"
+      ],
+      "tests": [
+        {
+          "title": "TC-101 · S2 · total includes delivery",
+          "line": 11,
+          "column": 7,
+          "endLine": 26,
+          "tags": [
+            "@regression",
+            "@smoke"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "101",
+              "written": "101",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": "S2",
+          "role": "manager",
+          "locks": [
+            "cart-contents"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "steps": [
+            {
+              "title": "Setup: a cart with two items",
+              "line": 12,
+              "endLine": 14
+            },
+            {
+              "title": "Pay and verify the total",
+              "line": 15,
+              "endLine": 25
+            },
+            {
+              "title": "Pay",
+              "line": 16,
+              "endLine": 18
+            }
+          ],
+          "checks": [
+            {
+              "line": 20,
+              "endLine": 23
+            },
+            {
+              "line": 24,
+              "endLine": 24
+            }
+          ]
+        },
+        {
+          "title": "TC-102 · the parent's order",
+          "line": 28,
+          "column": 7,
+          "endLine": 31,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "102",
+              "written": "TC-102",
+              "url": null,
+              "dynamic": false
+            },
+            {
+              "key": "103",
+              "written": "https://tms.example.com/cases/103",
+              "url": "https://tms.example.com/cases/103",
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": "manager",
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "steps": [
+            {
+              "title": "Open the order",
+              "line": 29,
+              "endLine": 29
+            }
+          ],
+          "checks": [
+            {
+              "line": 30,
+              "endLine": 30
+            }
+          ]
+        },
+        {
+          "title": "TC-104 · reads a case built in code",
+          "line": 34,
+          "column": 7,
+          "endLine": 34,
+          "tags": [
+            "@regression",
+            "@flaky"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": null,
+              "written": "id",
+              "url": null,
+              "dynamic": true
+            },
+            {
+              "key": null,
+              "written": "`${CASE_FOLDER}/104`",
+              "url": null,
+              "dynamic": true
+            }
+          ],
+          "scenario": null,
+          "role": "manager",
+          "locks": [],
+          "quarantineReason": "the stand drops the session at midnight — plan note 4",
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "steps": [],
+          "checks": []
+        },
+        {
+          "title": "Orders of a ${size} cart",
+          "line": 38,
+          "column": 7,
+          "endLine": 40,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": true,
+          "steps": [],
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@ export const SCRIPTS = [
     ["test:smoke · test:regression · test:flaky", "", "the sign-in smoke + each feature's @smoke test · every @regression test · only @flaky ones"],
     ["test:visual · test:cross-browser · test:responsive", "", "the tests tagged @visual · @cross-browser · @responsive"],
     ["test:failed", "", "only the last run's failures and what it left unrun — to reproduce before a change, never the rerun after one (that is verify)"],
-    ["test:list", "", "list the tests without running them"],
+    ["test:list", "[-- --json [<spec>…]]", "list the tests without running them; --json: the test list as data (scripts/pack/contracts.md) — titles, lines, tags, cases, steps, checks"],
   ]],
   ["Check", [
     ["verify", "-- <app> <spec[:line]…> [--also …] [--can-fail <spec>:<line>=<spoiled line>…] [--with-browsers]", "the gate, each new check proven able to fail, one run with --retries=0, one block of results (test-results/verify.json) and the summary to show (reports/test-result.md)"],

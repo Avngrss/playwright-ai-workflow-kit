@@ -7,7 +7,8 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { CASE_PREFIX, readPlans } from "../gate/plans.mjs";
+import { CASE_PREFIX, planOf, readPlans } from "../gate/plans.mjs";
+import { loadPack } from "../pack/index.mjs";
 
 export const RESULT_FILE = path.join("reports", "test-result.md");
 const LAYER = { api: "API", ui: "UI", e2e: "E2E" };
@@ -15,11 +16,8 @@ const BROWSER = { firefox: "Firefox", webkit: "WebKit", mobile: "phone" };
 const GREEN = new Set(["passed", "slow"]);
 const FULL_TABLE = 10;
 
-/** The plan a spec belongs to: tests/<layer>/<app>/<area>/<feature>/… → its feature plan; an E2E spec → its journey plan. */
-export function planOf(spec) {
-  const [, layer, app, area, feature] = spec.split("/");
-  return layer === "e2e" ? `specs/e2e/${app}/${area}/${feature.replace(/\.e2e\.spec\.ts$/, "")}.md` : `specs/${app}/${area}/${feature}/${feature}.md`;
-}
+/** The plan a spec belongs to (scripts/gate/plans.mjs; the test list's `plan`). */
+export { planOf };
 
 /** "TC-408 · S2 · what it proves" / "TC-408 · Title" → the case's own words. */
 const caseTitle = (title) => title.replace(new RegExp(`^(?:${CASE_PREFIX})?\\d+\\s*·\\s*`), "").replace(/^S\d+\s*·\s*/, "");
@@ -184,10 +182,14 @@ const git = (root, ...args) => {
     return undefined;
   }
 };
-export const titlesIn = (text) => [...(text ?? "").matchAll(/\btest(?:\.(?:only|fixme|slow))?\(\s*(["'`])((?:(?!\1)[^\\]|\\.)*)\1/g)].map((match) => match[2]);
+// The active pack lists a spec's tests from any revision's text (scripts/pack/contracts.md §Test list, `sources`).
+const pack = await loadPack();
+
+/** The test titles in a spec's text — the pack's test list of that text; none for no text. */
+export const titlesIn = (spec, text) => (text ? pack.listTests({ sources: { [spec]: text } }).files.flatMap(({ tests }) => tests.map(({ title }) => title)) : []);
 
 /** The tests these specs gained and lost against the last commit, and the specs changed at all. */
-function gitChanges(root, specs) {
+export function gitChanges(root, specs) {
   const changed = (git(root, "status", "--porcelain", "--untracked-files=all") ?? "").split("\n").filter(Boolean).map((line) => line.slice(3).replace(/^.* -> /, "").replace(/^"|"$/g, ""));
   const newTests = [];
   const removed = [];
@@ -197,7 +199,7 @@ function gitChanges(root, specs) {
     const before = git(root, "show", `HEAD:${spec}`);
     if (before !== undefined && before.replace(/\r\n/g, "\n") === now.replace(/\r\n/g, "\n")) continue;
     changedSpecs.push(spec);
-    const [was, is] = [titlesIn(before), titlesIn(now)];
+    const [was, is] = [titlesIn(spec, before), titlesIn(spec, now)];
     newTests.push(...is.filter((title) => !was.includes(title)).map((title) => ({ file: spec, title })));
     removed.push(...was.filter((title) => !is.includes(title)).map((title) => ({ file: spec, title })));
   }

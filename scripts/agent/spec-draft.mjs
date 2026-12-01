@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { caseIds, parseRoute } from "../gate/plans.mjs";
-import { isVisualCheckpoint, testsOf } from "../gate/specs.mjs";
+import { isVisualCheckpoint, testsOf } from "../pack/ts/reader.mjs";
 import { PLACEHOLDER, planPlace, posix } from "./plan-block.mjs";
 
 const ROOT = process.cwd();

@@ -317,7 +317,8 @@ automated whole or not at all (its tester would still run a part).
    them and print it again, never edit the table. A `Blocked` line dated long ago is worth a look: the next plan
    pass re-checks it. Automated cases proven only `consistency` or weaker whose figures people decide on (totals,
    counts, durations) → one line under it: a baseline period would check them exactly (`data-and-fixtures.md`
-   §A baseline period).
+   §A baseline period). **Link unread** — a test whose case link is built in code: no case counts it until its link
+   names the case number.
 3. **In the TMS** — as §7 says, with their owners.
 
 ## 10. Triage the run

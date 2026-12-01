@@ -26,6 +26,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { keepLastResults } from "./report/last-results.mjs";
 
 const ROOT = process.cwd();
 const ACTIVE_ONLY = ["--grep-invert", "@wip|@flaky"];
@@ -266,7 +267,10 @@ function main([what, ...rest]) {
   if (run.browser) ensureBrowsers();
   if (run.otherBrowsers && !run.args.includes("--list")) ensureOtherBrowsers();
   process.env.AQA_RUNNER = "scripts/run-tests.mjs";
-  process.exit(withStandSecondPass(playwright(run.args)));
+  const status = withStandSecondPass(playwright(run.args));
+  // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
+  keepLastResults(ROOT, { since: STARTED });
+  process.exit(status);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

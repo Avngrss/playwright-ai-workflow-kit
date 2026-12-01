@@ -1,4 +1,5 @@
-import { inProgress, read, workingStatementsOf } from "./context.mjs";
+import { inProgress, read } from "../../../gate/context.mjs";
+import { workingStatementsOf } from "../reader.mjs";
 
 /**
  * Page Objects and components (agents/rules/ui.md): locators as

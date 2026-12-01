@@ -48,6 +48,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import { CASE_PREFIX } from "../gate/plans.mjs";
+import { importsIn } from "../pack/ts.mjs";
 import { appsOfMap } from "../run-tests.mjs";
 import { browserOf, ran, readSpoil, resultOf, smokeFailed } from "./spoil-reading.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
@@ -231,17 +232,8 @@ function changedSources(dir = "src") {
   return files;
 }
 
-/** The files under src/ a spec imports itself (`src/…` or a relative path), with forward slashes. */
-function importsOf(file) {
-  const source = read(file);
-  const named = [...source.matchAll(/^\s*(?:import|export)\b[^;'"`]*?\bfrom\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm)].map((match) => match[1] ?? match[2]);
-  return named.flatMap((name) => {
-    const base = name.startsWith("src/") ? name : name.startsWith(".") ? posix(path.relative(ROOT, path.resolve(ROOT, path.dirname(file), name))) : undefined;
-    if (!base?.startsWith("src/")) return [];
-    const found = [base, `${base}.ts`, `${base}.mts`, `${base}.js`, `${base}.mjs`, `${base}/index.ts`].find((candidate) => fs.existsSync(path.join(ROOT, candidate)) && fs.statSync(path.join(ROOT, candidate)).isFile());
-    return found ? [found] : [];
-  });
-}
+/** The files under src/ a spec imports itself (`src/…` or a relative path), with forward slashes (scripts/pack/ts.mjs). */
+const importsOf = (file) => importsIn(read(file), file);
 
 /**
  * Each named spec with the tests it means. A line anywhere inside a test is that test — taken by its

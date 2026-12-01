@@ -258,7 +258,8 @@ Give the TMS folder link. You get every case of the suite with one of four statu
 
 The table is printed by `npm run suite:coverage -- --app <app> --table` from the TMS folder's cases, the plans and each test's last
 result, kept until a later run holds that test. It is read-only. Without a TMS, or for a plan without TMS
-ids, you get the plan's own scenarios and counts. **Proof** says how strongly each case is proven, its weakest
+ids, you get the plan's own scenarios and counts. A test whose case link is built in code is listed as **link unread**:
+no case counts it until its link names the case number. **Proof** says how strongly each case is proven, its weakest
 scenario's: `display` (the screen against the answer) < `structure` < `consistency` (parts add up) < `invariant`
 (two answers agree) < `exact` (a value known before the run). Report figures proven only by adding up can be
 checked exactly against a **baseline period** — a closed past period whose figures you checked once outside the app

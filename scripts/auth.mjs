@@ -23,6 +23,7 @@ import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
+import { keepLastResults } from "./report/last-results.mjs";
 import { appsOfMap, ensureBrowsers } from "./run-tests.mjs";
 
 dotenv.config({ quiet: true });
@@ -181,7 +182,11 @@ function signIn([app, role, ...options]) {
   const extra = named || !role ? options : [role, ...options];
   const command = ["npx", "playwright", "test", "tests/smoke/sign-in.smoke.spec.ts", quote(`--project=smoke:${app}`), ...extra.map(quote)].join(" ");
   const env = named ? { ...process.env, AQA_SIGN_IN: `${app}:${role}` } : process.env;
-  return spawnSync(command, { stdio: "inherit", shell: true, env }).status ?? 1;
+  const started = Date.now();
+  const status = spawnSync(command, { stdio: "inherit", shell: true, env }).status ?? 1;
+  // The sign-in smoke's results join reports/last-results.json, from the run summary.
+  keepLastResults(process.cwd(), { since: started });
+  return status;
 }
 
 const [command, ...args] = process.argv.slice(2);
