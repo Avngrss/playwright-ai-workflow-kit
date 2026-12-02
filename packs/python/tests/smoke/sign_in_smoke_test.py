@@ -91,14 +91,12 @@ def test_signed_in_to_the_web_app(platform: str, page_as: Callable[[str], Page])
 @test("The user's session is accepted for data requests", tag="@smoke")
 def test_session_accepted_for_data_requests(platform: str, playwright: Playwright, request: pytest.FixtureRequest) -> None:
     api = playwright.request.new_context(ignore_https_errors=True)
-    try:
-        for role, user in _roles(platform):
-            with step(f"Ask the server who is signed in as {user}"):
-                headers = api_headers(lambda: request.getfixturevalue("browser"), Account(platform, role))
-                answer = answer_of(api.get(session_check_url(platform), headers=headers))
-                assert answer.status == 200, answer.says
-    finally:
-        api.dispose()
+    request.addfinalizer(api.dispose)
+    for role, user in _roles(platform):
+        with step(f"Ask the server who is signed in as {user}"):
+            headers = api_headers(lambda: request.getfixturevalue("browser"), Account(platform, role))
+            answer = answer_of(api.get(session_check_url(platform), headers=headers))
+            assert answer.status == 200, answer.says
 
 
 @pytest.mark.aqa_apps.with_args(_api_credentials)

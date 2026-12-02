@@ -4,7 +4,7 @@
  * `with step("…"):`). The test list is read from the source alone — Python's own ast (python/read_source.py, one
  * call for every file), no runner, no import — so it works on a spec that does not parse and on any git revision
  * (`sources`). Runs go through pytest with the kit's plugin (python/run.mjs, src/reporting/plugin.py); the gate's own
- * rules and the hooks are not filled in yet: each says so.
+ * rules (python/gate/) judge the facts the same reader gives; the hooks are not filled in yet: each says so.
  *
  * In the kit this file is packs/python/scripts/pack/python.mjs; in a Python test home, scripts/pack/python.mjs.
  */
@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
+import { gateRules, sourceTexts } from "./python/gate/index.mjs";
 import { pythonCommand, readFacts } from "./python/reader.mjs";
 import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, standFind, typecheck } from "./python/run.mjs";
 
@@ -197,7 +198,8 @@ export function listTests({ files, sources } = {}) {
   const names = [...new Set(given.map(fromRoot))].filter((file) => SPEC.test(file)).sort();
   const textOf = (file) => sources?.[file] ?? sources?.[Object.keys(sources).find((name) => fromRoot(name) === file)] ?? fs.readFileSync(path.join(ROOT, file), "utf8");
   const texts = Object.fromEntries(names.map((file) => [file, textOf(file).replace(/\r\n?/g, "\n")]));
-  const facts = readFacts(texts, ROOT);
+  // The whole list (the gate's) reads every source file with the gate's facts in the same call: its rules read them next.
+  const facts = files || sources ? readFacts(texts, ROOT) : readFacts({ ...sourceTexts(), ...texts }, ROOT, { gate: true });
   return { version: 1, language, files: names.map((file) => fileEntry(file, facts[file])) };
 }
 
@@ -218,8 +220,7 @@ export default {
   sourceDirs,
   layout,
   helpRows,
-  // The gate's own rules for Python source: not yet; core's rules run on the test list.
-  gateRules: [],
+  gateRules,
   sourceGroups,
   listTests,
   printRunnerList,

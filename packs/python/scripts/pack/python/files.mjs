@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { core } from "./core.mjs";
 
 const { at, listFiles } = await core("gate/context.mjs");
@@ -36,3 +37,21 @@ export function collectFiles() {
 
 // Support-code folders split by app (agents/rules/00-project-map.md): <kind>/<app_snake>/….
 export const PER_APP_KINDS = [["fixtures"], ["pages"], ["components"], ["api", "clients"], ["data", "builders"], ["data", "datasets"], ["data", "generators"], ["assertions"], ["setup"]];
+
+/** An app's folder under src/: its slug in snake_case (`order-desk` → `order_desk`) — Python imports need identifiers. */
+export const snakeOf = (app) => app.replace(/-/g, "_");
+
+/** The app a file or folder belongs to — by its place under tests/<layer>/<app>/ or src/<kind>/<app_snake>/ — or undefined for shared code. */
+export function appOfPath(file, apps) {
+  const testsPart = path.relative(at("tests"), file).split(path.sep);
+  if (!testsPart[0].startsWith("..") && testsPart.length > 2 && apps.includes(testsPart[1])) return testsPart[1];
+  const parts = path.relative(at("src"), file).split(path.sep);
+  if (parts[0].startsWith("..")) return undefined;
+  // setup/auth/ is the template's universal login, shared by every app (even one called "auth").
+  if (parts[0] === "setup" && parts[1] === "auth") return undefined;
+  for (const kind of PER_APP_KINDS) {
+    const app = apps.find((slug) => snakeOf(slug) === parts[kind.length]);
+    if (kind.every((segment, index) => parts[index] === segment) && parts.length > kind.length + 1 && app) return app;
+  }
+  return undefined;
+}

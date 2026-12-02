@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from src.logging.safe_logger import safe_logger
 from src.reporting.notes import attach_file
 from src.reporting.steps import check_deadline, current
 from src.setup.map_block import ROOT
@@ -178,7 +179,7 @@ def expect_screenshot(
         actual.save(baseline)
     if decision.outcome == "pass":
         if decision.message:
-            print(decision.message, flush=True)
+            safe_logger.info(decision.message)
         return
     output.mkdir(parents=True, exist_ok=True)
     saved = {"actual": output / f"{stem}-actual.png"}

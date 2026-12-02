@@ -1,0 +1,692 @@
+{
+  "about": "R7 drift guard (c): Page Objects, copied lines, a routed test's body, a test reading as its case, the advice (scripts/pack/ts/gate/{models,repeats,routes,reading,advice}.mjs and their Python twins). Format: gate-patterns.json.",
+  "cases": [
+    {
+      "rule": "checkModels",
+      "name": "a Page Object keeps state, names a locator twice, holds members nobody uses",
+      "expect": [
+        { "level": "fail", "file": { "ts": "src/pages/shop/cart.page.ts", "python": "src/pages/shop/cart_page.py" }, "message": "{unused} used nowhere — delete until a test needs it", "vars": { "unused": { "ts": "forgotten, opened", "python": "forgotten, opened" } } },
+        { "level": "warn", "file": { "ts": "src/pages/shop/cart.page.ts", "python": "src/pages/shop/cart_page.py" }, "message": "opened — a field that changes keeps state; a Page Object holds locators, actions and readers (every field readonly)" },
+        { "level": "warn", "file": { "ts": "src/pages/shop/cart.page.ts", "python": "src/pages/shop/cart_page.py" }, "message": "'sum' is a second name for 'total' — one name per locator" }
+      ],
+      "files": {},
+      "bad": {
+        "ts": {
+          "src/pages/shop/cart.page.ts": [
+            "import type { Locator, Page } from \"@playwright/test\";",
+            "",
+            "export class CartPage {",
+            "  readonly total: Locator;",
+            "  readonly sum: Locator;",
+            "  readonly forgotten: Locator;",
+            "  opened = false;",
+            "",
+            "  constructor(readonly page: Page) {",
+            "    this.total = page.getByTestId(\"total\");",
+            "    this.sum = this.total;",
+            "    this.forgotten = page.getByTestId(\"forgotten\");",
+            "  }",
+            "",
+            "  async open(): Promise<void> {",
+            "    await this.page.goto(\"./\");",
+            "    this.opened = true;",
+            "  }",
+            "}"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the total\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "  await test.step(\"Open the cart and verify the total\", async () => {",
+            "    await cartPage.open();",
+            "    await expect(cartPage.total, \"The total\").toHaveText(\"12.50\");",
+            "    await expect(cartPage.sum, \"The sum\").toHaveText(\"12.50\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/pages/shop/cart_page.py": [
+            "from playwright.sync_api import Page",
+            "",
+            "",
+            "class CartPage:",
+            "    def __init__(self, page: Page) -> None:",
+            "        self.page = page",
+            "        self.total = page.get_by_test_id(\"total\")",
+            "        self.sum = self.total",
+            "        self.forgotten = page.get_by_test_id(\"forgotten\")",
+            "",
+            "    def open(self) -> None:",
+            "        self.page.goto(\"./\")",
+            "        self.opened = True"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the total\", tag=\"@regression\")",
+            "def test_total(cart_page):",
+            "    with step(\"Open the cart and verify the total\"):",
+            "        cart_page.open()",
+            "        expect(cart_page.total, \"The total\").to_have_text(\"12.50\")",
+            "        expect(cart_page.sum, \"The sum\").to_have_text(\"12.50\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/pages/shop/cart.page.ts": [
+            "import type { Locator, Page } from \"@playwright/test\";",
+            "",
+            "export class CartPage {",
+            "  readonly total: Locator;",
+            "",
+            "  constructor(readonly page: Page) {",
+            "    this.total = page.getByTestId(\"total\");",
+            "  }",
+            "",
+            "  async open(): Promise<void> {",
+            "    await this.page.goto(\"./\");",
+            "  }",
+            "}"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the total\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "  await test.step(\"Open the cart and verify the total\", async () => {",
+            "    await cartPage.open();",
+            "    await expect(cartPage.total, \"The total\").toHaveText(\"12.50\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/pages/shop/cart_page.py": [
+            "from playwright.sync_api import Page",
+            "",
+            "",
+            "class CartPage:",
+            "    def __init__(self, page: Page) -> None:",
+            "        self.page = page",
+            "        self.total = page.get_by_test_id(\"total\")",
+            "",
+            "    def open(self) -> None:",
+            "        self.page.goto(\"./\")"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the total\", tag=\"@regression\")",
+            "def test_total(cart_page):",
+            "    with step(\"Open the cart and verify the total\"):",
+            "        cart_page.open()",
+            "        expect(cart_page.total, \"The total\").to_have_text(\"12.50\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkModels",
+      "name": "two pages write the same method their base should",
+      "expect": [
+        {
+          "level": "warn",
+          "file": { "ts": "src/pages/shop/sales.page.ts", "python": "src/pages/shop/sales_page.py" },
+          "message": "{method}() is written in SalesPage, StockPage, all extending ReportPage — pages built alike: the base does it, each page declares what differs (agents/rules/ui.md)",
+          "vars": { "method": { "ts": "choosePeriod", "python": "choose_period" } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "src/pages/shop/report.page.ts": ["import type { Page } from \"@playwright/test\";", "", "export class ReportPage {", "  constructor(readonly page: Page) {}", "}"],
+          "src/pages/shop/sales.page.ts": ["import { ReportPage } from \"./report.page\";", "", "export class SalesPage extends ReportPage {", "  async choosePeriod(): Promise<void> {", "    await this.page.goto(\"./\");", "  }", "}"],
+          "src/pages/shop/stock.page.ts": ["import { ReportPage } from \"./report.page\";", "", "export class StockPage extends ReportPage {", "  async choosePeriod(): Promise<void> {", "    await this.page.goto(\"./\");", "  }", "}"]
+        },
+        "python": {
+          "src/pages/shop/report_page.py": ["from playwright.sync_api import Page", "", "", "class ReportPage:", "    def __init__(self, page: Page) -> None:", "        self.page = page"],
+          "src/pages/shop/sales_page.py": ["from src.pages.shop.report_page import ReportPage", "", "", "class SalesPage(ReportPage):", "    def choose_period(self) -> None:", "        self.page.goto(\"./\")"],
+          "src/pages/shop/stock_page.py": ["from src.pages.shop.report_page import ReportPage", "", "", "class StockPage(ReportPage):", "    def choose_period(self) -> None:", "        self.page.goto(\"./\")"]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/pages/shop/report.page.ts": ["import type { Page } from \"@playwright/test\";", "", "export class ReportPage {", "  constructor(readonly page: Page) {}", "", "  async choosePeriod(): Promise<void> {", "    await this.page.goto(\"./\");", "  }", "}"],
+          "src/pages/shop/sales.page.ts": ["import { ReportPage } from \"./report.page\";", "", "export class SalesPage extends ReportPage {}"],
+          "src/pages/shop/stock.page.ts": ["import { ReportPage } from \"./report.page\";", "", "export class StockPage extends ReportPage {}"]
+        },
+        "python": {
+          "src/pages/shop/report_page.py": ["from playwright.sync_api import Page", "", "", "class ReportPage:", "    def __init__(self, page: Page) -> None:", "        self.page = page", "", "    def choose_period(self) -> None:", "        self.page.goto(\"./\")"],
+          "src/pages/shop/sales_page.py": ["from src.pages.shop.report_page import ReportPage", "", "", "class SalesPage(ReportPage):", "    pass"],
+          "src/pages/shop/stock_page.py": ["from src.pages.shop.report_page import ReportPage", "", "", "class StockPage(ReportPage):", "    pass"]
+        }
+      }
+    },
+    {
+      "rule": "checkCopiedLines",
+      "name": "the same two lines twice in one spec",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" },
+          "message": "the same two lines at lines {lines} — \"{quote}…\": one thing in its home, never copied (agents/rules/code.md \"No repeats\")",
+          "vars": { "lines": { "ts": "5, 10", "python": "7, 11" }, "quote": { "ts": "await cartPage.addItems([\"Tea\", \"Coffee\", \"Milk\"]);", "python": "cart_page.add_items([\"Tea\", \"Coffee\", \"Milk\"])" } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "  await test.step(\"Fill the cart and verify it\", async () => {",
+            "    await cartPage.addItems([\"Tea\", \"Coffee\", \"Milk\"]);",
+            "    await cartPage.chooseDelivery(\"Courier to the door\");",
+            "    expect(await cartPage.read(), \"The cart\").toEqual(shownCart());",
+            "  });",
+            "  await test.step(\"Fill it again and verify it\", async () => {",
+            "    await cartPage.addItems([\"Tea\", \"Coffee\", \"Milk\"]);",
+            "    await cartPage.chooseDelivery(\"Courier to the door\");",
+            "    expect(await cartPage.read(), \"The cart\").toEqual(shownCart());",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(cart_page):",
+            "    with step(\"Fill the cart and verify it\"):",
+            "        cart_page.add_items([\"Tea\", \"Coffee\", \"Milk\"])",
+            "        cart_page.choose_delivery(\"Courier to the door\")",
+            "        assert cart_page.read() == shown_cart(), \"The cart\"",
+            "    with step(\"Fill it again and verify it\"):",
+            "        cart_page.add_items([\"Tea\", \"Coffee\", \"Milk\"])",
+            "        cart_page.choose_delivery(\"Courier to the door\")",
+            "        assert cart_page.read() == shown_cart(), \"The cart\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "  await test.step(\"Fill the cart and verify it\", async () => {",
+            "    await cartPage.addItems([\"Tea\", \"Coffee\", \"Milk\"]);",
+            "    await cartPage.chooseDelivery(\"Courier to the door\");",
+            "    expect(await cartPage.read(), \"The cart\").toEqual(shownCart());",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(cart_page):",
+            "    with step(\"Fill the cart and verify it\"):",
+            "        cart_page.add_items([\"Tea\", \"Coffee\", \"Milk\"])",
+            "        cart_page.choose_delivery(\"Courier to the door\")",
+            "        assert cart_page.read() == shown_cart(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkRouteBodies",
+      "name": "a routed UI test that does not take the action's answer",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/order/order.ui.spec.ts", "python": "tests/ui/shop/orders/order/order_ui_test.py" },
+          "message": "\"TC-301 · Customer sees an order\" — its route listens to GET /api/orders/{id} — the action goes through answerTo(<the client's answer path>, () => <page>.<action>(…), { has | check | sent | query | status }) — several answers of one action through answersTo — and the answer is checked there, never read again (specs/shop/orders/order/order.md: Route intercept GET /api/orders/{id} → id, total · screen order=value)"
+        }
+      ],
+      "files": {
+        "specs/shop/orders/order/order.md": [
+          "# Orders — Order page",
+          "- Ticket: none",
+          "- Cases: TMS folder \"Orders\" (TC-301..320)",
+          "",
+          "## Owners",
+          "- this run: auto",
+          "- found: UI 1 · API 0 · E2E 0 — none · other inputs: one order, no other values · access: one role and no ids · contract: the page shows the whole answer",
+          "",
+          "## Test cases",
+          "### 1. TC-301 · Customer sees an order",
+          "- Level: UI — the order on its page · Tag: @regression · Role: customer · TMS: TC-301",
+          "- Route: intercept GET /api/orders/{id} → id, total · screen order=value",
+          "- Value: Core · Severity: Major · Priority: P1",
+          "- Why: case TC-301",
+          "- Status: ready to implement now",
+          "- Data: stand — any order",
+          "- Preconditions: none",
+          "- Steps:",
+          "  1. Open the order",
+          "     - expect: the order is shown",
+          "- Cleanup: none",
+          "",
+          "## Browsers, phone, screenshots",
+          "- browsers: none — text fields only",
+          "- phone: none — the page keeps its layout at 393 px",
+          "- screenshots: none — nothing whose look matters",
+          "",
+          "## Not now",
+          "## Manual case corrections",
+          "## Change log",
+          "- 2026-11-20 — new plan — cases affected: none, new plan",
+          "",
+          "## API brief",
+          "- GET /api/orders/{id} → 200"
+        ]
+      },
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/order/order.ui.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"orders\");",
+            "",
+            "test(\"TC-301 · Customer sees an order\", { tag: \"@regression\", annotation: tms(301) }, async ({ orderPage }) => {",
+            "  await test.step(\"Open the order\", async () => {",
+            "    await orderPage.open(\"1\");",
+            "    expect(await orderPage.read(), \"The order\").toEqual(shownOrder());",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/order/order_ui_test.py": [
+            "from src.fixtures.shop.test import case_links, step, test",
+            "",
+            "tms = case_links(\"orders\")",
+            "",
+            "",
+            "@test(\"TC-301 · Customer sees an order\", tag=\"@regression\", annotation=tms(301))",
+            "def test_order(order_page):",
+            "    with step(\"Open the order\"):",
+            "        order_page.open(\"1\")",
+            "        assert order_page.read() == shown_order(), \"The order\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/order/order.ui.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"orders\");",
+            "",
+            "test(\"TC-301 · Customer sees an order\", { tag: \"@regression\", annotation: tms(301) }, async ({ orderPage, answerTo }) => {",
+            "  await test.step(\"Open the order\", async () => {",
+            "    await answerTo(orderPath, () => orderPage.open(\"1\"));",
+            "    expect(await orderPage.read(), \"The order\").toEqual(shownOrder());",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/order/order_ui_test.py": [
+            "from src.fixtures.shop.test import case_links, step, test",
+            "",
+            "tms = case_links(\"orders\")",
+            "",
+            "",
+            "@test(\"TC-301 · Customer sees an order\", tag=\"@regression\", annotation=tms(301))",
+            "def test_order(order_page, answer_to):",
+            "    with step(\"Open the order\"):",
+            "        answer_to(ORDER_PATH, lambda: order_page.open(\"1\"))",
+            "        assert order_page.read() == shown_order(), \"The order\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "readsAsItsCase",
+      "name": "a UI test shapes a list itself",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" },
+          "message": "the test shapes data itself: a list shaped (line {line}) — a UI test reads as its case: an action of the case is a Page Object method, a block is one check of its read() against shown<Block>(…) in src/assertions/<app>/ (agents/rules/specs.md §A UI test reads as its case)",
+          "vars": { "line": { "ts": 5, "python": 7 } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Lists the items\", { tag: \"@regression\" }, async ({ cartPage, items }) => {",
+            "  await test.step(\"Open the cart and verify its items\", async () => {",
+            "    const names = items.slice(1);",
+            "    expect(await cartPage.names(), \"The items\").toEqual(names);",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Lists the items\", tag=\"@regression\")",
+            "def test_items(cart_page, items):",
+            "    with step(\"Open the cart and verify its items\"):",
+            "        names = items[1:]",
+            "        assert cart_page.names() == names, \"The items\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Lists the items\", { tag: \"@regression\" }, async ({ cartPage, items }) => {",
+            "  await test.step(\"Open the cart and verify its items\", async () => {",
+            "    expect(await cartPage.names(), \"The items\").toEqual(shownNames(items));",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Lists the items\", tag=\"@regression\")",
+            "def test_items(cart_page, items):",
+            "    with step(\"Open the cart and verify its items\"):",
+            "        assert cart_page.names() == shown_names(items), \"The items\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checksInStep",
+      "name": "an app's rule checks inside, a spec checks inside a helper",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/assertions/shop/cart.ts", "python": "src/assertions/shop/cart.py" },
+          "message": "checks inside (expect at line {line}) — return what was found (a value, or the list of what breaks the rule) and expect it in the test's step, or hand it to answerTo's check:, which expects it empty: a check the step does not show is one a reader cannot see (agents/rules/code.md §Checks in the step)",
+          "vars": { "line": { "ts": 4, "python": 2 } }
+        },
+        {
+          "level": "warn",
+          "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" },
+          "message": "expectJson checks inside a helper — check in the step: answerOf(…) then expect(answer.status, answer.says), expect.poll(() => signedIn(…)), expect(toastWith(…)).toBeVisible(), expect(outOfOrder(…)).toBe(\"none\") (agents/rules/code.md §Checks in the step)"
+        }
+      ],
+      "bad": {
+        "ts": {
+          "src/assertions/shop/cart.ts": ["import { expect } from \"@playwright/test\";", "", "export function cartAddsUp(rows: number[]): void {", "  expect(rows.length, \"Rows\").toBeGreaterThan(0);", "}"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "import { expectJson } from \"src/assertions/shared/http\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  const cart = await expectJson(carts.read());",
+            "  expect(cart, \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "src/assertions/shop/cart.py": ["def cart_adds_up(rows: list[int]) -> None:", "    assert rows, \"Rows\""],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.assertions.shared.http import expect_json",
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    cart = expect_json(carts.read())",
+            "    assert cart, \"The cart\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/assertions/shop/cart.ts": ["export function rowsMissing(rows: number[]): number {", "  return rows.length === 0 ? 1 : 0;", "}"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "import { answerOf } from \"src/assertions/shared/http\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  const answer = await answerOf(carts.read());",
+            "  expect(answer.status, answer.says).toBe(200);",
+            "});"
+          ]
+        },
+        "python": {
+          "src/assertions/shop/cart.py": ["def rows_missing(rows: list[int]) -> int:", "    return 1 if not rows else 0"],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.assertions.shared.http import answer_of",
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    answer = answer_of(carts.read())",
+            "    assert answer.status == 200, answer.says"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "adviseCodeWeight",
+      "name": "try/finally in a spec, a dated comment, a client function that sends no request",
+      "expect": [
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "try/finally in a spec — register created data with cleanup.undo(…) instead" },
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "a comment carries a date — history belongs in the plan's change log" },
+        {
+          "level": "warn",
+          "file": { "ts": "src/api/clients/shop/carts.client.ts", "python": "src/api/clients/shop/carts_client.py" },
+          "message": "{name} send no request — a client holds requests only: periods and test values → data/generators|datasets/<app>/, how the screen shows a value → assertions/<app>/, lookups on the stand → setup/<app>/",
+          "vars": { "name": { "ts": "lastMonth", "python": "last_month" } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "src/api/clients/shop/carts.client.ts": ["export function lastMonth(): string {", "  return \"2025-01\";", "}"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  // changed on 2025-01-31: the cart moved",
+            "  try {",
+            "    expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "  } finally {",
+            "    await carts.empty();",
+            "  }",
+            "});"
+          ]
+        },
+        "python": {
+          "src/api/clients/shop/carts_client.py": ["def last_month() -> str:", "    return \"2025-01\""],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    # changed on 2025-01-31: the cart moved",
+            "    try:",
+            "        assert carts.read(), \"The cart\"",
+            "    finally:",
+            "        carts.empty()"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/api/clients/shop/carts.client.ts": ["import type { APIRequestContext } from \"@playwright/test\";", "", "export function read(request: APIRequestContext) {", "  return request.get(\"carts/1\");", "}"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "src/api/clients/shop/carts_client.py": ["from playwright.sync_api import APIRequestContext", "", "", "def read(request: APIRequestContext):", "    return request.get(\"carts/1\")"],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "adviseReadability",
+      "name": "a check without a name, a long comment",
+      "expect": [
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "1 check(s) without a name — expect(x, \"<what the user sees>\"), agents/rules/specs.md" },
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "a 3-line comment — keep the \"why\" to 1–2 lines, findings go to the plan's change log" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  // The cart is read twice: the first read warms the cache,",
+            "  // the second one is what the case checks, and both",
+            "  // come from the same account.",
+            "  expect(await carts.read()).toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    # The cart is read twice: the first read warms the cache,",
+            "    # the second one is what the case checks, and both",
+            "    # come from the same account.",
+            "    assert carts.read()"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "adviseStructure",
+      "name": "a lookup that fails unreadably, an address with a query built in the spec",
+      "expect": [
+        { "level": "warn", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "a lookup with \".find(…)!\" — use the helper that fails with a readable message" },
+        { "level": "warn", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "an app address with a query is built in the spec — give the Page Object a typed open(…) that owns the format" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the open orders\", { tag: \"@regression\" }, async ({ page, orders }) => {",
+            "  await test.step(\"Open the open orders and verify the first\", async () => {",
+            "    await page.goto(\"orders?status=open\");",
+            "    const first = orders.find((order) => order.open)!;",
+            "    await expect(page.getByText(first.name), \"The first order\").toBeVisible();",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the open orders\", tag=\"@regression\")",
+            "def test_open(page, orders):",
+            "    with step(\"Open the open orders and verify the first\"):",
+            "        page.goto(\"orders?status=open\")",
+            "        first = next(order for order in orders if order.open)",
+            "        expect(page.get_by_text(first.name), \"The first order\").to_be_visible()"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the open orders\", { tag: \"@regression\" }, async ({ ordersPage, firstOpen }) => {",
+            "  await test.step(\"Open the open orders and verify the first\", async () => {",
+            "    await ordersPage.openWithStatus(\"open\");",
+            "    await expect(ordersPage.order(firstOpen), \"The first order\").toBeVisible();",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the open orders\", tag=\"@regression\")",
+            "def test_open(orders_page, first_open):",
+            "    with step(\"Open the open orders and verify the first\"):",
+            "        orders_page.open_with_status(\"open\")",
+            "        expect(orders_page.order(first_open), \"The first order\").to_be_visible()"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "adviseTunedFiles",
+      "name": "Python: pyproject.toml lets unused names pass and turns local retries off",
+      "expect": [
+        { "level": "warn", "file": "pyproject.toml", "message": "an unused import or variable passes the type check — add reportUnusedImport = \"error\" and reportUnusedVariable = \"error\" to [tool.pyright]" },
+        { "level": "warn", "file": "pyproject.toml", "message": "a failed test is not retried locally — drop --aqa-retries=0 from [tool.pytest.ini_options] addopts: the plugin retries once here, twice in CI (a pass on the retry is reported unstable, not red)" }
+      ],
+      "bad": {
+        "python": {
+          "pyproject.toml": ["[tool.pytest.ini_options]", "addopts = [\"--import-mode=importlib\", \"--aqa-retries=0\"]", "", "[tool.pyright]", "include = [\"src\", \"tests\"]"]
+        }
+      },
+      "good": {
+        "python": {
+          "pyproject.toml": ["[tool.pytest.ini_options]", "addopts = [\"--import-mode=importlib\"]", "", "[tool.pyright]", "include = [\"src\", \"tests\"]", "reportUnusedImport = \"error\"", "reportUnusedVariable = \"error\""]
+        }
+      }
+    }
+  ]
+}

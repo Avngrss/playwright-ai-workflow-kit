@@ -6,8 +6,8 @@ A value changes only in a plan refresh, with the reason in its Change log — ne
 
     ORDERS_Q1 = baseline(
         scope="shop QA store",
-        period={"from": "2025-01-01", "to": "2025-03-31"},
-        signed_off={"on": "2025-04-03", "by": "QA lead", "how": "the accounting export, counted by hand"},
+        period={"from": "<first day, YYYY-MM-DD>", "to": "<last day, YYYY-MM-DD>"},
+        signed_off={"on": "<YYYY-MM-DD>", "by": "QA lead", "how": "the accounting export, counted by hand"},
         values={"orders": 412, "revenue": 18_240.5},
     )
 """
