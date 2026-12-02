@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The update test builds an older release's home from the kit's own history (git archive <commit>).
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22

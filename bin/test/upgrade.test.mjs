@@ -153,7 +153,12 @@ test("--update in a folder the kit did not install stops before a change", (t) =
 test("--update of a 1.8.0 home: the files the core/pack split moved leave it, a changed one stays and is named; it stays a TypeScript home", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-upgrade-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  // The home as the 1.8.0 installer left it: the kit's files at its commit, the kit's own ones aside.
+  // The home as the 1.8.0 installer left it: the kit's files at its commit, the kit's own ones aside. A shallow clone
+  // holds no such commit — said plainly instead of failing on git (CI checks out the whole history: kit.yml).
+  if (spawnSync("git", ["cat-file", "-e", "26f04eb^{commit}"], { cwd: KIT }).status !== 0) {
+    t.skip("needs the kit's history: 1.8.0's commit 26f04eb is not in this clone (git fetch --unshallow)");
+    return;
+  }
   const release = git(KIT, "rev-parse", "26f04eb");
   const home = path.join(dir, "home");
   fs.mkdirSync(home);
