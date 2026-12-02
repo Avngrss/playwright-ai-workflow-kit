@@ -110,12 +110,14 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.match(fs.readFileSync(path.join(dir, ".github", "workflows", "playwright.yml"), "utf8"), /Playwright Python CI/, "the CI template of its language");
   assert.deepEqual(fs.readdirSync(path.join(dir, "src"), { recursive: true }).filter((file) => file.endsWith(".ts")), [], "no TypeScript left in src/");
   assert.ok(["conftest.py", "pyproject.toml", "src/fixtures/test.py", "scripts/pack/python/read_source.py"].every((file) => fs.existsSync(path.join(dir, file))), "the Python pack's own files");
-  // The pack lists tests (none yet); what it has not filled in says so instead of guessing.
+  assert.equal(pkg.devDependencies.pyright, "1.1.414", "the Python pack's own package (its type check)");
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\.venv\/$[\s\S]*^__pycache__\/$/m, "the venv and Python's caches stay out of git");
+  // The pack lists its own sign-in smoke; the type check without node_modules (no npm install here) says what to do.
   const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
   assert.equal(list.status, 0, list.stderr);
-  assert.deepEqual(JSON.parse(list.stdout), { version: 1, language: "python", files: [] });
+  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file), ["tests/smoke/sign_in_smoke_test.py"]);
   const typecheck = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "typecheck"], { cwd: dir, encoding: "utf8" });
-  assert.match(typecheck.stderr, /the Python pack does not type-check yet/);
+  assert.match(typecheck.stderr, /pyright is not installed — npm install/);
 });
 
 test("kit:use refuses in a test home that has tests of its own", (t) => {

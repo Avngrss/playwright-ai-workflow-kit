@@ -1,0 +1,268 @@
+"""Every failure gets a verdict (is it a bug, and who acts), its likely cause and what to check by hand — the rules of
+the TypeScript pack's failure-cause.ts, in the same order with the same words, read from the readable message
+(readable_error.py). The causes and verdicts are core's (scripts/report/causes.json); a failure no rule names is a
+check that did not match.
+
+What the rules cannot see yet in the Python pack — each rule is here and fires once its fact arrives:
+  TODO(kit part 3): known bugs (specs/known-bugs.md → `known_bug`), a session ended mid-test (`session_ended`), the
+      page's background errors (`background`), the stand-data and sign-in helpers whose messages the rules read.
+  TODO(kit part 4): the product-change findings — the API's contract for a 404/405 (`contract`) and the page's aria
+      snapshot for a reworded text (`screen`); `json(Model)`'s "a field the tests read is missing or retyped";
+      `answer_to`'s request/answer messages; the visual checkpoint's screenshot messages.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@cache
+def vocabulary() -> dict[str, Any]:
+    """Core's causes.json — in a test home at scripts/report/, in the kit two folders up from packs/python."""
+    for base in (ROOT, ROOT.parent.parent):
+        file = base / "scripts" / "report" / "causes.json"
+        if file.is_file():
+            return json.loads(file.read_text(encoding="utf-8"))
+    raise FileNotFoundError("scripts/report/causes.json — core's list of causes is missing from the test home")
+
+
+def verdicts() -> list[str]:
+    return list(vocabulary()["verdicts"])
+
+
+def verdict_of(cause: str) -> str:
+    return next(each["verdict"] for each in vocabulary()["causes"] if each["label"] == cause)
+
+
+@dataclass
+class FailureFacts:
+    message: str
+    passed: bool = False
+    known_bug: dict[str, str] | None = None
+    step: str | None = None
+    case_id: str | None = None
+    page: str | None = None
+    own_frame: str | None = None
+    background: str | None = None
+    session_ended: bool = False
+    unproven: bool = False
+    contract: dict[str, Any] | None = None
+    screen: dict[str, Any] | None = None
+
+
+@dataclass
+class Explained:
+    verdict: str
+    cause: str
+    check_by_hand: str
+    note: str | None = None
+
+
+def _headline_of(message: str) -> str:
+    return re.split(r"\n\s*(?:expect\(received\)|Expected:|- Expected\b|Received:)", message, maxsplit=1)[0]
+
+
+def _line_of(message: str, label: str) -> str | None:
+    return next((line for line in message.split("\n") if line.startswith(f"{label}:")), None)
+
+
+def _step_of(facts: FailureFacts) -> str:
+    if not facts.step:
+        return "the test's last step"
+    return f'step "{facts.step}" of {facts.case_id}' if facts.case_id else f'step "{facts.step}"'
+
+
+def _where_to(facts: FailureFacts) -> str:
+    request = _line_of(facts.message, "Request")
+    opened = facts.page if facts.page and facts.page != "about:blank" else None
+    return opened or (re.sub(r"^Request:\s*", "", request) if request else None) or "the app"
+
+
+REFRESH = "Not a retest: the feature's plan needs a refresh — the run summary's last line says what to tell the agent."
+UNSET = re.compile(r"\b([A-Z][A-Z0-9_]*) is not set in \.env\b")
+# Python's own errors in the test's code (never Playwright's: its errors are Error and TimeoutError).
+TEST_CODE = re.compile(
+    r"^(TypeError|ReferenceError|RangeError|SyntaxError|AttributeError|NameError|UnboundLocalError|KeyError|IndexError|"
+    r"ValueError|ZeroDivisionError|ImportError|ModuleNotFoundError|RecursionError|StopIteration)\b|Cannot read propert(y|ies) of (undefined|null)|is not a function|is not defined",
+    re.M,
+)
+
+
+@dataclass
+class Rule:
+    cause: str
+    matches: Callable[[FailureFacts], bool]
+    check_by_hand: Callable[[FailureFacts], str]
+
+
+def _unset(f: FailureFacts) -> str:
+    found = UNSET.search(f.message)
+    name = found.group(1) if found else "its address"
+    return (
+        f"Nothing ran against the app: {name} is empty. On a machine — set it in .env (npm run env:prepare lists what is empty); in CI — a "
+        "variable of that name (GitHub: Settings → Secrets and variables → Actions, and the workflow's env: block; GitLab: CI/CD variables)."
+    )
+
+
+def _api_moved(f: FailureFacts) -> str:
+    c = f.contract or {}
+    moved = f" — likely moved to {c.get('similar')}" if c.get("similar") else " and nothing like it — removed? Ask the team"
+    return f"The API's contract ({c.get('docs')}) no longer lists {c.get('path')}{moved}. {REFRESH}"
+
+
+def _not_found(f: FailureFacts) -> str:
+    line = _line_of(f.message, "Element")
+    element = re.sub(r"^Element:\s*", "", line) if line else "the element the step looks for"
+    return f"Open {_where_to(f)}: is {element} there? Under another name or in another place → the test's locator needs updating. Not there → the screen changed: a bug, or a changed requirement — check the ticket."
+
+
+def _request(f: FailureFacts) -> str:
+    found = re.search(r"The request the action sent — (\S+ \S+)", f.message)
+    request = found.group(1) if found else "the request the action sends"
+    return f"Repeat {_step_of(f)} by hand with the browser's developer tools open (Network) and look at what the page sent in {request}. It holds what the case expects → the test's expectation or data is wrong; it does not → the screen sends the wrong data: a front-end bug — give the developers the request and the time of the run."
+
+
+def _answer(f: FailureFacts) -> str:
+    found = re.search(r"(?:The server's answer to the action — (?:[A-Z]+ )?|The page's request )(\S+)", f.message)
+    endpoint = found.group(1) if found else "the request the action sends"
+    return f"Repeat {_step_of(f)} by hand with the browser's developer tools open (Network) and look at the answer of {endpoint}. It holds what the case expects → the test's expectation or data is wrong; it does not → the server answered the action wrongly: a bug — give the developers the request and the time of the run."
+
+
+RULES: list[Rule] = [
+    Rule("setting missing", lambda f: bool(UNSET.search(f.message)), _unset),
+    Rule("API changed", lambda f: bool(f.contract) and not (f.contract or {}).get("listed") and not f.unproven, _api_moved),
+    Rule(
+        "screen changed",
+        lambda f: bool(f.screen) and not f.unproven,
+        lambda f: f'The page shows "{(f.screen or {}).get("shown")}" where the test looks for "{(f.screen or {}).get("expected")}". {REFRESH}',
+    ),
+    Rule(
+        "API changed",
+        lambda f: "a field the tests read is missing or retyped" in f.message and not f.unproven,
+        lambda f: f"The answer lost a field the tests read, or holds it as another type (the message names it): npm run api:types, then npm run typecheck names every place. {REFRESH}",
+    ),
+    Rule(
+        "stand data",
+        lambda f: bool(re.search(r"^Stand data:|stand data, see the plan", f.message, re.M)),
+        lambda f: "Find on the stand what the message names (the plan's Data line says where it comes from). Gone or changed → restore it or change the lookup; still there → the lookup is wrong.",
+    ),
+    Rule(
+        "sign-in or access",
+        lambda f: f.session_ended
+        or bool(
+            re.search(
+                r'did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b',
+                _headline_of(f.message),
+            )
+        ),
+        lambda f: "Sign in once by hand as this test's account in a fresh browser — never retry a failing password: each wrong one counts toward a lock. Signed in but refused (403) → compare the account's rights with the case's role.",
+    ),
+    Rule(
+        "stand unavailable",
+        lambda f: bool(re.search(r'Could not reach|No answer within|The page did not open|net::ERR_|answered 50[234]\b|waiting for event "(response|request)"', _headline_of(f.message))),
+        lambda f: f"Open {_where_to(f)} in a browser. It does not load → the stand is down or deploying: rerun later. It loads → rerun the test; failing again only here points at the test's wait.",
+    ),
+    Rule(
+        "server error",
+        lambda f: bool(re.search(r"answered 5\d\d\b", _headline_of(f.message))) or bool(re.search(r"^Server 5\d\d", f.background or "", re.M)),
+        lambda f: f"Repeat {_step_of(f)} by hand and watch for an error. A server error (5xx) on a valid request is a bug — give the developers the request and the time of the run for the server log.",
+    ),
+    Rule(
+        "cleanup",
+        lambda f: bool(re.match(r"^Cleanup\b", f.step or "")),
+        lambda f: "The test's own data may be left on the stand: npm run data:sweep removes AQA leftovers, or remove it by hand. Then look at why the removal failed.",
+    ),
+    Rule(
+        "test code",
+        lambda f: bool(TEST_CODE.search(f.message)),
+        lambda f: f"Nothing in the app: the test's own code failed{f' ({f.own_frame})' if f.own_frame else ''}. Often a lookup came back empty without saying so — make it a stand-data check (expect_stand_data), or fix the test.",
+    ),
+    Rule(
+        "screenshot without a baseline",
+        lambda f: "A snapshot doesn't exist at" in f.message,
+        lambda f: "The screenshot has no approved baseline yet (on this OS). Look at the actual image in the report: right → approve it (/implement <plan> Layer: visual · Approve baseline: yes; in CI, which runs Linux — GitHub: Actions → the workflow → Run workflow, baselines: missing; GitLab: the manual test:visual-baselines job); wrong → the screen or its masks.",
+    ),
+    Rule(
+        "screenshot differs",
+        lambda f: bool(re.search(r"pixels \(ratio [\d.]+ of all image pixels\) are different|Expected an image \d+px by \d+px, received", f.message)),
+        lambda f: f"Compare the expected, actual and diff images of {_step_of(f)} in the report. An intended change of the screen → approve the new baseline (Layer: visual · Approve baseline: yes); otherwise the screen broke — a bug.",
+    ),
+    Rule(
+        "out of time",
+        lambda f: "ran out of time" in f.message,
+        lambda f: f"The test ran out of time in {_step_of(f)}. Open the page by hand: slow there too → the stand; fast → the test waits for a sign that never comes.",
+    ),
+    Rule(
+        "element not found",
+        lambda f: bool(re.search(r"Could not .* the element|The element did not appear|not found on the page|strict mode violation|resolved to \d+ elements", f.message)),
+        _not_found,
+    ),
+    Rule("request did not match", lambda f: bool(re.search(r"^The request the action sent —", f.message, re.M)), _request),
+    Rule("answer did not match", lambda f: bool(re.search(r"^The server's answer to the action —|The page's request \S+ answered", f.message, re.M)), _answer),
+]
+
+CHECK_DID_NOT_MATCH = Rule(
+    "check did not match",
+    lambda f: True,
+    lambda f: f"Do {_step_of(f)} by hand. The app shows what the run saw → a bug or a changed requirement (check the ticket); what the case expects → the test or its data.",
+)
+
+
+def _explained(cause: str, check_by_hand: str, note: str | None = None) -> Explained:
+    return Explained(verdict_of(cause), cause, check_by_hand, note)
+
+
+def explain_failure(facts: FailureFacts) -> Explained:
+    """The first rule that matches names the cause; a failure no rule names is a check that did not match. A known
+    bug counts only at its own step."""
+    bug = facts.known_bug
+    if bug and facts.passed:
+        return _explained(
+            "known bug looks fixed",
+            f"Retest {bug['ticket']} by hand. Fixed → close it and remove its row from specs/known-bugs.md; not fixed → the test no longer catches the bug: fix the test.",
+        )
+    if bug and facts.step == bug["step"]:
+        return _explained("known bug", f'Nothing to do while {bug["ticket"]} is open: it still fails at step "{bug["step"]}". When this test passes, retest the ticket.')
+    rule = next((each for each in RULES if each.matches(facts)), CHECK_DID_NOT_MATCH)
+    note = " ".join(part for part in (_bug_elsewhere(facts), _still_listed(facts), _not_green_yet(facts)) if part) or None
+    if rule.cause == "element not found" and facts.unproven:
+        return Explained(
+            "Not a bug — the test needs fixing",
+            rule.cause,
+            f"A new or changed test — its locator is not proven on the stand yet: heal it (/heal). {rule.check_by_hand(facts)}",
+            note,
+        )
+    return _explained(rule.cause, rule.check_by_hand(facts), note)
+
+
+def _bug_elsewhere(facts: FailureFacts) -> str | None:
+    bug = facts.known_bug
+    return f'Known bug {bug["ticket"]} is at step "{bug["step"]}" — this failure is not it.' if bug else None
+
+
+def _still_listed(facts: FailureFacts) -> str | None:
+    listed = (facts.contract or {}).get("listed")
+    if not listed:
+        return None
+    through_id = "{" in listed
+    tail = " — the item asked for may be gone (stand data); if not," if through_id else " —"
+    return f"The API's contract ({(facts.contract or {}).get('docs')}) still lists {listed}{tail} the server breaks its own contract."
+
+
+def _not_green_yet(facts: FailureFacts) -> str | None:
+    if not facts.unproven:
+        return None
+    lead = None
+    if facts.screen:
+        lead = f'the page shows "{facts.screen.get("shown")}" where the test looks for "{facts.screen.get("expected")}"'
+    elif facts.contract and not facts.contract.get("listed"):
+        similar = f" — it lists {facts.contract['similar']}" if facts.contract.get("similar") else ""
+        lead = f"the API's contract ({facts.contract.get('docs')}) does not list {facts.contract.get('path')}{similar}"
+    return f"A new or changed test, not green on the stand yet — so not read as a product change: {lead}." if lead else None

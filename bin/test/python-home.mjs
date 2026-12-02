@@ -1,0 +1,50 @@
+/**
+ * The kit's Python tests' shared pieces (not a test file): a venv with pytest and pytest-rerunfailures under the OS
+ * temp folder (made once, reused), and a small Python test home in a folder of its own — the pack's src/ and plugin,
+ * core's causes.json, a root conftest with the plugin alone and pytest's settings without the browser's options
+ * (pytest-playwright and allure-pytest are not in this venv).
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const PACK = path.join(KIT, "packs", "python");
+const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
+const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
+const PACKAGES = ["pytest", "pytest-rerunfailures"];
+
+/** The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. */
+export function pytestVenv(python) {
+  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures"], { stdio: "ignore" }).status === 0;
+  if (ready()) return { python: venvPython };
+  const [command, ...args] = python;
+  if (!fs.existsSync(venvPython)) {
+    const made = spawnSync(command, [...args, "-m", "venv", VENV], { encoding: "utf8", timeout: 120_000 });
+    if (made.status !== 0) return { why: `could not make a venv: ${made.stderr}` };
+  }
+  const pip = spawnSync(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", ...PACKAGES], { encoding: "utf8", timeout: 300_000 });
+  return ready() ? { python: venvPython } : { why: `pip install ${PACKAGES.join(" ")} failed (offline?): ${pip.stderr || pip.error?.message}` };
+}
+
+const SETTINGS = `[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "--continue-on-collection-errors", "-p", "no:cacheprovider"]
+pythonpath = ["."]
+testpaths = ["tests"]
+python_files = ["*_test.py"]
+python_classes = ["Test"]
+python_functions = ["test_"]
+`;
+
+/** A Python test home in a new temp folder: the pack's src/, the plugin's conftest, causes.json, pytest's settings. */
+export function pythonHome(prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  fs.cpSync(path.join(PACK, "src"), path.join(dir, "src"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "scripts", "report"), { recursive: true });
+  fs.copyFileSync(path.join(KIT, "scripts", "report", "causes.json"), path.join(dir, "scripts", "report", "causes.json"));
+  fs.writeFileSync(path.join(dir, "conftest.py"), 'pytest_plugins = ["src.reporting.plugin"]\n');
+  fs.writeFileSync(path.join(dir, "pyproject.toml"), SETTINGS);
+  return dir;
+}

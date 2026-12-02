@@ -10,7 +10,7 @@
  *   --dir <folder>    the folder inside a cloned repository
  *   --agent <list>    claude, cursor, copilot, several (claude,copilot) or all
  *   --language <ts|python>   the tests' language — TypeScript (the default) or Python (its pack: packs/python/,
- *                     a skeleton until the Python pack is filled in); recorded as package.json kit.language
+ *                     filled in by parts); recorded as package.json kit.language
  *   --ci <name>       github, gitlab or none — the default from the repository's remote (none without one); written
  *                     at the repository's root with the paths to the kit's folder, never over a file that is there
  *   --yes             no questions — the defaults for what is not given (also when there is no terminal to ask in)

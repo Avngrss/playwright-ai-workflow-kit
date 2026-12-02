@@ -3,14 +3,13 @@
  * fixture home (bin/test/fixtures/pack-contract-python/home, specs in the kit's style) must equal its golden JSON, read
  * a spec at another revision from its text alone, and still list a spec that does not parse. Each test's line must be
  * the one pytest reports for it, and the tags must select as pytest markers: checked against a real
- * `pytest --collect-only` in a small venv under the OS temp folder (pip install pytest, made once and reused).
+ * `pytest --collect-only` in a small venv under the OS temp folder (bin/test/python-home.mjs, made once and reused).
  * After an intended change of the list, rewrite the golden file: PACK_GOLDEN=write npm run kit:test.
  * Needs Python 3.9+ (AQA_PYTHON, or python on PATH); without it the tests skip and say so.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -101,20 +100,7 @@ test("a Python spec at another revision lists from its text alone, as the file w
 });
 
 // ── Against pytest ────────────────────────────────────────────────────────────────────────────────
-const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
-const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
-
-/** A venv with pytest under the OS temp folder: made once, reused; a reason when it cannot be made. */
-function pytestVenv() {
-  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest"], { stdio: "ignore" }).status === 0;
-  if (ready()) return { python: venvPython };
-  const [command, ...args] = python;
-  fs.rmSync(VENV, { recursive: true, force: true });
-  const made = spawnSync(command, [...args, "-m", "venv", VENV], { encoding: "utf8", timeout: 120_000 });
-  if (made.status !== 0) return { why: `could not make a venv: ${made.stderr}` };
-  const pip = spawnSync(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "pytest"], { encoding: "utf8", timeout: 300_000 });
-  return ready() ? { python: venvPython } : { why: `pip install pytest failed (offline?): ${pip.stderr || pip.error?.message}` };
-}
+const { pythonHome, pytestVenv } = await import(pathToFileURL(path.join(KIT, "bin", "test", "python-home.mjs")).href);
 
 // Collects the home's tests in-process and prints each item's location as pytest reports it (0-based line), after
 // every selection (-m, --aqa-tags) is applied.
@@ -130,12 +116,11 @@ print("@@LOCATIONS@@" + json.dumps({"code": int(code), "items": Locations.items}
 `;
 
 test("each Python test's line is the one pytest reports, and its tags select as markers (pytest --collect-only)", { skip: NO_PYTHON, timeout: 600_000 }, (t) => {
-  const venv = pytestVenv();
+  const venv = pytestVenv(python);
   if (!venv.python) return t.skip(venv.why);
   // The pack's own files with the fixture home over them, in a folder of its own; the spec that does not parse left out.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-python-collect-"));
+  const dir = pythonHome("kit-python-collect-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const part of ["src", "conftest.py", "pyproject.toml"]) fs.cpSync(path.join(PACK, part), path.join(dir, part), { recursive: true });
   fs.cpSync(HOME, dir, { recursive: true });
   fs.rmSync(path.join(dir, BROKEN));
   const collect = (...args) => {
@@ -149,12 +134,16 @@ test("each Python test's line is the one pytest reports, and its tags select as 
 
   const items = collect();
   const listed = readJson(GOLDEN).files.filter(({ file }) => file !== BROKEN).flatMap(({ file, tests }) => tests.map(({ line, title }) => ({ file, line, title })));
-  assert.deepEqual(items.map(([file, line]) => `${file}:${line}`).sort(), listed.map(({ file, line }) => `${file}:${line}`).sort(), "every listed test is a pytest item at the same file and line, and no other");
+  // A test runs once per project (a @cross-browser UI test in ui, firefox and webkit): one place per test.
+  const places = [...new Set(items.map(([file, line]) => `${file}:${line}`))].sort();
+  assert.deepEqual(places, listed.map(({ file, line }) => `${file}:${line}`).sort(), "every listed test is a pytest item at the same file and line, and no other");
+  assert.deepEqual(items.filter(([, , id]) => id.includes("test_orders_of_a_cart")).map(([, , id]) => /\[(.+)\]$/.exec(id)?.[1]).sort(), ["firefox", "ui", "webkit"], "a @cross-browser UI test in each browser's project");
 
   // `@cross-browser` is the marker cross_browser; the plugin's --aqa-tags reads the tag as written (always with `=`: pytest
   // reads a separate `@…` argument as a file of arguments); a declared skip is still collected.
-  assert.deepEqual(collect("-m", "cross_browser").map(([, , id]) => id.split("::").at(-1)), ["test_orders_of_a_cart"]);
-  assert.deepEqual(collect("-m", "regression and not smoke").length, listed.length - 1);
-  assert.deepEqual(collect("--aqa-tags=@visual").map(([, , id]) => id.split("::").at(-1)), ["test_cart_look"]);
+  const names = (found) => [...new Set(found.map(([, , id]) => id.split("::").at(-1).replace(/\[.*$/, "")))];
+  assert.deepEqual(names(collect("-m", "cross_browser")), ["test_orders_of_a_cart"]);
+  assert.deepEqual(names(collect("-m", "regression and not smoke", "--aqa-project=ui,api,e2e,smoke")).length, listed.length - 1);
+  assert.deepEqual(names(collect("--aqa-tags=@visual")), ["test_cart_look"]);
   assert.ok(collect("--aqa-exclude=@flaky|@smoke").every(([, , id]) => !/test_case_built_in_code|test_total_includes_delivery/.test(id)));
 });

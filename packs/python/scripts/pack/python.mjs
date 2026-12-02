@@ -3,7 +3,8 @@
  * `*_test.py` specs written in the kit's style (`@describe` classes, `@test("…", tag=, annotation=tms(n), lock=)`,
  * `with step("…"):`). The test list is read from the source alone — Python's own ast (python/read_source.py, one
  * call for every file), no runner, no import — so it works on a spec that does not parse and on any git revision
- * (`sources`). The runner, the gate's own rules, the type check and the hooks are not filled in yet: each says so.
+ * (`sources`). Runs go through pytest with the kit's plugin (python/run.mjs, src/reporting/plugin.py); the gate's own
+ * rules and the hooks are not filled in yet: each says so.
  *
  * In the kit this file is packs/python/scripts/pack/python.mjs; in a Python test home, scripts/pack/python.mjs.
  */
@@ -11,7 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
-import { readFacts } from "./python/reader.mjs";
+import { pythonCommand, readFacts } from "./python/reader.mjs";
+import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, typecheck } from "./python/run.mjs";
 
 const { listFiles } = await core("gate/context.mjs");
 const { CASE_PREFIX, planOf, scenarioOf } = await core("gate/plans.mjs");
@@ -199,8 +201,12 @@ export function listTests({ files, sources } = {}) {
   return { version: 1, language, files: names.map((file) => fileEntry(file, facts[file])) };
 }
 
+/** The pack's words for `npm run help`; without Python 3.11+ the browsers row says how to get it (npm install builds .venv). */
 export const helpRows = {
-  typecheck: { what: "not in the Python pack yet" },
+  typecheck: { what: "pyright on src/ and tests/ with the .venv's packages (pyproject.toml [tool.pyright])" },
+  "browsers:install · browsers:install:all": {
+    what: `the browser the tests need · every browser (python -m playwright install, in .venv)${pythonCommand() ? "" : ` — ${installPythonLine()}`}`,
+  },
   "api:types": { what: "not in the Python pack yet" },
 };
 
@@ -216,20 +222,15 @@ export default {
   gateRules: [],
   sourceGroups,
   listTests,
-  printRunnerList: notYet("list tests through the runner (pytest --collect-only)"),
-  argsOf: notYet("turn a selection into pytest options"),
-  runTests: notYet("run tests (pytest with allure-pytest and the run-summary plugin)"),
-  lastFailed: () => 0,
-  dropFromLastFailed: () => undefined,
-  // npm install's postinstall asks for the browser: nothing to do in a Python home until the pack installs it itself.
-  ensureBrowsers: ({ postinstall = false, check = false } = {}) => {
-    if (postinstall) return undefined;
-    if (check) return { ready: false, line: "the Python pack does not check browsers yet — playwright install chromium (in the venv)" };
-    return notYet("install browsers (playwright install chromium in the venv)")();
-  },
-  installBrowsers: notYet("install browsers (playwright install chromium in the venv)"),
-  typecheck: notYet("type-check (pyright)"),
-  dataSweep: notYet("sweep test data"),
+  printRunnerList,
+  argsOf,
+  runTests,
+  lastFailed,
+  dropFromLastFailed,
+  ensureBrowsers,
+  installBrowsers,
+  typecheck,
+  dataSweep,
   draftSpec: notYet("draft a test skeleton"),
   addApp: notYet("add an app's fixtures"),
   apiTypes: { fileOf: (app) => `src/api/clients/${app}/contract.py`, prepare: async () => "the Python pack does not write API types yet", write: notYet("write API types") },

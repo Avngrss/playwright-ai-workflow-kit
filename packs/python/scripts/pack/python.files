@@ -1,8 +1,10 @@
 # The Python pack's files in a test home (scripts/pack/ts.files says how this list is read): its pytest configuration,
 # its support code and plugin under src/, its pack scripts.
 src/
+tests/smoke/sign_in_smoke_test.py
 conftest.py
 pyproject.toml
 scripts/pack/python.mjs
 scripts/pack/python.files
 scripts/pack/python/
+devDependency: pyright@1.1.414

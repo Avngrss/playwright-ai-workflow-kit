@@ -14,7 +14,7 @@
 
 Each decorator is ordinary pytest underneath: a tag is a marker (`@cross-browser` → `cross_browser`, so
 `pytest -m "regression and not flaky"` works), the title, cases, locks and role are the markers `aqa_test`,
-`aqa_describe` and `aqa_use` the kit's plugin reads, and the title and tags are Allure labels. `@test.skip("…")` /
+`aqa_describe` and `aqa_use` the kit's plugin reads, and the title is Allure's title, the tags its tag labels. `@test.skip("…")` /
 `@test.fixme("…")` declare a test switched off: pytest still lists it, and skips it. The decorators hand back the
 test function itself, so pytest names it by its first decorator's line, as the test list does.
 """
@@ -43,9 +43,10 @@ def _texts(value: Texts) -> list[str]:
 
 
 def _apply(target: Target, marks: Sequence[pytest.MarkDecorator]) -> Target:
+    marked: Any = target
     for mark in marks:
-        target = mark(target)
-    return target
+        marked = mark(marked)
+    return marked
 
 
 # A class, not a function: pytest collects module-level functions named test…, never a lower-case class.
@@ -74,9 +75,10 @@ class test:  # noqa: N801 — the grammar's word
     def __call__(self, function: Callable[..., Any]) -> Callable[..., Any]:
         marks = [
             pytest.mark.aqa_test(title=self.title, tags=self.tags, cases=self.cases, locks=self.locks, declared=self.declared),
-            pytest.mark.allure_display_name(self.title),
             *tag_marks(self.tags),
         ]
+        # allure-pytest's title (what @allure.title sets).
+        function.__allure_display_name__ = self.title  # type: ignore[attr-defined]
         if self.declared:
             marks.append(pytest.mark.skip(reason=self.reason or f"declared {self.declared}"))
         return _apply(function, marks)
