@@ -34,7 +34,10 @@ import { supportRules } from "./support.mjs";
 import { pointerRules } from "./pointers.mjs";
 
 const pack = await loadPack(ROOT);
-const testList = pack.listTests();
+// The gate's rules read the tests a spec runs: a test declared switched off (`declaredAs` — test.skip("…", …) /
+// test.fixme("…", …) in TypeScript) is left out of their list, as it always was.
+const listed = pack.listTests();
+const testList = { ...listed, files: listed.files.map((entry) => ({ ...entry, tests: entry.tests.filter(({ declaredAs }) => !declaredAs) })) };
 const files = pack.sourceGroups();
 const ctx = { testList, pack };
 ctx.routedTests = () => routedTests(ctx);

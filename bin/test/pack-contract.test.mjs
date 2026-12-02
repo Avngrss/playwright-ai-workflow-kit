@@ -53,6 +53,21 @@ test("the golden list holds what the contract promises: 1-based lines, spans, ta
   assert.deepEqual([looped.dynamicTitle, looped.describeTags, looped.role], [true, [], null]);
   const journey = list.files.find(({ file }) => file.endsWith(".e2e.spec.ts"));
   assert.deepEqual([journey.layer, journey.area, journey.feature, journey.journey, journey.plan], ["e2e", "orders", null, "repeat-order", "specs/e2e/shop/orders/repeat-order.md"]);
+  assert.ok(list.files.flatMap(({ tests }) => tests).every(({ declaredAs }) => declaredAs === null || declaredAs === "skip" || declaredAs === "fixme"));
+});
+
+test("a test declared switched off is listed as the runner lists it: test.skip / test.fixme with a title, its column the word after the dot; a test.skip(condition) is none", () => {
+  const history = readJson(GOLDEN).files.find(({ file }) => file.endsWith("history.api.spec.ts"));
+  assert.deepEqual(
+    history.tests.map(({ title, line, column, endLine, declaredAs, cases }) => [title, line, column, endLine, declaredAs, cases.map(({ key }) => key)]),
+    [
+      ["TC-201 · the history lists the last order", 7, 7, 13, null, ["201"]],
+      ["TC-202 · the history pages by ten", 15, 8, 15, "skip", ["202"]],
+      ["TC-203 · an empty history says so", 17, 10, 20, "fixme", []],
+    ],
+  );
+  // An answer checked where the action runs is a check, its options to the closing bracket.
+  assert.deepEqual(history.tests[0].checks, [{ line: 8, endLine: 12 }]);
 });
 
 test("a spec at another revision lists from its text alone, as the file would", () => {
@@ -86,6 +101,7 @@ const RESULT = {
   browser: "string|null",
   status: "passed|failed|skipped",
   ran: "boolean",
+  passedOnRetry: "boolean",
   cause: "string|null",
   failedSteps: "string[]",
   frameLine: "number|null",
@@ -117,6 +133,11 @@ test("results[] of a run summary have the contract's fields and types, and the r
 
   const declared = /export interface SummaryResult \{([\s\S]*?)\n\}/.exec(fs.readFileSync(path.join(KIT, "src", "reporting", "run-summary.ts"), "utf8"))?.[1] ?? "";
   assert.deepEqual([...declared.matchAll(/^\s{2}(\w+):/gm)].map(([, name]) => name).sort(), Object.keys(RESULT).sort());
+
+  // errors[]: an error outside any test (a spec that does not load), the file it points at.
+  assert.ok(Array.isArray(summary.errors));
+  const outside = /export interface SummaryError \{([\s\S]*?)\n\}/.exec(fs.readFileSync(path.join(KIT, "src", "reporting", "run-summary.ts"), "utf8"))?.[1] ?? "";
+  assert.deepEqual([...outside.matchAll(/^\s{2}(\w+):/gm)].map(([, name]) => name), ["file", "line", "message"]);
 });
 
 test("core's causes are the TS reading's words: every cause, its verdict, the verdicts' order", () => {

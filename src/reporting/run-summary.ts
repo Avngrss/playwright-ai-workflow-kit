@@ -330,7 +330,9 @@ export interface SummaryResult {
   status: "passed" | "failed" | "skipped";
   /** False for a test the runner did not run: skipped with no reason (its app's sign-in smoke failed, the run was cut off). */
   ran: boolean;
-  /** Core's cause label (scripts/report/causes.json), for a failure and a known bug. */
+  /** True when the test passed only on a retry: an earlier try failed (not as a known bug); `cause` is that try's. */
+  passedOnRetry: boolean;
+  /** Core's cause label (scripts/report/causes.json), for a failure, a known bug and a pass on a retry. */
   cause: string | null;
   /** The test's own steps that failed, outermost first. */
   failedSteps: string[];
@@ -340,6 +342,18 @@ export interface SummaryResult {
   message: string | null;
   /** When it ended. */
   at: string;
+}
+
+/**
+ * An error outside any test — reports/run-summary.json `errors[]`: a spec that does not load (a syntax error), a failing
+ * hook of the whole run. A spec that does not load runs no test, so its tests have no results[] row; this names it.
+ */
+export interface SummaryError {
+  /** The file it points at, from the test home with forward slashes; null when it names none. */
+  file: string | null;
+  line: number | null;
+  /** Its first line. */
+  message: string;
 }
 
 /** What the reporter keeps of a test's last try for its `results[]` row; `frames` — its spec's lines in the failure's stack, innermost first. */
@@ -354,7 +368,7 @@ function failedSteps(steps: TestStep[]): string[] {
 }
 
 /** A test's last try as its results[] row will need it (the frame line is chosen at the run's end, against the test's span). */
-export function resultFacts(test: TestCase, result: TestResult, home: string, failure?: { cause: string; message: string }): ResultFacts {
+export function resultFacts(test: TestCase, result: TestResult, home: string, failure?: { cause: string; message: string }, retriedAfter?: string): ResultFacts {
   const project = test.parent.project();
   const file = fromHome(home, test.location.file);
   const reasons = [...test.annotations, ...result.annotations].filter(({ type }) => type === "skip" || type === "fixme");
@@ -380,7 +394,8 @@ export function resultFacts(test: TestCase, result: TestResult, home: string, fa
     browser: BROWSER_PROJECT.exec(project?.name ?? "")?.[1] ?? null,
     status,
     ran: status !== "skipped" || !!failure || (result.status === "skipped" && reasons.length > 0),
-    cause: failure?.cause ?? null,
+    passedOnRetry: !failure && status === "passed" && !!retriedAfter,
+    cause: failure?.cause ?? (status === "passed" ? retriedAfter : undefined) ?? null,
     failedSteps: failedSteps(result.steps),
     message: failure?.message ?? reasons.map(({ description }) => description).find(Boolean) ?? null,
     at: new Date(result.startTime.getTime() + Math.max(0, result.duration)).toISOString(),

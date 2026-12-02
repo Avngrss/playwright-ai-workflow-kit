@@ -24,13 +24,17 @@ The list is static. It reads the source alone, so it works on a spec that does n
 | `tests[].scenario` · `role` · `quarantineReason` | string \| null | `S2` from the title · the role it signs in as · the reason of `@flaky` / `@wip` |
 | `tests[].locks` | string[] | its own and its describes' locks |
 | `tests[].visualCheckpoint` · `dynamicTitle` | boolean | a screenshot checkpoint · a title built in code |
+| `tests[].declaredAs` | `"skip"` · `"fixme"` \| null | a test declared switched off (`test.skip("…", …)` / `test.fixme("…", …)`): the runner lists it, so coverage counts it; the gate's rules leave it out |
 | `tests[].steps[]` | `{ title, line, endLine }` | every step, nested ones too, in source order |
-| `tests[].checks[]` | `{ line, endLine }` | every check with its matcher chain |
+| `tests[].checks[]` | `{ line, endLine }` | every check with its matcher chain, and an answer checked where the action runs (`answerTo(…)` with its options) |
+
+verify (`scripts/agent/verify.mjs`) takes the list before it spoils a line, because a spoiled line may not parse. The test,
+step and check spans it reads a spoil by (`scripts/agent/spoil-reading.mjs`) are the ones written.
 
 ## Run summary: `reports/run-summary.json`
 
 The pack's reporter writes this file after every run. It holds today's summary (`counts`, `tests[]`, `slow[]`,
-`next`, …) plus `version: 1` and `results[]`. `results[]` has one row per test per project, passes included. A second pass keeps the first pass's rows for tests it did not run again.
+`next`, …) plus `version: 1`, `results[]` and `errors[]`. `results[]` has one row per test per project, passes included. A second pass keeps the first pass's rows for tests it did not run again.
 After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows that ran into `reports/last-results.json`
 (`scripts/report/last-results.mjs`), which suite:coverage and plan:confirm read. A spoiled run (`AQA_SPOILED_RUN`) adds none.
 
@@ -40,10 +44,15 @@ After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows th
 | `app` · `layer` · `browser` | string \| null | the project's app; the folder under `tests/`; `firefox` / `webkit` / `mobile`, or null |
 | `status` | `passed` · `failed` · `skipped` | as the report shows it: a known bug still failing is `skipped` |
 | `ran` | boolean | false when the test was skipped with no reason, so it was never run |
+| `passedOnRetry` | boolean | passed only on a retry after a failed try; `cause` is that try's, and `last-results.json` keeps the test as failed |
 | `cause` | string \| null | a `label` from `scripts/report/causes.json` |
 | `failedSteps` | string[] | the test's own failed steps, outermost first |
 | `frameLine` | number \| null | the innermost stack line inside the test's own span |
 | `message` · `at` | string \| null · ISO time | the failure as the report reads it, or the skip reason · when it ended |
+
+`errors[]` (`{ file, line, message }`) lists the errors outside any test, each with the file it points at (or null). A spec
+that does not load runs no test, so its tests have no `results[]` row. The summary is still written, and `errors[]` names
+the spec. verify reads a spoil whose test has no row and whose spec is named here as "not run — the spoiled spec does not load".
 
 `scripts/report/causes.json` is core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`) and a `verdict`. The verdicts are listed in report order. A pack maps its own error text to these causes and never adds a cause of its own.
 

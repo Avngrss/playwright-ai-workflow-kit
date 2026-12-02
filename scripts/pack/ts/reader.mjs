@@ -55,18 +55,24 @@ function describesOf(content) {
 /**
  * Each test a spec declares: its title, its own options (tags, annotations), what its describes declare
  * (`inherited`), every tag it runs with (its own and its describes'), its line (0-based), the offset of its
- * `test(` (`start`) and its text up to the next test.
+ * `test(` (`start`) and its text up to the next test. `declared: true` adds the tests declared switched off —
+ * `test.skip("…", …)` / `test.fixme("…", …)`, which the runner lists too — each with `declaredAs` ("skip" · "fixme",
+ * null for a plain test) and `callee` (the text before its bracket); the gate's own readings never take them.
  */
-export function testsOf(content) {
+export function testsOf(content, { declared = false } = {}) {
   const describes = describesOf(content);
-  const starts = [...content.matchAll(/\btest\(\s*(?=["'`])/g)].map((match) => match.index);
+  const calls = [...content.matchAll(declared ? /\btest(?:\.(skip|fixme))?\(\s*(?=["'`])/g : /\btest\(\s*(?=["'`])/g)];
+  const starts = calls.map((match) => match.index);
   return starts.map((start, index) => {
-    const chunk = content.slice(start, starts[index + 1]).replace(/^test\(\s*/, "");
+    const declaredAs = calls[index][1] ?? null;
+    const callee = declaredAs ? `test.${declaredAs}` : "test";
+    const chunk = content.slice(start, starts[index + 1]).slice(callee.length).replace(/^\(\s*/, "");
     const title = TITLE.exec(chunk)?.[2] ?? "";
     const options = chunk.slice(0, chunk.search(/\basync\b|=>/) + 1 || undefined);
     const inherited = describes.filter(({ start: from, end }) => start > from && start < end).map((describe) => describe.options).join("\n");
     const tags = new Set([...tagsOf(inherited), ...tagsOf(options)]);
-    return { title, options, inherited, tags, line: content.slice(0, start).split("\n").length - 1, start, body: chunk };
+    const test = { title, options, inherited, tags, line: content.slice(0, start).split("\n").length - 1, start, body: chunk };
+    return declared ? { ...test, callee, declaredAs } : test;
   });
 }
 

@@ -21,15 +21,16 @@ const write = (root, file, text) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   fs.writeFileSync(path.join(root, file), text);
 };
-const row = (title, extra = {}) => ({ id: title, file: SPEC, line: 1, title, project: "ui:shop", app: "shop", layer: "ui", browser: null, status: "passed", ran: true, cause: null, failedSteps: [], frameLine: null, message: null, at: "2026-12-01T09:01:00.000Z", ...extra });
+const row = (title, extra = {}) => ({ id: title, file: SPEC, line: 1, title, project: "ui:shop", app: "shop", layer: "ui", browser: null, status: "passed", ran: true, passedOnRetry: false, cause: null, failedSteps: [], frameLine: null, message: null, at: "2026-12-01T09:01:00.000Z", ...extra });
 
 test("last-results from the run summary: rows that ran, stamped with the run's start; the rest kept; a gone spec leaves; a spoiled run adds none", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "kit-last-results-"));
   write(home, SPEC, "");
-  const summary = { version: 1, startedAt: "2026-12-01T09:00:00.000Z", results: [row("TC-101 · S2 · total includes delivery", { status: "failed" }), row("Never ran", { status: "skipped", ran: false }), row("A known bug", { status: "skipped" })] };
+  const summary = { version: 1, startedAt: "2026-12-01T09:00:00.000Z", results: [row("TC-101 · S2 · total includes delivery", { status: "failed" }), row("Never ran", { status: "skipped", ran: false }), row("A known bug", { status: "skipped" }), row("Passed on a retry", { passedOnRetry: true, cause: "stand was slow" })] };
   assert.deepEqual(lastResultsOf(summary).map(({ title, status, at }) => [title, status, at]), [
     ["TC-101 · S2 · total includes delivery", "failed", "2026-12-01T09:00:00.000Z"],
     ["A known bug", "skipped", "2026-12-01T09:00:00.000Z"],
+    ["Passed on a retry", "failed", "2026-12-01T09:00:00.000Z"],
   ]);
   const kept = [
     { app: "shop", file: SPEC, title: "Never ran", project: "ui:shop", status: "passed", at: "2026-11-30T09:00:00.000Z" },
@@ -48,7 +49,7 @@ test("last-results from the run summary: rows that ran, stamped with the run's s
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, "reports/last-results.json"), "utf8")).tests, kept, "a summary older than the run is not this run's");
   keepLastResults(home);
   const tests = JSON.parse(fs.readFileSync(path.join(home, "reports/last-results.json"), "utf8")).tests;
-  assert.deepEqual(tests.map(({ title, status }) => [title, status]), [["A known bug", "skipped"], ["Never ran", "passed"], ["TC-101 · S2 · total includes delivery", "failed"]]);
+  assert.deepEqual(tests.map(({ title, status }) => [title, status]), [["A known bug", "skipped"], ["Never ran", "passed"], ["Passed on a retry", "failed"], ["TC-101 · S2 · total includes delivery", "failed"]]);
   assert.deepEqual(Object.keys(tests[0]), ["app", "file", "title", "project", "status", "at"]);
 });
 
@@ -61,7 +62,9 @@ test("suite:coverage from the test list: a number, a written id and a spelled UR
   const json = coverage();
   assert.equal(json.status, 0, json.stderr);
   const data = JSON.parse(json.stdout);
-  assert.deepEqual(Object.keys(data.cases), ["101", "102", "103"]);
+  assert.deepEqual(Object.keys(data.cases), ["101", "102", "103", "201", "202"]);
+  // A test declared test.skip("…") is a test of its case, as the runner's list always counted it.
+  assert.deepEqual([data.cases[202].tests[0].title, data.cases[202].tests[0].url], ["TC-202 · the history pages by ten", "https://tms.example.test/history/case/202"]);
   assert.deepEqual([data.cases[101].tests[0].url, data.cases[101].lastRun, data.cases[101].tests[0].scenario], ["https://tms.example.test/checkout/case/101", "passed", "S2"]);
   assert.equal(data.cases[102].tests[0].url, "https://tms.example.test/checkout/case/102", "tms(\"TC-102\") takes the number");
   assert.equal(data.cases[103].tests[0].url, "https://tms.example.com/cases/103", "a spelled URL stays as written");

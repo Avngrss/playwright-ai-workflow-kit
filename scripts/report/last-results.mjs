@@ -13,10 +13,13 @@ export const LAST_RESULTS = path.join("reports", "last-results.json");
 const SUMMARY = path.join("reports", "run-summary.json");
 const key = ({ file, title, project }) => `${file}|${title}|${project ?? ""}`;
 
-/** The rows a run summary gives last-results.json: every test it ran, in every project, stamped with the run's start. */
+/**
+ * The rows a run summary gives last-results.json: every test it ran, in every project, stamped with the run's start.
+ * A pass on a retry is kept as failed, as the report never shows it: an unstable test stays visible to test:failed and coverage.
+ */
 export function lastResultsOf(summary) {
   const at = summary?.startedAt ? new Date(summary.startedAt).toISOString() : new Date().toISOString();
-  return (summary?.results ?? []).filter(({ ran }) => ran).map(({ app, file, title, project, status }) => ({ app: app ?? undefined, file, title, project: project ?? undefined, status, at }));
+  return (summary?.results ?? []).filter(({ ran }) => ran).map(({ app, file, title, project, status, passedOnRetry }) => ({ app: app ?? undefined, file, title, project: project ?? undefined, status: passedOnRetry ? "failed" : status, at }));
 }
 
 /** The kept results — `[]` before any run, undefined when there is no file at all. */

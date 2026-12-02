@@ -39,7 +39,7 @@ const unescaped = (title) => title.replace(/\\(.)/g, "$1");
  * The files under src/ a spec imports itself (`src/…` or a relative path), from the test home with forward slashes —
  * the support code a change of which can break its tests (verify widens a `spec:line` to the whole spec for it).
  */
-export function importsIn(text, file) {
+function importsIn(text, file) {
   const named = [...text.matchAll(/^\s*(?:import|export)\b[^;'"`]*?\bfrom\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm)].map((match) => match[1] ?? match[2]);
   return named.flatMap((name) => {
     const base = name.startsWith("src/") ? name : name.startsWith(".") ? posix(path.relative(ROOT, path.resolve(ROOT, path.dirname(file), name))) : undefined;
@@ -123,13 +123,16 @@ function stepsIn(source, starts, from, to) {
 
 /**
  * Each check between two lines — `expect(…)`, `expect.soft(…)`, `expect.poll(…)` with its matcher chain
- * (reading.mjs CHECK_CALL): the lines it spans, from `expect` to the matcher's closing bracket. A word inside
- * a text or a comment is no check.
+ * (reading.mjs CHECK_CALL), and an answer checked where the action runs — `answerTo(…)`, `answersTo(…)`,
+ * `answerToOn(page)(…)` with its `has` / `check` / `sent` / `query` / `status` (agents/rules/api.md): the lines it
+ * spans, from its first word to its closing bracket. A word inside a text or a comment is no check.
  */
+const ANSWER_CHECK = /(?<![.\w$])(?:answerTo|answersTo)\s*\(|(?<![.\w$])answerToOn\([^()]*\)\s*\(/;
+
 function checksIn(source, starts, fromLine, toLine) {
   const code = blankTexts(source, { dropComments: true }).split("\n");
   const raw = source.split("\n");
-  const anyCheck = new RegExp(CHECK_CALL.source, "g");
+  const anyCheck = new RegExp(`${CHECK_CALL.source}|${ANSWER_CHECK.source}`, "g");
   const checks = [];
   for (let line = fromLine; line <= toLine; line += 1) {
     const inCode = [...(code[line - 1] ?? "").matchAll(anyCheck)].length;
@@ -154,14 +157,15 @@ function fileEntry(file, text) {
   const starts = lineStarts(source);
   const lines = source.split("\n");
   const place = placeOf(file);
-  const tests = testsOf(source).map(({ title, options, inherited, tags, line, start }) => {
-    const endLine = lineAt(starts, endOf(source, start + "test".length));
+  const tests = testsOf(source, { declared: true }).map(({ title, options, inherited, tags, line, start, callee, declaredAs }) => {
+    const endLine = lineAt(starts, endOf(source, start + callee.length));
     const own = locksOf(`${inherited}\n${options}`);
     return {
       title: unescaped(title),
       line: line + 1,
-      // The runner's column: its call's bracket, `test(` — a `file:line:column` it reads the same.
-      column: start + "test".length - starts[line] + 1,
+      // The runner's column: its call's bracket, `test(` — or, for `test.skip(` / `test.fixme(`, the word after the dot —
+      // a `file:line:column` it reads the same.
+      column: start + (declaredAs ? "test.".length : "test".length) - starts[line] + 1,
       endLine,
       tags: [...tags],
       describeTags: [...tagsOf(inherited)],
@@ -172,6 +176,7 @@ function fileEntry(file, text) {
       quarantineReason: quarantineReasonOf(lines, line, tags),
       visualCheckpoint: isVisualCheckpoint(file, tags),
       dynamicTitle: title.includes("${"),
+      declaredAs,
       steps: stepsIn(source, starts, start, starts[endLine] ?? source.length),
       checks: checksIn(source, starts, line + 1, endLine),
     };

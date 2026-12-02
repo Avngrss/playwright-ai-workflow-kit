@@ -1,11 +1,12 @@
 /**
- * How `npm run verify` reads a spoiled check (scripts/agent/verify.mjs, "Can fail"): from the run's own results,
- * red at its line, red elsewhere, green (blind) or not run. Apart from verify so a test can feed it results
- * (bin/test/spoil-reading.test.mjs).
+ * How `npm run verify` reads a spoiled check (scripts/agent/verify.mjs, "Can fail"): from the run summary's rows
+ * (reports/run-summary.json `results[]`, scripts/pack/contracts.md §Run summary) against the spans the test list gave
+ * before the spoil (§Test list: the test, its steps, its checks) — red at its line, red elsewhere, green (blind) or not
+ * run. Apart from verify so a test can feed it results (bin/test/spoil-reading.test.mjs).
  */
 
 /**
- * Causes that are never the check itself (src/reporting/failure-cause.ts): the stand, the sign-in, a setting;
+ * Causes that are never the check itself (scripts/report/causes.json): the stand, the sign-in, a setting;
  * "test code" and "screenshot without a baseline" are a spoil that broke the test, not its check catching a wrong value.
  */
 const NOT_THE_CHECK = new Set(["setting missing", "stand unavailable", "out of time", "sign-in or access", "server error", "stand data", "cleanup", "test code", "screenshot without a baseline"]);
@@ -16,64 +17,58 @@ const NOT_THE_CHECK = new Set(["setting missing", "stand unavailable", "out of t
  */
 const STATUS_FIRST = /answered \d{3} instead of \d{3}/;
 
-const posix = (file) => file.replace(/\\/g, "/");
-
-/** The other-browser projects of playwright.config.ts (firefox:<app>, webkit:<app>, mobile:<app>) — only --with-browsers runs them. */
+/** The other-browser projects (firefox:<app>, webkit:<app>, mobile:<app>) — only --with-browsers runs them. */
 export const browserOf = (project) => /^(firefox|webkit|mobile)(?::|$)/.exec(project ?? "")?.[1];
 
-/** Whether lines a and b are one statement: no line between them ends one (";") or opens a block ("=> {", ") {"). */
-export function oneStatement(lines, a, b) {
-  const [from, to] = a < b ? [a, b] : [b, a];
-  for (let at = from; at < to; at += 1) {
-    const text = (lines[at - 1] ?? "").replace(/(^|\s)\/\/.*$/, "").trimEnd();
-    if (/;$/.test(text) || /(=>|\)|\belse|\btry|\bfinally|\bdo)\s*\{$/.test(text)) return false;
-  }
-  return true;
+/** Whether lines a and b are one check: the same line, or both inside one check's span (the test list's `checks[]`). */
+export function oneCheck(checks, a, b) {
+  return a === b || (checks ?? []).some(({ line, endLine }) => line <= Math.min(a, b) && Math.max(a, b) <= endLine);
 }
 
-export const smokeFailed = ({ tests }) => tests.some(({ file, status }) => file.startsWith("tests/smoke/") && (status === "failed" || status === "broken"));
-const causeOf = (result) => /^Cause: (.+)$/m.exec(result.statusDetails?.message ?? "")?.[1];
-const failedSteps = (steps = []) => steps.flatMap((step) => (step.status === "failed" || step.status === "broken" ? [step.name, ...failedSteps(step.steps)] : []));
-// A test Playwright did not run (its app's sign-in smoke failed, the run was cut off) still gets a
-// "skipped" Allure result — one without a reason: a skip on purpose always gives one (the gate refuses
-// test.skip() without it) and a known bug carries its verdict. Such a result is no run.
-export const ran = (result) => result.status !== "skipped" || !!result.statusDetails?.message;
+/** Whether an app's sign-in smoke failed in the run: its other tests then did not run. */
+export const smokeFailed = ({ tests }) => tests.some(({ layer, status }) => layer === "smoke" && status === "failed");
+/** A test the runner did not run (its app's sign-in smoke failed, the run was cut off) has a row with `ran: false`. */
+export const ran = (result) => result.ran !== false;
 
-/** A test's result when it ran — in its app's own project when it also ran in another browser. */
-export const resultOf = (run, file, title) => {
-  const of = run.tests.filter((result) => result.file === file && result.name === title && ran(result));
+/**
+ * A listed test's result when it ran — in its app's own project when it also ran in another browser. Matched by its
+ * file and line, and by its title unless the title is built in code (the list keeps `${…}`, the run names it).
+ */
+export const resultOf = (run, file, test) => {
+  const of = run.tests.filter((result) => result.file === file && result.line === test.line && (test.dynamicTitle || result.title === test.title) && ran(result));
   return of.find(({ project }) => !browserOf(project)) ?? of[0];
 };
 
+/** A known bug's cause as the report words it, its ticket kept ("known bug SHOP-12"): the message's Cause line. */
+const causeOf = (result) => (result.cause?.startsWith("known bug") ? (/^Cause: (.+)$/m.exec(result.message ?? "")?.[1] ?? result.cause) : (result.cause ?? undefined));
+
 /**
  * What a spoiled check did: red at its line, red elsewhere, green (blind) or not run. `item` — the spoil: its file,
- * line, spoiled text, the spec's lines and the test(s) holding it; `run` — the run's results (`tests`) and output.
+ * line and spoiled text, the test(s) holding it (`line`, `end`, `checks` — the test list's, taken before the spoil) and
+ * the step around it; `run` — the run summary's rows (`tests`), its errors outside any test (`errors`) and the output.
  */
 export function readSpoil(item, run) {
-  const outcomes = item.tests.map(({ title }) => {
-    const result = resultOf(run, item.file, title);
+  const outcomes = item.tests.map((test) => {
+    const result = resultOf(run, item.file, test);
     if (!result) {
       const why = smokeFailed(run)
         ? "the app's sign-in smoke failed"
-        : /SyntaxError|Unexpected token|Transform failed/.test(run.out ?? "")
+        : (run.errors ?? []).some(({ file }) => file === item.file)
           ? "the spoiled spec does not load (a syntax error) — give the whole line, its brackets kept"
           : "it did not run — test-results/verify.log says why";
       return { result: "not run", why };
     }
-    const message = result.statusDetails?.message ?? "";
+    const message = result.message ?? "";
     if (result.status === "passed") return { result: "green — blind", why: "it passes with the spoiled line" };
     if (result.status === "skipped" && !/^Known bug/.test(message)) return { result: "not run", why: "skipped" };
     const cause = causeOf(result);
-    // The innermost frame inside the test itself — a helper's frames (another file, or the spec's own
-    // functions outside the test) are passed over: the test's line that called it is the one that counts.
-    const [{ line: from, end: to }] = item.tests;
-    const frame = [...(result.statusDetails?.trace ?? "").matchAll(/([^\s()]+?\.[cm]?[jt]s):(\d+):\d+/g)]
-      .filter(([, file]) => posix(file).endsWith(item.file))
-      .map(([, , line]) => Number(line))
-      .find((line) => from <= line && line <= to);
-    const steps = failedSteps(result.steps);
+    // The innermost frame inside the test itself (the run summary's frameLine) — a helper's frames (another file, or the
+    // spec's own functions outside the test) are passed over: the test's line that called it is the one that counts.
+    const { line: from, end: to } = test;
+    const frame = result.frameLine != null && from <= result.frameLine && result.frameLine <= to ? result.frameLine : undefined;
+    const steps = result.failedSteps ?? [];
     const inItsStep = item.step !== undefined && steps.includes(item.step.title);
-    const onLine = frame ? oneStatement(item.lines, frame, item.line) || (frame === item.step?.line && inItsStep) : inItsStep;
+    const onLine = frame ? oneCheck(test.checks, frame, item.line) || (frame === item.step?.line && inItsStep) : inItsStep;
     const where = frame ? `${item.file}:${frame}` : steps.length ? `step "${steps.at(-1)}"` : "before its first step";
     // A spoiled `check:` rule whose answer failed its status first: the rule never ran, whatever the line.
     const statusFirst = /\bcheck:/.test(item.text ?? "") && !/\bstatus:/.test(item.text ?? "") && STATUS_FIRST.exec(message)?.[0];

@@ -185,8 +185,9 @@ const git = (root, ...args) => {
 // The active pack lists a spec's tests from any revision's text (scripts/pack/contracts.md §Test list, `sources`).
 const pack = await loadPack();
 
-/** The test titles in a spec's text — the pack's test list of that text; none for no text. */
-export const titlesIn = (spec, text) => (text ? pack.listTests({ sources: { [spec]: text } }).files.flatMap(({ tests }) => tests.map(({ title }) => title)) : []);
+/** The test titles in a spec's text — the pack's test list of that text, a test declared fixme among them, one declared skip not; none for no text. */
+export const titlesIn = (spec, text) =>
+  text ? pack.listTests({ sources: { [spec]: text } }).files.flatMap(({ tests }) => tests.filter(({ declaredAs }) => declaredAs !== "skip").map(({ title }) => title)) : [];
 
 /** The tests these specs gained and lost against the last commit, and the specs changed at all. */
 export function gitChanges(root, specs) {

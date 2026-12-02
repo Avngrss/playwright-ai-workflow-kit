@@ -43,6 +43,7 @@
       "browser": null,
       "status": "passed",
       "ran": true,
+      "passedOnRetry": false,
       "cause": null,
       "failedSteps": [],
       "message": null,
@@ -60,6 +61,7 @@
       "browser": null,
       "status": "failed",
       "ran": true,
+      "passedOnRetry": false,
       "cause": "check did not match",
       "failedSteps": [
         "Add \"tea\" and verify the cart and its counter"
@@ -79,11 +81,13 @@
       "browser": null,
       "status": "skipped",
       "ran": false,
+      "passedOnRetry": false,
       "cause": null,
       "failedSteps": [],
       "message": null,
       "at": "2026-12-01T12:00:09.757Z",
       "frameLine": null
     }
-  ]
+  ],
+  "errors": []
 }

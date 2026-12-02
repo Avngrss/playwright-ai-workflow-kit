@@ -164,7 +164,8 @@ async function main(argv) {
   }
   // The app's tests on every layer, from the active pack's test list (scripts/pack/contracts.md §Test list).
   const listed = (await loadPack(ROOT)).listTests().files.filter(({ layer, app }) => ["api", "ui", "e2e"].includes(layer) && app === plan.app);
-  const existing = listed.flatMap(({ file: spec, tests }) => tests.map(({ title }) => ({ file: spec, title })));
+  // A test declared fixme counts as written (it waits for a fix); one declared skip does not.
+  const existing = listed.flatMap(({ file: spec, tests }) => tests.filter(({ declaredAs }) => declaredAs !== "skip").map(({ title }) => ({ file: spec, title })));
   // No run yet → none.
   const lastResults = readLastResults(ROOT) ?? [];
   const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");

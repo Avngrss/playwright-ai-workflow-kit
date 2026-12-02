@@ -3,6 +3,106 @@
   "language": "ts",
   "files": [
     {
+      "file": "tests/api/shop/orders/history/history.api.spec.ts",
+      "layer": "api",
+      "app": "shop",
+      "area": "orders",
+      "feature": "history",
+      "journey": null,
+      "plan": "specs/shop/orders/history/history.md",
+      "caseFolder": "history",
+      "imports": [
+        "src/fixtures/shop/test.ts"
+      ],
+      "tests": [
+        {
+          "title": "TC-201 · the history lists the last order",
+          "line": 7,
+          "column": 7,
+          "endLine": 13,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "201",
+              "written": "201",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [],
+          "checks": [
+            {
+              "line": 8,
+              "endLine": 12
+            }
+          ]
+        },
+        {
+          "title": "TC-202 · the history pages by ten",
+          "line": 15,
+          "column": 8,
+          "endLine": 15,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "202",
+              "written": "202",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": "skip",
+          "steps": [],
+          "checks": []
+        },
+        {
+          "title": "TC-203 · an empty history says so",
+          "line": 17,
+          "column": 10,
+          "endLine": 20,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": "fixme",
+          "steps": [],
+          "checks": []
+        }
+      ]
+    },
+    {
       "file": "tests/e2e/shop/orders/repeat-order.e2e.spec.ts",
       "layer": "e2e",
       "app": "shop",
@@ -33,6 +133,7 @@
           "quarantineReason": null,
           "visualCheckpoint": false,
           "dynamicTitle": false,
+          "declaredAs": null,
           "steps": [
             {
               "title": "Repeat it",
@@ -91,6 +192,7 @@
           "quarantineReason": null,
           "visualCheckpoint": false,
           "dynamicTitle": false,
+          "declaredAs": null,
           "steps": [
             {
               "title": "Setup: a cart with two items",
@@ -150,6 +252,7 @@
           "quarantineReason": null,
           "visualCheckpoint": false,
           "dynamicTitle": false,
+          "declaredAs": null,
           "steps": [
             {
               "title": "Open the order",
@@ -196,6 +299,7 @@
           "quarantineReason": "the stand drops the session at midnight — plan note 4",
           "visualCheckpoint": false,
           "dynamicTitle": false,
+          "declaredAs": null,
           "steps": [],
           "checks": []
         },
@@ -215,6 +319,7 @@
           "quarantineReason": null,
           "visualCheckpoint": false,
           "dynamicTitle": true,
+          "declaredAs": null,
           "steps": [],
           "checks": []
         }
