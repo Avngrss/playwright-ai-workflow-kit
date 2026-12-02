@@ -110,10 +110,13 @@ export function parseRoute(line) {
 /** The owner a route's kind belongs to: an `api` route to API, every other to UI or E2E. */
 export const ownersOfRoute = (route) => (route.kind === "api" ? ["API"] : ["UI", "E2E"]);
 
-/** The plan a spec belongs to: tests/<layer>/<app>/<area>/<feature>/… → its feature plan; an E2E spec → its journey plan. */
-export function planOf(spec) {
+/**
+ * The plan a spec belongs to: tests/<layer>/<app>/<area>/<feature>/… → its feature plan; an E2E spec → its journey
+ * plan, the journey named by the active pack's file name (`layout.stemOf` — scripts/pack/contracts.md §The gate).
+ */
+export function planOf(spec, layout) {
   const [, layer, app, area, feature] = spec.split("/");
-  return layer === "e2e" ? `specs/e2e/${app}/${area}/${feature.replace(/\.e2e\.spec\.ts$/, "")}.md` : `specs/${app}/${area}/${feature}/${feature}.md`;
+  return layer === "e2e" ? `specs/e2e/${app}/${area}/${layout.stemOf(feature, "e2e")}.md` : `specs/${app}/${area}/${feature}/${feature}.md`;
 }
 
 /** "TC-101 · S2 · A member cannot invite" → "S2"; a case of one scenario has none (""). */

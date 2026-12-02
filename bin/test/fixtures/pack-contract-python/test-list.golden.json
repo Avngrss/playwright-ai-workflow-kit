@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "language": "python",
+  "files": [
+    {
+      "file": "tests/api/shop/orders/history/history_api_test.py",
+      "layer": "api",
+      "app": "shop",
+      "area": "orders",
+      "feature": "history",
+      "journey": null,
+      "plan": "specs/shop/orders/history/history.md",
+      "caseFolder": "7",
+      "imports": [
+        "src/fixtures/shop/test.py"
+      ],
+      "tests": [
+        {
+          "title": "TC-201 · the history lists the last order",
+          "line": 8,
+          "column": 5,
+          "endLine": 15,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "201",
+              "written": "201",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": null,
+          "locks": [
+            "orders"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [],
+          "checks": [
+            {
+              "line": 10,
+              "endLine": 15
+            }
+          ]
+        },
+        {
+          "title": "TC-202 · the history pages by ten",
+          "line": 17,
+          "column": 5,
+          "endLine": 18,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "202",
+              "written": "202",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": null,
+          "locks": [
+            "orders"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": "skip",
+          "steps": [],
+          "checks": []
+        },
+        {
+          "title": "TC-203 · an empty history says so",
+          "line": 20,
+          "column": 5,
+          "endLine": 25,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [
+            "orders"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": "fixme",
+          "steps": [
+            {
+              "title": "Read an empty history",
+              "line": 24,
+              "endLine": 25
+            }
+          ],
+          "checks": [
+            {
+              "line": 25,
+              "endLine": 25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/e2e/shop/orders/repeat_order_e2e_test.py",
+      "layer": "e2e",
+      "app": "shop",
+      "area": "orders",
+      "feature": null,
+      "journey": "repeat-order",
+      "plan": "specs/e2e/shop/orders/repeat-order.md",
+      "caseFolder": null,
+      "imports": [
+        "src/fixtures/shop/test.py"
+      ],
+      "tests": [
+        {
+          "title": "TC-301 · a customer repeats an order",
+          "line": 6,
+          "column": 1,
+          "endLine": 13,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "301",
+              "written": "301",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": "customer",
+          "locks": [
+            "cart-contents"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Repeat the last order",
+              "line": 9,
+              "endLine": 10
+            },
+            {
+              "title": "The cart holds the order again",
+              "line": 11,
+              "endLine": 13
+            }
+          ],
+          "checks": [
+            {
+              "line": 10,
+              "endLine": 10
+            },
+            {
+              "line": 12,
+              "endLine": 12
+            },
+            {
+              "line": 13,
+              "endLine": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/ui/shop/orders/checkout/checkout_ui_test.py",
+      "layer": "ui",
+      "app": "shop",
+      "area": "orders",
+      "feature": "checkout",
+      "journey": null,
+      "plan": "specs/shop/orders/checkout/checkout.md",
+      "caseFolder": "checkout",
+      "imports": [
+        "src/fixtures/shop/test.py",
+        "src/pages/shop/cart_page.py"
+      ],
+      "tests": [
+        {
+          "title": "TC-101 · S2 · total includes delivery",
+          "line": 13,
+          "column": 5,
+          "endLine": 24,
+          "tags": [
+            "@regression",
+            "@smoke"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "101",
+              "written": "101",
+              "url": null,
+              "dynamic": false
+            }
+          ],
+          "scenario": "S2",
+          "role": "manager",
+          "locks": [
+            "cart-contents"
+          ],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Setup: a cart with two items",
+              "line": 15,
+              "endLine": 16
+            },
+            {
+              "title": "Pay and verify the total",
+              "line": 17,
+              "endLine": 24
+            },
+            {
+              "title": "Pay",
+              "line": 18,
+              "endLine": 19
+            }
+          ],
+          "checks": [
+            {
+              "line": 21,
+              "endLine": 23
+            },
+            {
+              "line": 24,
+              "endLine": 24
+            }
+          ]
+        },
+        {
+          "title": "TC-102 · the parent's order",
+          "line": 26,
+          "column": 5,
+          "endLine": 30,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": "102",
+              "written": "TC-102",
+              "url": null,
+              "dynamic": false
+            },
+            {
+              "key": "103",
+              "written": "https://tms.example.com/cases/103",
+              "url": "https://tms.example.com/cases/103",
+              "dynamic": false
+            }
+          ],
+          "scenario": null,
+          "role": "manager",
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Open the order",
+              "line": 28,
+              "endLine": 29
+            }
+          ],
+          "checks": [
+            {
+              "line": 30,
+              "endLine": 30
+            }
+          ]
+        },
+        {
+          "title": "TC-104 · reads a case built in code",
+          "line": 33,
+          "column": 5,
+          "endLine": 34,
+          "tags": [
+            "@regression",
+            "@flaky"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [
+            {
+              "key": null,
+              "written": "CASE_ID",
+              "url": null,
+              "dynamic": true
+            },
+            {
+              "key": null,
+              "written": "f\"{CASE_FOLDER}/104\"",
+              "url": null,
+              "dynamic": true
+            }
+          ],
+          "scenario": null,
+          "role": "manager",
+          "locks": [],
+          "quarantineReason": "the stand drops the session at midnight — plan note 4",
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [],
+          "checks": []
+        },
+        {
+          "title": "Orders of a ${CART} cart",
+          "line": 37,
+          "column": 1,
+          "endLine": 39,
+          "tags": [
+            "@regression",
+            "@cross-browser"
+          ],
+          "describeTags": [],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": true,
+          "declaredAs": null,
+          "steps": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "file": "tests/ui/shop/orders/checkout/checkout_visual_ui_test.py",
+      "layer": "ui",
+      "app": "shop",
+      "area": "orders",
+      "feature": "checkout",
+      "journey": null,
+      "plan": "specs/shop/orders/checkout/checkout.md",
+      "caseFolder": null,
+      "imports": [
+        "src/fixtures/shop/test.py"
+      ],
+      "tests": [
+        {
+          "title": "The cart as it looks",
+          "line": 8,
+          "column": 5,
+          "endLine": 11,
+          "tags": [
+            "@regression",
+            "@visual"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": true,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Open the ${SIZE} cart",
+              "line": 10,
+              "endLine": 11
+            }
+          ],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "file": "tests/ui/shop/orders/returns/returns_ui_test.py",
+      "layer": "ui",
+      "app": "shop",
+      "area": "orders",
+      "feature": "returns",
+      "journey": null,
+      "plan": "specs/shop/orders/returns/returns.md",
+      "caseFolder": null,
+      "imports": [
+        "src/fixtures/shop/test.py"
+      ],
+      "tests": [
+        {
+          "title": "TC-401 · a return is listed",
+          "line": 6,
+          "column": 5,
+          "endLine": 10,
+          "tags": [
+            "@regression"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Open the returns",
+              "line": 8,
+              "endLine": 9
+            }
+          ],
+          "checks": [
+            {
+              "line": 10,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "title": "TC-402 · a return can be cancelled",
+          "line": 12,
+          "column": 5,
+          "endLine": 15,
+          "tags": [
+            "@regression",
+            "@smoke"
+          ],
+          "describeTags": [
+            "@regression"
+          ],
+          "cases": [],
+          "scenario": null,
+          "role": null,
+          "locks": [],
+          "quarantineReason": null,
+          "visualCheckpoint": false,
+          "dynamicTitle": false,
+          "declaredAs": null,
+          "steps": [
+            {
+              "title": "Cancel the return",
+              "line": 14,
+              "endLine": 15
+            }
+          ],
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

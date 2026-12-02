@@ -80,7 +80,7 @@ function checkSpecPlacement(_files, report, { testList, pack }) {
       checkSegments(report, spec, parts.slice(0, -1));
       if (!fileName.endsWith(suffix)) report.fail(spec, `the file name ends with ${suffix}`);
       const folder = parts[parts.length - 2];
-      if (!e2e && !namedAfter(fileName.slice(0, -suffix.length), folder)) {
+      if (!e2e && !namedAfter(pack.layout.nameOf(fileName.slice(0, -suffix.length)), folder)) {
         report.fail(spec, `the spec is named after its feature folder: ${folder}${suffix} or ${folder}-<more>${suffix}`);
       }
     }

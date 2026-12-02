@@ -117,7 +117,7 @@ function parse(argv) {
   if (!app || !apps.includes(app)) wrong(`which app? apps in specs/project-map.md: ${apps.join(", ") || "none yet"}`);
   if (!call.specs.length) wrong("name the specs this run wrote or changed");
   for (const { file } of [...call.specs, ...call.also, ...call.spoils]) {
-    if (!/^tests\/(api|ui|e2e)\/[^/]+\/.+\.spec\.ts$/.test(file)) wrong(`${file} is not a spec of tests/<api|ui|e2e>/<app>/`);
+    if (!/^tests\/(api|ui|e2e)\/[^/]+\/./.test(file) || !pack.layout.isSpec(file)) wrong(`${file} is not a spec of tests/<api|ui|e2e>/<app>/`);
     if (!fs.existsSync(path.join(ROOT, file))) wrong(`no such file: ${file}`);
   }
   for (const { file } of call.specs) if (appOf(file) !== app) wrong(`${file} is ${appOf(file)}'s, not ${app}'s — another app's specs go after --also`);

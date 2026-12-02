@@ -104,14 +104,18 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.equal(pkg.devDependencies["@playwright/test"], undefined, "the TypeScript pack's packages are gone");
   assert.ok(pkg.devDependencies.allure, "core's packages stay");
   assert.ok(fs.existsSync(path.join(dir, "scripts", "pack", "python.mjs")));
-  for (const gone of ["src", "playwright.config.ts", "tsconfig.json", "scripts/pack/ts.mjs", "scripts/pack/ts", "tests/smoke/sign-in.smoke.spec.ts"]) assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is the TypeScript pack's`);
+  for (const gone of ["src/reporting/run-summary.ts", "src/fixtures/test.ts", "playwright.config.ts", "tsconfig.json", "scripts/pack/ts.mjs", "scripts/pack/ts", "tests/smoke/sign-in.smoke.spec.ts"]) assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is the TypeScript pack's`);
   assert.ok(!fs.existsSync(path.join(dir, "packs")) && !fs.existsSync(path.join(dir, "ci")), "packs/ and their CI templates stay in the kit");
   assert.ok(fs.existsSync(path.join(dir, "scripts", "gate", "check.mjs")) && fs.existsSync(path.join(dir, ".claude", "rules", "plans.md")), "core and the agents' copies are there");
   assert.match(fs.readFileSync(path.join(dir, ".github", "workflows", "playwright.yml"), "utf8"), /Playwright Python CI/, "the CI template of its language");
-  // The skeleton says what it lacks instead of guessing.
+  assert.deepEqual(fs.readdirSync(path.join(dir, "src"), { recursive: true }).filter((file) => file.endsWith(".ts")), [], "no TypeScript left in src/");
+  assert.ok(["conftest.py", "pyproject.toml", "src/fixtures/test.py", "scripts/pack/python/read_source.py"].every((file) => fs.existsSync(path.join(dir, file))), "the Python pack's own files");
+  // The pack lists tests (none yet); what it has not filled in says so instead of guessing.
   const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
-  assert.notEqual(list.status, 0);
-  assert.match(list.stderr, /the Python pack does not list tests yet/);
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(JSON.parse(list.stdout), { version: 1, language: "python", files: [] });
+  const typecheck = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "typecheck"], { cwd: dir, encoding: "utf8" });
+  assert.match(typecheck.stderr, /the Python pack does not type-check yet/);
 });
 
 test("kit:use refuses in a test home that has tests of its own", (t) => {

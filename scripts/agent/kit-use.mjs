@@ -121,7 +121,7 @@ async function main(argv) {
   for (const file of kept) console.log(`! ${file} — yours, changed: left as it is (it belongs to the ${current} pack)`);
   for (const file of beside) console.log(`! ${file} — the ${language} pack's version beside yours`);
   console.log(sync.status === 0 ? "✓ the agents' copies written again" : `! npm run agents:sync failed: ${sync.stderr || sync.stdout}`);
-  if (language === "python") console.log("Next: npm install, then python -m venv .venv, pip install -r requirements.txt, playwright install chromium (once the Python pack lists them).");
+  if (language === "python") console.log('Next: npm install, then python -m venv .venv, its pip install -e ".[dev]" (pyproject.toml), then playwright install chromium.');
 }
 
 await main(process.argv.slice(2));

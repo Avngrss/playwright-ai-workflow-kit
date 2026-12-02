@@ -1,5 +1,8 @@
-# The Python pack's files in a test home (scripts/pack/ts.files says how this list is read). The Python pack adds
-# its own as it grows: requirements, pytest configuration, src/, the smoke test.
+# The Python pack's files in a test home (scripts/pack/ts.files says how this list is read): its pytest configuration,
+# its support code and plugin under src/, its pack scripts.
+src/
+conftest.py
+pyproject.toml
 scripts/pack/python.mjs
 scripts/pack/python.files
 scripts/pack/python/
