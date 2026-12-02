@@ -5,8 +5,11 @@
  * The suite file (the agent saves it from the TMS, read-only there): { "title": "<folder title>", "cases": [{ "id":
  * "TC-408", "title": "<the case's title>" }, …] } — its cases are the rows; one our side does not know is not
  * automated, "not planned yet". Proof — how strongly a written case is proven, its weakest scenario's (plans.md §Routes
- * "How strongly"); `consistency (undeclared: …)` when its plan does not say what its rules prove.
+ * "How strongly"); `consistency (undeclared: …)` when its plan does not say what its rules prove. Link unread — a test whose
+ * case link is built in code (suite-coverage `linkUnread`): no case counts it until the source names its case.
  */
+import { planOf } from "../gate/plans.mjs";
+
 const ORDER = ["automated", "to rework", "inconsistent", "not automated"];
 const MANY = 30;
 const PROOF_ORDER = ["exact", "invariant", "consistency", "structure", "display"];
@@ -88,7 +91,7 @@ function suiteRows(data, suite, plan) {
 }
 
 /** The lines under a table and its one next command. */
-function notes(rows, unreadable) {
+function notes(rows, unreadable, linkUnread = []) {
   const ids = (list) => list.map(({ plainId }) => plainId).join(", ");
   const rework = rows.filter(({ coverage }) => coverage === "to rework");
   const inconsistent = rows.filter(({ coverage }) => coverage === "inconsistent");
@@ -101,6 +104,7 @@ function notes(rows, unreadable) {
     failed.length && `- Failed when last run: ${ids(failed)}`,
     weak.length && `- Proven by adding up, shape or the screen only (${ids(weak)}): when their figures are ones people decide on, a baseline period would check them exactly (data-and-fixtures.md "A baseline period")`,
     unreadable.length && `- Fix these plan lines (off the plan's shape): ${unreadable.map(({ plan, line }) => `${plan}: ${line}`).join(" · ")}`,
+    linkUnread.length && `- Link unread (${linkUnread.length}): ${linkUnread.map(({ title, file, line }) => `${title} (${file}:${line})`).join(" · ")} — the case link is built in code, so no case counts it: write the case number in the test's link`,
   ].filter(Boolean);
   const next = failed.length ? (failed.length <= 2 ? "/heal <their specs>:<line> (reports/run-summary.md names them)" : "/triage reports/run-summary.json") : inconsistent.length ? "npm run qa:gate — it names what to fix" : rework.length ? `/plan ${rework.find(({ plan }) => plan)?.plan ?? "<plan>"} — refresh: merge the tests written twice` : unplanned.length ? "/plan with this folder's link — the cases not planned yet" : "none";
   return [...lines, "", `Next: ${next}`];
@@ -129,6 +133,14 @@ function shortTable(rows) {
  */
 export function renderCoverage(data, { suite, tms, plan } = {}) {
   const out = [];
+  const planOfSpec = (file) => {
+    try {
+      return planOf(file);
+    } catch {
+      return undefined;
+    }
+  };
+  const unread = (data.linkUnread ?? []).filter(({ file }) => !plan || planOfSpec(file) === plan);
   const tmsRows = suite?.cases?.length || Object.keys(data.cases ?? {}).length ? suiteRows(data, suite, plan) : [];
   if (tmsRows.length) {
     const name = suite?.title ? `Suite "${suite.title}"${tms ? ` (${tms})` : ""}` : plan ? `Plan \`${plan}\`` : `Every case of ${data.app ?? "the app"}${tms ? ` (${tms})` : ""}`;
@@ -138,7 +150,7 @@ export function renderCoverage(data, { suite, tms, plan } = {}) {
       out.push("| Case | Title | Scenarios | Owners | Last run | Status | Proof | Why not |", "|------|-------|:---------:|--------|:--------:|--------|-------|---------|");
       for (const row of tmsRows) out.push(`| ${row.id} | ${cell(row.title)} | ${row.scenarios} | ${row.owners} | ${row.lastRun} | ${row.coverage} | ${cell(row.proofCell)} | ${cell(row.why)} |`);
     }
-    out.push("", ...notes(tmsRows, data.unreadableNotNowLines ?? []));
+    out.push("", ...notes(tmsRows, data.unreadableNotNowLines ?? [], unread));
     return `${out.join("\n")}\n`;
   }
   // No TMS: each plan's own scenarios, matched to their tests by title.
@@ -152,6 +164,6 @@ export function renderCoverage(data, { suite, tms, plan } = {}) {
     out.push("");
   }
   const all = data.withoutTms.filter((entry) => plans.includes(entry.plan)).map((entry) => ({ plainId: entry.title, coverage: entry.coverage, proof: entry.tests.length ? entry.proof : null, failed: entry.lastRun === "failed" || entry.lastRun === "broken", why: "", plan: entry.plan }));
-  out.push(...notes(all, data.unreadableNotNowLines ?? []).filter((line) => line !== ""));
+  out.push(...notes(all, data.unreadableNotNowLines ?? [], unread).filter((line) => line !== ""));
   return `${out.join("\n")}\n`;
 }

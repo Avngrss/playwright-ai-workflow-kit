@@ -16,8 +16,7 @@ alwaysApply: true
   empty entries the user fills (`-- --note "Test account" SHOP_LOGIN SHOP_PASSWORD`), names reported
   filled/empty and mirrored into `.env.example` (only URLs keep values); it refuses while git would commit
   `.env`. `npm run auth:check [-- <roles>]` names empty login entries → tell the user the exact names, wait.
-- Settings reach tests through `playwright.config.ts` and fixtures (`baseURL`, `apiRequestContext`,
-  `authHeaders`): no `process.env`, hardcoded URL, credential, token, tenant or user id in test code.
+- {{pack:settings}}: no `process.env`, hardcoded URL, credential, token, tenant or user id in test code.
 - Sessions live only in `state/`; never commit `state/`, `.env` or session files, never upload them in a test.
 - **A refused sign-in is never retried with the same values** — repeated wrong passwords lock accounts. The
   template records it (`state/*.failed.json`, a hash, never the values) and stops; the user fixes `.env`.
@@ -26,7 +25,7 @@ alwaysApply: true
 ## Sensitive data in artifacts
 
 Every log, report, trace, screenshot and video is assumed shared: prevention first, scrubbing is the net.
-- The template: `secret-scrub.reporter.ts` (first reporter, even with a command-line `--reporter`) replaces
+- The template: {{pack:scrub-reporter}} replaces
   `.env` values named *PASSWORD*, *SECRET*, *TOKEN*, *KEY* with `[secret]` in traces and text attachments and
   sweeps `test-results/`, `playwright-report/`, the Allure results at the start and end of a run; the shared
   session signs in before a trace starts, `signIn()` takes typed values out; readable errors and the run
@@ -46,7 +45,7 @@ Every log, report, trace, screenshot and video is assumed shared: prevention fir
 
 ## Quality gate
 
-`npm run qa:gate` = `scripts/gate/check.mjs`, then `tsc --noEmit` — after every change to specs, support code,
+`npm run qa:gate` = `scripts/gate/check.mjs`, then {{pack:type-check}} — after every change to specs, support code,
 plans or the map, and before any commit; it runs no tests. It checks what the rules state — specs, Page Objects,
 clients, fixtures, the layout, the map, plans and their routes (`docs/Layer Routing Algorithm.md` §9), the
 agents' copies — and lists every finding at once, each with its rule and its fix. ✗ fails, ! warns; readability
@@ -58,7 +57,7 @@ copy, a Page Object's body pasted into the spec). One that looks wrong is a susp
 as the rules want it and name it in the summary; never edit the gate unasked (§Shared code). A warning is
 fixed or its reason given.
 
-**The stop check** (each agent's stop hook) runs the gate without `tsc` on the files you changed and looks for
+**The stop check** (each agent's stop hook) runs the gate {{pack:type-check-short}} on the files you changed and looks for
 the heal a red verify still owes (the verify skill §5): what it finds sends you back once — do it, then stop. A
 finding in a file you did not change is the tree's from before: named, never yours to chase now. Stopped for a
 question the user must answer → ask it and stop again.
@@ -87,8 +86,6 @@ question the user must answer → ask it and stop again.
 
 ## Shared code
 
-Shared code — the template's own files: `src/setup/*.ts` and `src/setup/auth/`, `src/reporting/`,
-`src/fixtures/*.ts`, the files `src/assertions/shared/` came with, `scripts/` — is changed only when the user
+Shared code — the template's own files: {{pack:shared-files}}, `scripts/` — is changed only when the user
 asks for it, and the summary names every such change. The tests' own code is not shared code, wherever the
-rules put it: an app's `src/setup/<app>/`, `src/fixtures/<app>/`, `src/assertions/<app>/`, and a new helper
-several apps need in `src/assertions/shared/` or `src/data/**/shared/`.
+rules put it: {{pack:own-files}}.

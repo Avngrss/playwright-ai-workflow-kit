@@ -1,3 +1,4 @@
+import vocabulary from "../../scripts/report/causes.json";
 import type { ContractFinding, ScreenFinding } from "./product-change";
 
 /**
@@ -5,9 +6,10 @@ import type { ContractFinding, ScreenFinding } from "./product-change";
  * read from where and how it failed. The verdict is a hint for the first look, never the answer:
  * whether it is a bug is decided by a retest by hand — and whether a change of the product was
  * intended, by the agent's triage of the run. The same words reach the report (its first line and its
- * Categories tab, report-categories.mjs) and the run's summary.
+ * Categories tab, scripts/report/report-categories.mjs) and the run's summary.
  */
 
+/** Core's causes (scripts/report/causes.json, their labels): the words a failure's cause is told in. */
 export type Cause =
   | "setting missing"
   | "API changed"
@@ -28,37 +30,19 @@ export type Cause =
   | "answer did not match"
   | "check did not match";
 
-/** The verdicts, in the order the report and the summary list them — who acts first. */
-export const VERDICTS = [
+/** The verdicts, in the order the report and the summary list them — who acts first (core's scripts/report/causes.json). */
+export const VERDICTS = vocabulary.verdicts as unknown as readonly [
   "Known bug looks fixed — retest the ticket",
   "Possible bug — retest by hand",
   "Not a bug — the product changed: refresh the plan",
   "Not a bug — the stand or its data",
   "Not a bug — the test needs fixing",
   "Known bug — waiting for the fix",
-] as const;
+];
 export type Verdict = (typeof VERDICTS)[number];
 
-const VERDICT_OF: Record<Cause, Verdict> = {
-  "setting missing": "Not a bug — the stand or its data",
-  "API changed": "Not a bug — the product changed: refresh the plan",
-  "screen changed": "Not a bug — the product changed: refresh the plan",
-  "known bug looks fixed": "Known bug looks fixed — retest the ticket",
-  "request did not match": "Possible bug — retest by hand",
-  "answer did not match": "Possible bug — retest by hand",
-  "check did not match": "Possible bug — retest by hand",
-  "element not found": "Possible bug — retest by hand",
-  "server error": "Possible bug — retest by hand",
-  "stand data": "Not a bug — the stand or its data",
-  "stand unavailable": "Not a bug — the stand or its data",
-  "sign-in or access": "Not a bug — the stand or its data",
-  "out of time": "Not a bug — the stand or its data",
-  cleanup: "Not a bug — the stand or its data",
-  "test code": "Not a bug — the test needs fixing",
-  "screenshot without a baseline": "Not a bug — the test needs fixing",
-  "screenshot differs": "Possible bug — retest by hand",
-  "known bug": "Known bug — waiting for the fix",
-};
+/** Each cause's verdict, as core's scripts/report/causes.json gives it. */
+const VERDICT_OF = Object.fromEntries(vocabulary.causes.map(({ label, verdict }) => [label, verdict])) as Record<Cause, Verdict>;
 
 /** A known bug a test is marked with (specs/known-bugs.md): its ticket and the step it fails at. */
 export interface KnownBugMark {

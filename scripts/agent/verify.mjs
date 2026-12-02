@@ -23,7 +23,7 @@
  *    <app> — Firefox and WebKit installed when missing), in the same one run. A phase whose sign-in smoke
  *    failed runs once more.
  * 4. Block — the gate, can fail, the run's counts (reports/run-summary.json) and each test's verdict in
- *    each project it ran in (that file and the Allure results), the stand-slow ones, the coverage of the
+ *    each project it ran in (that file's summary and rows), the stand-slow ones, the coverage of the
  *    cases the specs link (scripts/agent/suite-coverage.mjs) and each phase's time; then the same as JSON.
  *    Both are kept in test-results/verify.json, the runs' own output in test-results/verify.log. A named
  *    spec none of whose tests ran reads "Not run" — never green.
@@ -48,6 +48,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import { CASE_PREFIX } from "../gate/plans.mjs";
+import { loadPack } from "../pack/index.mjs";
 import { appsOfMap } from "../run-tests.mjs";
 import { browserOf, ran, readSpoil, resultOf, smokeFailed } from "./spoil-reading.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
@@ -56,9 +57,7 @@ const ROOT = process.cwd();
 const SPOILS_FILE = path.join(ROOT, "reports", "verify-spoils.json");
 const STATE_FILE = path.join(ROOT, "reports", "verify-state.json");
 const SUMMARY_FILE = path.join(ROOT, "reports", "run-summary.json");
-const RESULTS_DIR = path.join(ROOT, "reports", "allure", "results");
 const OUT_DIR = path.join(ROOT, "test-results");
-const PLAYWRIGHT = path.join(ROOT, "node_modules", "@playwright", "test", "cli.js");
 const USAGE = "npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--with-browsers] | --restore";
 const BIG = 256 * 1024 * 1024;
 const log = [];
@@ -128,83 +127,31 @@ function parse(argv) {
   return call;
 }
 
-// ── Reading a spec: where a call closes, which test holds a line, which step ──────────────────────
-const lineStarts = (source) => [0, ...[...source.matchAll(/\n/g)].map((match) => match.index + 1)];
-const lineAt = (starts, offset) => starts.findLastIndex((start) => start <= offset) + 1;
+// ── Reading a spec: which test holds a line, which step — the active pack's test list ──────────────────
+const pack = await loadPack(ROOT);
 
-/** The offset where the first bracket opened at or after `from` closes — strings, comments and template literals skipped. */
-function closeOf(source, from) {
-  const templates = []; // the depth each open `${` of a template literal returns to
-  let depth = 0;
-  let mode = null; // inside: "//", "/*", a quote, or "`"
-  for (let at = from; at < source.length; at += 1) {
-    const char = source[at];
-    const next = source[at + 1];
-    if (mode === "//") {
-      if (char === "\n") mode = null;
-    } else if (mode === "/*") {
-      if (char === "*" && next === "/") {
-        mode = null;
-        at += 1;
-      }
-    } else if (mode === "'" || mode === '"') {
-      if (char === "\\") at += 1;
-      else if (char === mode || char === "\n") mode = null;
-    } else if (mode === "`") {
-      if (char === "\\") at += 1;
-      else if (char === "`") mode = null;
-      else if (char === "$" && next === "{") {
-        templates.push(depth);
-        depth += 1;
-        mode = null;
-        at += 1;
-      }
-    } else if (char === "/" && (next === "/" || next === "*")) {
-      mode = `/${next}`;
-      at += 1;
-    } else if (char === "'" || char === '"' || char === "`") mode = char;
-    else if ("([{".includes(char)) depth += 1;
-    else if (")]}".includes(char)) {
-      depth -= 1;
-      if (templates.length && depth === templates.at(-1)) {
-        templates.pop();
-        mode = "`";
-      } else if (depth === 0) return at;
-    }
-  }
-  return source.length - 1;
-}
-
-/** The tests of the files, as Playwright lists them: file, title, line and column of each. */
+/**
+ * The tests of the files as the active pack lists them (scripts/pack/contracts.md §Test list), read from the source
+ * as it is now — before any spoil, so the spans are the ones written: each test with its file, title, line, column,
+ * the line its call closes on (`endLine`), its steps and checks; and the files under src/ each spec imports.
+ */
 function listedTests(files) {
-  const listed = spawnSync(process.execPath, [PLAYWRIGHT, "test", "--list", "--reporter=json", ...files], { cwd: ROOT, encoding: "utf8", maxBuffer: BIG });
-  let data;
+  let list;
   try {
-    data = JSON.parse(listed.stdout);
-  } catch {
-    say(`Verify: stopped — Playwright could not list ${files.join(", ")}:\n${listed.stderr || listed.stdout}`);
+    list = pack.listTests({ files });
+  } catch (error) {
+    say(`Verify: stopped — the test list could not read ${files.join(", ")}:\n${error.message}`);
     process.exit(1);
   }
-  // A test tagged for other browsers is listed once per project (ui:, firefox:, webkit:) — it is one test here.
-  const tests = new Map();
-  const walk = (suite) => {
-    for (const spec of suite.specs ?? []) {
-      const test = { file: `tests/${posix(spec.file)}`, title: spec.title, line: spec.line, column: spec.column };
-      tests.set(`${test.file}:${test.line}:${test.column}|${test.title}`, test);
-    }
-    for (const child of suite.suites ?? []) walk(child);
+  return {
+    tests: list.files.flatMap(({ file, tests }) => tests.map((test) => ({ ...test, file }))),
+    imports: new Map(list.files.map(({ file, imports }) => [file, imports])),
   };
-  for (const suite of data.suites ?? []) walk(suite);
-  return [...tests.values()];
 }
 
-/** The test(s) of a file holding a line: the innermost `test(` whose call spans it. */
-function testsHolding(tests, source, file, line) {
-  const starts = lineStarts(source);
-  const spans = tests
-    .filter((test) => test.file === file)
-    .map((test) => ({ ...test, end: lineAt(starts, closeOf(source, starts[test.line - 1] + test.column - 1)) }))
-    .filter((test) => test.line <= line && line <= test.end);
+/** The test(s) of a file holding a line: the innermost test whose call spans it. */
+function testsHolding(tests, file, line) {
+  const spans = tests.filter((test) => test.file === file && test.line <= line && line <= test.endLine);
   const innermost = Math.max(...spans.map((test) => test.line));
   return spans.filter((test) => test.line === innermost);
 }
@@ -231,18 +178,6 @@ function changedSources(dir = "src") {
   return files;
 }
 
-/** The files under src/ a spec imports itself (`src/…` or a relative path), with forward slashes. */
-function importsOf(file) {
-  const source = read(file);
-  const named = [...source.matchAll(/^\s*(?:import|export)\b[^;'"`]*?\bfrom\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm)].map((match) => match[1] ?? match[2]);
-  return named.flatMap((name) => {
-    const base = name.startsWith("src/") ? name : name.startsWith(".") ? posix(path.relative(ROOT, path.resolve(ROOT, path.dirname(file), name))) : undefined;
-    if (!base?.startsWith("src/")) return [];
-    const found = [base, `${base}.ts`, `${base}.mts`, `${base}.js`, `${base}.mjs`, `${base}/index.ts`].find((candidate) => fs.existsSync(path.join(ROOT, candidate)) && fs.statSync(path.join(ROOT, candidate)).isFile());
-    return found ? [found] : [];
-  });
-}
-
 /**
  * Each named spec with the tests it means. A line anywhere inside a test is that test — taken by its
  * `test(` line, the only line Playwright selects by; a line in no test stops the call before anything runs.
@@ -251,48 +186,40 @@ function importsOf(file) {
  */
 function resolveNamed(entries) {
   if (!entries.length) return entries;
-  const tests = listedTests([...new Set(entries.map(({ file }) => file))]);
+  const { tests, imports } = listedTests([...new Set(entries.map(({ file }) => file))]);
   let changed;
   return entries.map((entry) => {
     const whole = tests.filter(({ file }) => file === entry.file);
     if (entry.line === undefined) return { ...entry, tests: whole };
-    const held = testsHolding(tests, read(entry.file), entry.file, entry.line);
+    const held = testsHolding(tests, entry.file, entry.line);
     if (!held.length) wrong(`${entry.file}:${entry.line} is in no test — give a line inside the test, or the spec without a line`);
     changed ??= changedSources();
-    const widened = [...new Set(importsOf(entry.file))].filter((file) => changed.has(file));
+    // The files under src/ the spec imports itself (the test list's `imports`).
+    const widened = [...new Set(imports.get(entry.file) ?? [])].filter((file) => changed.has(file));
     if (widened.length && whole.length > held.length) return { ...entry, line: undefined, arg: entry.file, tests: whole, widened: { named: `${entry.file}:${held[0].line}`, changed: widened } };
     return { ...entry, line: held[0].line, arg: `${entry.file}:${held[0].line}`, tests: held };
   });
 }
 
-/** Each spoil with the test(s) holding its line and the step around it; a wrong one stops the call before anything is spoiled. */
+/**
+ * Each spoil with the test(s) holding its line, their spans, and the step around it — from the test list taken now,
+ * before anything is spoiled (a spoiled line may not parse); a wrong one stops the call before anything is spoiled.
+ */
 function holders(spoils) {
-  const tests = listedTests([...new Set(spoils.map(({ file }) => file))]);
+  const { tests } = listedTests([...new Set(spoils.map(({ file }) => file))]);
   const seen = new Map();
   return spoils.map((spoil) => {
-    const source = read(spoil.file);
-    const starts = lineStarts(source);
-    const lines = source.split("\n");
-    const original = lines[spoil.line - 1];
+    const original = read(spoil.file).split("\n")[spoil.line - 1];
     if (original === undefined) wrong(`${spoil.file} has no line ${spoil.line}`);
     if (original.replace(/\r$/, "").trim() === spoil.text.trim()) wrong(`${spoil.file}:${spoil.line} already reads so — give the line as spoiled`);
-    const spans = tests
-      .filter(({ file }) => file === spoil.file)
-      .map((test) => ({ ...test, end: lineAt(starts, closeOf(source, starts[test.line - 1] + test.column - 1)) }))
-      .filter(({ line, end }) => line <= spoil.line && spoil.line <= end);
-    const innermost = Math.max(...spans.map(({ line }) => line));
-    const held = spans.filter(({ line }) => line === innermost);
+    const held = testsHolding(tests, spoil.file, spoil.line);
     if (!held.length) wrong(`${spoil.file}:${spoil.line} is in no test — spoil the expected value inside the test's own assertion`);
-    const key = `${spoil.file}:${innermost}`;
+    const key = `${spoil.file}:${held[0].line}`;
     if (seen.has(key)) wrong(`${spoil.file}:${seen.get(key)} and :${spoil.line} are in one test — one spoiled check per test`);
     seen.set(key, spoil.line);
-    // The test.step around the line: the fallback when a helper's await loses the spec's own frame.
-    const [lineStart, lineEnd] = [starts[spoil.line - 1], (starts[spoil.line] ?? source.length + 1) - 1];
-    const steps = [...source.slice(0, starts[held[0].end] ?? source.length).matchAll(/test\.step\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$]*`)/g)]
-      .filter((match) => match.index >= starts[held[0].line - 1])
-      .map((match) => ({ at: match.index, title: match[1].slice(1, -1).replace(/\\(.)/g, "$1"), line: lineAt(starts, match.index) }))
-      .filter(({ at }) => at <= lineEnd && closeOf(source, at + "test.step".length) >= lineStart);
-    return { ...spoil, original, lines, tests: held, step: steps.at(-1) };
+    // The innermost step around the line: the fallback when a helper's await loses the spec's own frame.
+    const step = held[0].steps.filter(({ line, endLine }) => line <= spoil.line && spoil.line <= endLine).at(-1);
+    return { ...spoil, original, tests: held.map((test) => ({ ...test, end: test.endLine })), step };
   });
 }
 
@@ -380,8 +307,9 @@ function exec(command, args) {
 }
 
 /**
- * The run's result files: reports/run-summary.json when this run wrote it, and the latest Allure result
- * of each test in each project it ran in (a @cross-browser test with --with-browsers: ui:, firefox:, webkit:).
+ * The run's result file: reports/run-summary.json when this run wrote it — its rows (`results[]`: each test in each
+ * project it ran in, a @cross-browser test with --with-browsers in ui:, firefox:, webkit:) and its errors outside any
+ * test (`errors[]`: a spec that did not load). None written: no rows.
  */
 function results(since) {
   let summary;
@@ -390,14 +318,7 @@ function results(since) {
   } catch {
     summary = undefined;
   }
-  const latest = new Map();
-  for (const name of fs.existsSync(RESULTS_DIR) ? fs.readdirSync(RESULTS_DIR).filter((each) => each.endsWith("-result.json")) : []) {
-    const result = JSON.parse(fs.readFileSync(path.join(RESULTS_DIR, name), "utf8"));
-    const project = (result.parameters ?? []).find((parameter) => parameter.name === "Project")?.value;
-    const key = `${result.fullName ?? result.name}|${project ?? ""}`;
-    if ((latest.get(key)?.stop ?? -1) < (result.stop ?? 0)) latest.set(key, { ...result, project, file: `tests/${(result.fullName ?? "").split(" › ")[0]}` });
-  }
-  return { summary, tests: [...latest.values()] };
+  return { summary, tests: summary?.results ?? [], errors: summary?.errors ?? [] };
 }
 
 /**
@@ -431,22 +352,22 @@ function countsLine(counts) {
 
 /**
  * Each test of the run (the sign-in smoke aside) in each project it ran in, with its verdict, from the
- * summary — passes from the Allure results.
+ * summary — passes from its rows (`results[]`).
  */
 function verdicts(run, also) {
   const listed = (entries) => (entries ?? []).map((entry) => ({ ...entry, file: posix(path.relative(ROOT, entry.file)) }));
   const [failed, slow] = [listed(run.summary?.tests), listed(run.summary?.slow)];
   // The summary names each test's project (ui:shop, firefox:shop): a test failing in Firefox only is red there only.
-  const same = (entry, result) => entry.file === result.file && entry.title === result.name && (!entry.project || !result.project || entry.project === result.project);
+  const same = (entry, result) => entry.file === result.file && entry.title === result.title && (!entry.project || !result.project || entry.project === result.project);
   return run.tests
-    .filter(({ file }) => !file.startsWith("tests/smoke/"))
+    .filter(({ layer }) => layer !== "smoke")
     .map((result) => {
-      const base = { title: result.name, file: result.file, project: result.project, also: also.has(result.file) || undefined };
+      const base = { title: result.title, file: result.file, project: result.project ?? undefined, also: also.has(result.file) || undefined };
       if (!ran(result)) return { ...base, outcome: "not run", green: false, verdict: "did not run" };
       const wasSlow = slow.find((entry) => same(entry, result));
       if (wasSlow) return { ...base, outcome: "slow", green: true, verdict: `passed alone — the stand was slow (first pass: ${wasSlow.cause}${wasSlow.step ? ` — step "${wasSlow.step}"` : ""})` };
       const entry = failed.find((each) => same(each, result));
-      if (entry?.outcome === "flaky") return { ...base, outcome: "unstable", green: false, verdict: "unstable — passed on a retry" };
+      if (result.passedOnRetry || entry?.outcome === "flaky") return { ...base, outcome: "unstable", green: false, verdict: "unstable — passed on a retry" };
       if (entry) return { ...base, line: entry.line, outcome: entry.cause === "known bug" ? "known bug" : "failed", green: false, verdict: entry.verdict, cause: entry.cause, step: entry.step, ticket: entry.ticket };
       return { ...base, outcome: result.status, green: result.status === "passed", verdict: result.status };
     })
@@ -682,7 +603,7 @@ function main(argv) {
     of: counted.length,
     smokeAgain: run.smokeAgain,
     // A named spec none of whose tests ran never reads as green, whatever else passed.
-    notRun: named.filter((entry) => !entry.tests.some(({ title }) => resultOf(run, entry.file, title))).map(({ arg }) => arg),
+    notRun: named.filter((entry) => !entry.tests.some((test) => resultOf(run, entry.file, test))).map(({ arg }) => arg),
   };
 
   // 4. The coverage of the cases the specs link.

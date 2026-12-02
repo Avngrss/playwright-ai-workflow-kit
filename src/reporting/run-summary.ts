@@ -1,6 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
-import type { TestCase } from "@playwright/test/reporter";
+import type { TestCase, TestResult, TestStep } from "@playwright/test/reporter";
+import vocabulary from "../../scripts/report/causes.json";
 import { VERDICTS, type Explained, type Verdict } from "./failure-cause";
 
 /** One test of the run as the summary reads it: how it ended and, when it failed, what that means. */
@@ -74,10 +74,10 @@ export interface SummaryData {
 const PRODUCT_CHANGED: Verdict = "Not a bug — the product changed: refresh the plan";
 const SLOW = "Stand was slow — passed alone on a second pass";
 
-// The stand's second pass (scripts/run-tests.mjs, its SLOW_CAUSES — the same two causes): a test failed
+// The stand's second pass (scripts/run-tests.mjs — core's causes.json `secondPass`, read here too): a test failed
 // for one of these runs again at the end, alone — never the sign-in smoke. The stand's other causes get
 // none, each for its reason.
-const RERUN_CAUSES = new Set(["stand unavailable", "out of time"]);
+const RERUN_CAUSES = new Set<string>(vocabulary.causes.filter((cause) => "secondPass" in cause && cause.secondPass).map(({ label }) => label));
 const NOT_RERUN: Record<string, string> = {
   "setting missing": "a rerun has the same settings",
   "stand data": "a rerun finds the same data",
@@ -311,55 +311,109 @@ export function afterSecondPass(first: SummaryData, again: RunEntry[], home: str
   return { ...rendered(data, home), data };
 }
 
-/** A test's last result as reports/last-results.json keeps it. */
-export interface LastResult {
-  app?: string;
+/**
+ * One test in one project of the run, passes included — reports/run-summary.json `results[]`, what core reads instead
+ * of the Allure results (scripts/pack/contracts.md §Run summary).
+ */
+export interface SummaryResult {
+  id: string;
   /** From the test home, with forward slashes. */
   file: string;
+  line: number;
   title: string;
-  project?: string;
-  /** As the report shows it: a known bug is grey (skipped). */
+  project: string | null;
+  app: string | null;
+  /** The folder under tests/: api, ui, e2e or smoke. */
+  layer: string | null;
+  /** firefox, webkit or mobile for another browser's project; null for the app's own. */
+  browser: string | null;
+  /** As the report shows it: a known bug still failing at its step is skipped (grey), a pass on a retry passed. */
   status: "passed" | "failed" | "skipped";
+  /** False for a test the runner did not run: skipped with no reason (its app's sign-in smoke failed, the run was cut off). */
+  ran: boolean;
+  /** True when the test passed only on a retry: an earlier try failed (not as a known bug); `cause` is that try's. */
+  passedOnRetry: boolean;
+  /** Core's cause label (scripts/report/causes.json), for a failure, a known bug and a pass on a retry. */
+  cause: string | null;
+  /** The test's own steps that failed, outermost first. */
+  failedSteps: string[];
+  /** The innermost line of the test itself in the failure's stack (a helper's frames passed over). */
+  frameLine: number | null;
+  /** The failure as the report reads it ("<verdict>\nCause: …"), or a skip's reason. */
+  message: string | null;
+  /** When it ended. */
   at: string;
 }
 
-export const LAST_RESULTS = path.join("reports", "last-results.json");
+/**
+ * An error outside any test — reports/run-summary.json `errors[]`: a spec that does not load (a syntax error), a failing
+ * hook of the whole run. A spec that does not load runs no test, so its tests have no results[] row; this names it.
+ */
+export interface SummaryError {
+  /** The file it points at, from the test home with forward slashes; null when it names none. */
+  file: string | null;
+  line: number | null;
+  /** Its first line. */
+  message: string;
+}
 
-/** How the report shows a test of this run; undefined for one Playwright did not run (skipped, no reason given). */
-function shownStatus({ test, outcome, explained }: RunEntry): LastResult["status"] | undefined {
-  if (outcome === "skipped") {
-    const reasons = [...test.annotations, ...(test.results.at(-1)?.annotations ?? [])].filter(({ type }) => type === "skip" || type === "fixme");
-    return reasons.length ? "skipped" : undefined;
-  }
-  if (explained) return explained.cause === "known bug" ? "skipped" : "failed";
-  return outcome === "unexpected" ? "failed" : "passed";
+/** What the reporter keeps of a test's last try for its `results[]` row; `frames` — its spec's lines in the failure's stack, innermost first. */
+export type ResultFacts = Omit<SummaryResult, "frameLine"> & { frames: number[] };
+
+const BROWSER_PROJECT = /^(firefox|webkit|mobile)(?::|$)/;
+const STACK_FRAME = /([^\s()]+?\.[cm]?[jt]s):(\d+):\d+/g;
+
+/** The test's own steps that failed, outermost first. */
+function failedSteps(steps: TestStep[]): string[] {
+  return steps.flatMap((step) => (step.error ? [...(step.category === "test.step" ? [step.title] : []), ...failedSteps(step.steps)] : []));
+}
+
+/** A test's last try as its results[] row will need it (the frame line is chosen at the run's end, against the test's span). */
+export function resultFacts(test: TestCase, result: TestResult, home: string, failure?: { cause: string; message: string }, retriedAfter?: string): ResultFacts {
+  const project = test.parent.project();
+  const file = fromHome(home, test.location.file);
+  const reasons = [...test.annotations, ...result.annotations].filter(({ type }) => type === "skip" || type === "fixme");
+  const status: SummaryResult["status"] = failure
+    ? failure.cause === "known bug"
+      ? "skipped"
+      : "failed"
+    : result.status === "passed"
+      ? "passed"
+      : result.status === "skipped" || result.status === "interrupted"
+        ? "skipped"
+        : "failed";
+  const stacks = result.errors.map(({ stack }) => stack ?? "").join("\n");
+  const frames = [...stacks.matchAll(STACK_FRAME)].filter(([, at]) => path.resolve(home, at) === path.resolve(test.location.file)).map(([, , line]) => Number(line));
+  return {
+    id: test.id,
+    file,
+    line: test.location.line,
+    title: test.title,
+    project: project?.name ?? null,
+    app: (project?.metadata as { platform?: string } | undefined)?.platform ?? null,
+    layer: /^tests\/([^/]+)\//.exec(file)?.[1] ?? null,
+    browser: BROWSER_PROJECT.exec(project?.name ?? "")?.[1] ?? null,
+    status,
+    ran: status !== "skipped" || !!failure || (result.status === "skipped" && reasons.length > 0),
+    passedOnRetry: !failure && status === "passed" && !!retriedAfter,
+    cause: failure?.cause ?? (status === "passed" ? retriedAfter : undefined) ?? null,
+    failedSteps: failedSteps(result.steps),
+    message: failure?.message ?? reasons.map(({ description }) => description).find(Boolean) ?? null,
+    at: new Date(result.startTime.getTime() + Math.max(0, result.duration)).toISOString(),
+    frames,
+  };
 }
 
 /**
- * reports/last-results.json — each test's last result, merged by every run: a test this run holds gets
- * its result now, the others keep theirs, so one app's run never blanks another's (suite:coverage reads
- * it). A test Playwright did not run keeps its earlier result; a test whose spec is gone leaves. A run
- * with a spoiled line (verify's can-fail, AQA_SPOILED_RUN) says nothing of the tests as written: none.
+ * The run's results[] rows: each test's innermost frame inside its own span (`endLineOf` — from the test list), or
+ * the first at or after its line when the span is unknown. A second pass keeps the first pass's rows of the tests it
+ * did not run again.
  */
-export function keepLastResults(entries: RunEntry[], home: string, startedAt: Date): void {
-  if (process.env.AQA_SPOILED_RUN) return;
-  const file = path.join(home, LAST_RESULTS);
-  let kept: LastResult[] = [];
-  try {
-    kept = (JSON.parse(fs.readFileSync(file, "utf8")) as { tests?: LastResult[] }).tests ?? [];
-  } catch {
-    // None yet, or unreadable: this run starts it.
-  }
-  const key = ({ file: spec, title, project }: LastResult) => `${spec}|${title}|${project ?? ""}`;
-  const results = new Map(kept.map((result) => [key(result), result]));
-  for (const entry of entries) {
-    const status = shownStatus(entry);
-    if (!status) continue;
-    const platform = (entry.test.parent.project()?.metadata as { platform?: string } | undefined)?.platform;
-    const result: LastResult = { app: platform, file: fromHome(home, entry.test.location.file), title: entry.test.title, project: entry.test.parent.project()?.name, status, at: startedAt.toISOString() };
-    results.set(key(result), result);
-  }
-  const tests = [...results.values()].filter((result) => fs.existsSync(path.join(home, result.file))).sort((a, b) => key(a).localeCompare(key(b)));
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ tests }, null, 2));
+export function summaryResults(facts: ResultFacts[], endLineOf: (file: string, line: number) => number | undefined, first: SummaryResult[] = []): SummaryResult[] {
+  const rows = facts.map(({ frames, ...row }): SummaryResult => {
+    const end = frames.length ? endLineOf(row.file, row.line) : undefined;
+    return { ...row, frameLine: frames.find((line) => row.line <= line && line <= (end ?? Infinity)) ?? null };
+  });
+  const now = new Set(rows.map(({ id }) => id));
+  return [...first.filter(({ id }) => !now.has(id)), ...rows];
 }

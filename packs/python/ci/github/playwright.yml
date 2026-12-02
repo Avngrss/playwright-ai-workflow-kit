@@ -1,0 +1,27 @@
+name: Playwright Python CI
+
+# The test home in a folder of a product repo (e.g. qa/): this file goes to the repo's own
+# .github/workflows/; each job gets `defaults: { run: { working-directory: qa } }`, and every path below
+# starts with qa/. The scripts themselves work from the folder as they are.
+
+# A PLACEHOLDER: the Python pack (the kit's next version) fills this workflow in — setup-python, pip install -r
+# requirements.txt, playwright install chromium, then the same npm contract as the TypeScript workflow
+# (qa:gate, test:list, test:smoke, test:regression). Until then it runs the conventions gate only.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run qa:gate

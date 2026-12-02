@@ -37,6 +37,14 @@ test("a file the kit dropped goes when unchanged, stays when changed", () => {
   assert.deepEqual(planOf("v1", undefined, "mine"), [{ file: RULE, action: "kept", why: "the kit dropped it; yours is changed" }]);
 });
 
+test("a file the kit moved in its split goes when unchanged; a changed one is kept, its new place named", () => {
+  const MOVED_FILE = "scripts/gate/models.mjs";
+  assert.deepEqual(planOf("v1", undefined, "v1", MOVED_FILE), [{ file: MOVED_FILE, action: "remove", why: "moved in the kit to scripts/pack/ts/gate/models.mjs" }]);
+  assert.deepEqual(planOf("v1", undefined, "mine", MOVED_FILE), [
+    { file: MOVED_FILE, action: "kept", why: "yours is changed, so kept — its code lives in scripts/pack/ts/gate/models.mjs now; the kit no longer uses this file" },
+  ]);
+});
+
 test("a file the test home removed stays removed, unless the kit changed it", () => {
   assert.deepEqual(planOf("v1", "v1", undefined), []);
   assert.deepEqual(planOf("v1", "v2", undefined), [{ file: RULE, action: "conflict", why: "you removed it; the kit changed it" }]);

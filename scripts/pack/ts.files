@@ -1,0 +1,18 @@
+# The TypeScript pack's files in a test home — what `npm run kit:use -- <language>` takes away (each only when it is
+# as the kit has it; a changed one stays and is named) and what an update never brings into a home of another
+# language (bin/upgrade.mjs). One path per line, a folder ends in /; `devDependency:` and `override:` lines name
+# package.json entries. Core's files are never listed here.
+src/
+tests/smoke/sign-in.smoke.spec.ts
+playwright.config.ts
+tsconfig.json
+scripts/pack/ts.mjs
+scripts/pack/ts.files
+scripts/pack/ts/
+devDependency: @playwright/test
+devDependency: @types/node
+devDependency: allure-playwright
+devDependency: openapi-typescript
+devDependency: typescript
+devDependency: zod
+override: openapi-typescript

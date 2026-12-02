@@ -1,6 +1,6 @@
 /**
- * The spec and check rules of `qa:gate` — checks in the step (scripts/gate/reading.mjs), scope tags
- * (scripts/gate/specs.mjs), nothing focused or skipped (scripts/gate/patterns.mjs), undos a run cut short keeps and baseline periods' sign-off (scripts/gate/support.mjs) — and the text scanner the
+ * The spec and check rules of `qa:gate` — checks in the step (scripts/pack/ts/gate/reading.mjs), scope tags
+ * (scripts/gate/specs.mjs), nothing focused or skipped (scripts/pack/ts/gate/patterns.mjs), undos a run cut short keeps and baseline periods' sign-off (scripts/pack/ts/gate/support.mjs) — and the text scanner the
  * reading rules use — `npm run kit:test`. Each test builds a small project in a temp folder (git, the map, a
  * spec or an app's rule) and runs the kit's gate there; only the lines a rule writes are read.
  */
@@ -218,7 +218,7 @@ test("cleanup.add: closing a page, tab or context or removing a route passes wit
 });
 
 test("a baseline period: a closed period and a full sign-off pass; an open period, a missing or placeholder sign-off fail", async () => {
-  const { baselineProblems } = await import("../../scripts/gate/support.mjs");
+  const { baselineProblems } = await import("../../scripts/pack/ts/gate/support.mjs");
   const file = (period, signedOff) =>
     [
       'import { baseline } from "src/data/baseline";',

@@ -1,4 +1,4 @@
-import { drift } from "../agent/agents-sync.mjs";
+import { drift, packProblems } from "../agent/agents-sync.mjs";
 import { at } from "./context.mjs";
 
 /**
@@ -14,4 +14,9 @@ function checkAgentCopies(_files, report) {
   }
 }
 
-export const agentRules = [checkAgentCopies];
+/** agents/ and the language pack's texts meet: every {{pack:…}} marker has its section, every section and globs entry its marker. */
+function checkPackTexts(_files, report) {
+  for (const problem of packProblems()) report.fail(null, problem);
+}
+
+export const agentRules = [checkAgentCopies, checkPackTexts];

@@ -1,4 +1,4 @@
-import { read } from "./context.mjs";
+import { read } from "../../../gate/context.mjs";
 
 /**
  * The simple rules — one line each: a group of files must not contain (`forbid`) or must contain

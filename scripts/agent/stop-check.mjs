@@ -22,15 +22,21 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const STATE = path.join(ROOT, "reports", "verify-state.json");
 const SEEN = path.join(ROOT, "reports", "stop-check.json");
 const LOG = path.join(ROOT, "reports", "stop-check.log");
 const LOCK = path.join(ROOT, "reports", "stop-check.lock");
-// The folders an agent's work lands in — the agents' copies too: one edited by hand is the agent's to undo.
-const WORK = ["specs", "tests", "src", "agents", "scripts", ".cursor", ".claude"];
+// The folders an agent's work lands in — the language pack's source folders (`pack.sourceDirs`: tests/ and src/ for
+// TypeScript) and the agents' copies too: one edited by hand is the agent's to undo. A pack that fails to load never
+// stops the check: its folders are then the usual tests/ and src/ (and its gate, a failure of its own, finds nothing).
+const SOURCE_DIRS = await import(pathToFileURL(path.join(ROOT, "scripts", "pack", "index.mjs")).href)
+  .then(({ loadPack }) => loadPack(ROOT))
+  .then((pack) => (Array.isArray(pack.sourceDirs) && pack.sourceDirs.length ? pack.sourceDirs : ["tests", "src"]))
+  .catch(() => ["tests", "src"]);
+const WORK = [...new Set(["specs", ...SOURCE_DIRS, "agents", "scripts", ".cursor", ".claude"])];
 const agent = process.argv[process.argv.indexOf("--agent") + 1];
 
 const readJson = (file) => {

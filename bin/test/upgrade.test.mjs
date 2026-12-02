@@ -12,6 +12,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
 const run = (cwd, command, args) => spawnSync(command, args, { cwd, encoding: "utf8" });
 const git = (cwd, ...args) => {
   const result = run(cwd, "git", ["-c", "user.name=kit-test", "-c", "user.email=kit-test@example.com", ...args]);
@@ -144,4 +148,39 @@ test("--update in a folder the kit did not install stops before a change", (t) =
   assert.equal(result.status, 1);
   assert.match(result.stderr, /is not a test home the kit installed/);
   assert.equal(fs.readFileSync(path.join(dir, "package.json"), "utf8"), '{ "name": "not-a-kit" }\n');
+});
+
+test("--update of a 1.8.0 home: the files the core/pack split moved leave it, a changed one stays and is named; it stays a TypeScript home", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-upgrade-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // The home as the 1.8.0 installer left it: the kit's files at its commit, the kit's own ones aside. A shallow clone
+  // holds no such commit — said plainly instead of failing on git (CI checks out the whole history: kit.yml).
+  if (spawnSync("git", ["cat-file", "-e", "26f04eb^{commit}"], { cwd: KIT }).status !== 0) {
+    t.skip("needs the kit's history: 1.8.0's commit 26f04eb is not in this clone (git fetch --unshallow)");
+    return;
+  }
+  const release = git(KIT, "rev-parse", "26f04eb");
+  const home = path.join(dir, "home");
+  fs.mkdirSync(home);
+  const archive = spawnSync("git", ["archive", release], { cwd: KIT, maxBuffer: 256 * 1024 * 1024 });
+  assert.equal(spawnSync("tar", ["-x", "-C", home], { input: archive.stdout }).status, 0);
+  for (const own of ["bin", "LICENSE", ".github", "ci"]) fs.rmSync(path.join(home, own), { recursive: true, force: true });
+  edit(home, "package.json", (text) => `${JSON.stringify({ ...JSON.parse(text), playwrightAiKit: { version: "1.8.0", commit: release } }, null, 2)}\n`);
+  edit(home, "scripts/gate/models.mjs", (text) => `${text}\n// our change\n`);
+  edit(home, "agents/rules/ui.md", (text) => `${text}\nOur own line.\n`);
+
+  const updated = update(KIT, home, "--yes");
+  assert.equal(updated.status, 0, updated.stderr || updated.stdout);
+  for (const moved of ["scripts/gate/patterns.mjs", "scripts/gate/reading.mjs", "src/reporting/report-categories.mjs"]) {
+    assert.equal(read(home, moved), undefined, `${moved} moved in the kit`);
+  }
+  // The home's changes are its own: kept, one line each saying where the code lives now.
+  assert.match(read(home, "scripts/gate/models.mjs"), /\/\/ our change/);
+  assert.match(read(home, "agents/rules/ui.md"), /Our own line\./);
+  assert.match(updated.stdout, /^ {2}- scripts\/gate\/models\.mjs — yours is changed, so kept — its code lives in scripts\/pack\/ts\/gate\/models\.mjs now; the kit no longer uses this file$/m);
+  assert.match(updated.stdout, /^ {2}- agents\/rules\/ui\.md — yours is changed, so kept — its code lives in scripts\/pack\/ts\/agents\/rules\/ui\.md now; yours still stands in for it/m);
+  for (const now of ["scripts/pack/ts/gate/models.mjs", "scripts/pack/ts/agents/rules/ui.md", "scripts/report/report-categories.mjs", "scripts/pack/ts.files", "playwright.config.ts"]) assert.ok(read(home, now) !== undefined, `${now} is there`);
+  assert.equal(read(home, "packs/python/scripts/pack/python.mjs"), undefined, "packs/ stay in the kit");
+  assert.equal(read(home, ".claude/rules/ui.md")?.includes("Page Objects and components"), true, "the agents' copies written from the merged texts");
+  assert.equal(read(home, ".claude/rules/api.md")?.includes("{{pack:"), false, "every pack marker filled");
 });

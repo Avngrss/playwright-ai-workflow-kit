@@ -3,12 +3,14 @@
  * The kit's installer — puts the Playwright AI Workflow Kit into a folder of your project for the AI agents you
  * work with, installs it (npm ci, Chromium) and prepares its .env. Asks what it is not told; never overwrites a file.
  *
- *   npx github:Avngrss/playwright-ai-workflow-kit [<folder> | <git URL>] [--agent …] [--yes] [--no-install]
+ *   npx github:Avngrss/playwright-ai-workflow-kit [<folder> | <git URL>] [--agent …] [--language …] [--yes] [--no-install]
  *
  *   <folder>          where the kit goes: qa (the default), . (this folder, when it holds no project yet), any path
  *   <git URL>         clone that repository here first, then the kit into its --dir (qa by default)
  *   --dir <folder>    the folder inside a cloned repository
  *   --agent <list>    claude, cursor, copilot, several (claude,copilot) or all
+ *   --language <ts|python>   the tests' language — TypeScript (the default) or Python (its pack: packs/python/,
+ *                     a skeleton until the Python pack is filled in); recorded as package.json kit.language
  *   --ci <name>       github, gitlab or none — the default from the repository's remote (none without one); written
  *                     at the repository's root with the paths to the kit's folder, never over a file that is there
  *   --yes             no questions — the defaults for what is not given (also when there is no terminal to ask in)
@@ -49,7 +51,7 @@ const isUrl = (text) => /^(https?:\/\/|git@|ssh:\/\/)/.test(text) || text.endsWi
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tests";
 
 function parse(argv) {
-  const call = { target: undefined, dir: undefined, agents: undefined, ci: undefined, yes: false, install: true, update: false, dryRun: false };
+  const call = { target: undefined, dir: undefined, agents: undefined, language: undefined, ci: undefined, yes: false, install: true, update: false, dryRun: false };
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at];
     if (arg === "--yes" || arg === "-y") call.yes = true;
@@ -59,6 +61,7 @@ function parse(argv) {
     else if (arg === "--agent" || arg === "--agents") call.agents = argv[(at += 1)];
     else if (arg === "--dir") call.dir = argv[(at += 1)];
     else if (arg === "--ci") call.ci = argv[(at += 1)];
+    else if (arg === "--language") call.language = argv[(at += 1)];
     else if (arg === "--help" || arg === "-h") {
       say(fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^#!.*\n\/\*\*\n?/, "").replace(/^ \* ?/gm, ""));
       process.exit(0);
@@ -123,6 +126,7 @@ function ownPackage(target, projectRoot, commit) {
   pkg.version = "0.1.0";
   pkg.description = `Playwright tests written with an AI agent — from the Playwright AI Workflow Kit ${VERSION}`;
   pkg.playwrightAiKit = { version: VERSION, commit };
+  pkg.kit = { ...(pkg.kit ?? {}), language: "ts" };
   for (const key of ["bin", "files", "repository", "bugs", "homepage", "author", "license", "keywords"]) delete pkg[key];
   delete pkg.scripts?.["kit:test"];
   fs.writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
@@ -165,6 +169,16 @@ async function main(argv) {
     if (!agents) say("  1, 2, 3 or several (1,3), or the names: claude, cursor, copilot, all");
   }
 
+  // Which test language.
+  const LANGUAGES = ["ts", "python"];
+  if (call.language && !LANGUAGES.includes(call.language)) stop(`--language ${call.language} — ts or python`, 2);
+  let language = call.language;
+  while (!language) {
+    const answer = (await ask("Test language? 1 TypeScript · 2 Python (Enter = 1)", "1")).toLowerCase();
+    language = LANGUAGES[Number(answer) - 1] ?? (LANGUAGES.includes(answer) ? answer : { typescript: "ts" }[answer]);
+    if (!language) say("  1 or 2 — or ts, python");
+  }
+
   // Which CI — at the repository's root (this folder without git).
   const CIS = ["github", "gitlab", "none"];
   if (call.ci && !CIS.includes(call.ci)) stop(`--ci ${call.ci} — github, gitlab or none`, 2);
@@ -184,7 +198,7 @@ async function main(argv) {
     const shown = plan.collisions.slice(0, 8).join(", ");
     stop(`${place} already has what the kit would write (${shown}${plan.collisions.length > 8 ? ", …" : ""}) — nothing was written; choose another folder (qa, tests/e2e …)`);
   }
-  say(`The kit goes into ${place} for ${agents.map((id) => AGENTS[id]).join(" and ")}, CI: ${ci} — from ${source.from}.`);
+  say(`The kit goes into ${place} for ${agents.map((id) => AGENTS[id]).join(" and ")}, tests in ${language === "ts" ? "TypeScript" : "Python"}, CI: ${ci} — from ${source.from}.`);
   if (plan.kept.length) say(`  kept as they are: ${plan.kept.join(", ")}`);
   if (plan.ignoreLines.length) say(`  .gitignore: ${plan.ignoreLines.length} line(s) of the kit added`);
   if (rl && !/^(y|yes|д|да)?$/i.test(await ask("Install? (Y/n)", ""))) {
@@ -202,7 +216,16 @@ async function main(argv) {
   const repoRoot = git(["rev-parse", "--show-toplevel"], target).stdout?.trim() || projectRoot;
   ownPackage(target, repoRoot, source.commit);
   say(`✓ ${plan.write.length} files of the kit copied`);
-  if (ci !== "none") say(writeCi(ci, source, path.resolve(repoRoot), target));
+  // Another language: its pack in place of the TypeScript one (npm run kit:use), from the files at hand.
+  if (language !== "ts") {
+    const use = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), language, "--from", source.root], { cwd: target, encoding: "utf8" });
+    if (use.status !== 0) {
+      source.done();
+      stop(`kit:use ${language} failed: ${use.stderr || use.stdout}`);
+    }
+    say(`✓ the ${language} pack in place of the TypeScript one`);
+  }
+  if (ci !== "none") say(writeCi(ci, source, path.resolve(repoRoot), target, language));
   source.done();
 
   // The chosen agents' copies only (npm run agents:use).
@@ -211,9 +234,11 @@ async function main(argv) {
   say(`✓ the rules, skills and commands for ${agents.map((id) => AGENTS[id]).join(" and ")}`);
 
   if (call.install) {
-    say("Installing (npm ci, then Chromium) …");
-    if (npm(["ci"], target).status !== 0) stop(`npm ci failed in ${place} — run it there yourself, then npm run env:prepare`);
-    say("✓ npm ci");
+    // Another language's package.json lost the TypeScript packages its lock still names: npm install writes the lock again.
+    const install = language === "ts" ? "ci" : "install";
+    say(`Installing (npm ${install}${language === "ts" ? ", then Chromium" : ""}) …`);
+    if (npm([install], target).status !== 0) stop(`npm ${install} failed in ${place} — run it there yourself, then npm run env:prepare`);
+    say(`✓ npm ${install}`);
     if (npm(["run", "env:prepare"], target).status !== 0) stop(`npm run env:prepare failed in ${place}`);
   } else say(`- not installed (--no-install): in ${place} run npm ci, then npm run env:prepare`);
 

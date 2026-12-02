@@ -4,32 +4,36 @@
  *
  *   npm run help                 every script, grouped
  *   npm run help -- verify auth  only the scripts whose name holds one of the words
+ *
+ * The rows are core's; the language pack words what is its own (`pack.helpRows`: the type check, the browsers, where
+ * the API types land) — a pack that fails to load leaves core's words.
  */
 import path from "node:path";
+import { loadPack } from "../pack/index.mjs";
 
 export const SCRIPTS = [
   ["Run tests", [
     ["test", "", "every layer of every app"],
     ["test:api · test:ui · test:e2e", "", "one layer of every app (never narrowed with --project)"],
     ["test:app", "-- <app>[,<app>…] [layer] [targets] [--with-browsers]", "one app or several; --with-browsers adds their @cross-browser / @responsive tests in Firefox, WebKit and the phone (installed when missing)"],
-    ["test:feature", "-- <feature folder> [Playwright options]", "the feature folder's API and UI tests, every app (tests/<api|ui>/<app>/<area>/<feature>/)"],
+    ["test:feature", "-- <feature folder> [runner options]", "the feature folder's API and UI tests, every app (tests/<api|ui>/<app>/<area>/<feature>/)"],
     ["test:smoke · test:regression · test:flaky", "", "the sign-in smoke + each feature's @smoke test · every @regression test · only @flaky ones"],
     ["test:visual · test:cross-browser · test:responsive", "", "the tests tagged @visual · @cross-browser · @responsive"],
     ["test:failed", "", "only the last run's failures and what it left unrun — to reproduce before a change, never the rerun after one (that is verify)"],
-    ["test:list", "", "list the tests without running them"],
+    ["test:list", "[-- --json [<spec>…]]", "list the tests without running them; --json: the test list as data (scripts/pack/contracts.md) — titles, lines, tags, cases, steps, checks"],
   ]],
   ["Check", [
     ["verify", "-- <app> <spec[:line]…> [--also …] [--can-fail <spec>:<line>=<spoiled line>…] [--with-browsers]", "the gate, each new check proven able to fail, one run with --retries=0, one block of results (test-results/verify.json) and the summary to show (reports/test-result.md)"],
     ["verify", "-- --restore", "put back what a cut-off verify left spoiled"],
-    ["qa:gate", "", "the conventions, then tsc — after every change, before every commit; each finding says how to fix it"],
-    ["typecheck", "", "tsc only — the second half of the gate"],
+    ["qa:gate", "", "the conventions, then the language's type check — after every change, before every commit; each finding says how to fix it"],
+    ["typecheck", "", "the type check only — the second half of the gate"],
     ["suite:coverage", "-- --app <app> [--table [--suite state/sources/suite-<folder>.json | --plan <plan>]]", "each TMS case: automated · to rework · not automated · inconsistent, and its proof — JSON, or --table: the /coverage table of a saved TMS folder or of one plan"],
   ]],
   ["Plan and write", [
     ["plan:block", "-- <plan> --title \"<title>\" [--tms <id>] [--owner API|UI|E2E] [--why …] [--role …] [--tag …] [--rules …] [--steps …] · -- <plan> --case|--bug state/sources/<id>.json", "a plan's next case block in the template's shape — from the call's words, or drafted from a saved TMS case or bug"],
     ["plan:confirm", "-- <plan>", "the confirm the plan ends with — Will be written, the data, smoke and browsers lines, Not now, \"Write these <n> now?\" — from the plan file"],
     ["spec:draft", "-- <plan> <#>", "a test's skeleton from a filled case block"],
-    ["api:types", "[-- <app>]", "the app's answer types from its contract → src/api/clients/<app>/contract.client.ts"],
+    ["api:types", "[-- <app>]", "the app's answer types from its contract"],
   ]],
   ["Apps, sign-in and data", [
     ["app:add", "-- <app>", "an app's own fixtures, after its map rows"],
@@ -41,11 +45,12 @@ export const SCRIPTS = [
   ]],
   ["Report and browsers", [
     ["allure:report · allure:open", "", "build · open the Allure report"],
-    ["browsers:install · browsers:install:all", "", "Chromium · every browser"],
+    ["browsers:install · browsers:install:all", "", "the browser the tests need · every browser"],
   ]],
   ["Agents", [
     ["agents:sync", "", "write the chosen agents' copies of agents/ — after an edit of a rule, skill, command or agents/mcp.json"],
     ["agents:use", "-- <claude|cursor|copilot>[,…]", "change which agents this test home works with"],
+    ["kit:use", "-- python", "switch the test language of a test home that has no tests yet (package.json kit.language)"],
     ["help", "[-- <word>…]", "this list"],
   ]],
 ];
@@ -55,9 +60,12 @@ export const namesOf = (entry) => entry.split(" · ");
 
 const command = (name) => (name === "test" ? "npm test" : `npm run ${name}`);
 
-function print(words) {
+/** The rows with the pack's own words in place of core's: helpRows { "<names>": { args?, what? } }. */
+const withPackWords = (rows = {}) => SCRIPTS.map(([group, entries]) => [group, entries.map(([names, args, what]) => [names, rows[names]?.args ?? args, rows[names]?.what ?? what])]);
+
+function print(words, scripts) {
   const out = [];
-  for (const [group, entries] of SCRIPTS) {
+  for (const [group, entries] of scripts) {
     const shown = entries.filter(([names]) => !words.length || words.some((word) => namesOf(names).some((name) => name.includes(word))));
     if (!shown.length) continue;
     out.push(group);
@@ -71,6 +79,7 @@ function print(words) {
 
 if (path.basename(process.argv[1] ?? "") === "help.mjs") {
   const words = process.argv.slice(2);
-  const lines = print(words);
+  const pack = await loadPack().catch(() => undefined);
+  const lines = print(words, withPackWords(pack?.helpRows));
   console.log(lines.length ? lines.join("\n").trimEnd() : `No script named ${words.join(", ")} — npm run help lists them all.`);
 }

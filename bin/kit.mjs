@@ -143,8 +143,16 @@ export function gitlabCi(text, prefix) {
   return out.join("\n");
 }
 
+/**
+ * The kit's CI template of a test language, by its path in the kit: TypeScript's .github/workflows/playwright.yml and
+ * ci/gitlab/gitlab-ci.yml; another language's in its pack (packs/<language>/ci/github|gitlab/ — the Python pack's are
+ * placeholders it fills in).
+ */
+export const ciTemplate = (ci, language = "ts") =>
+  language === "ts" ? (ci === "github" ? ".github/workflows/playwright.yml" : "ci/gitlab/gitlab-ci.yml") : `packs/${language}/ci/${ci === "github" ? "github/playwright.yml" : "gitlab/gitlab-ci.yml"}`;
+
 /** Writes the chosen CI at the repository's root, for the kit in `prefix`; never over a file that is there. */
-export function writeCi(ci, source, repoRoot, target) {
+export function writeCi(ci, source, repoRoot, target, language = "ts") {
   const prefix = path.relative(repoRoot, target).split(path.sep).join("/");
   const at = (...parts) => path.join(repoRoot, ...parts);
   const shown = (file) => path.relative(process.cwd(), file).split(path.sep).join("/");
@@ -152,10 +160,10 @@ export function writeCi(ci, source, repoRoot, target) {
     const file = at(".github", "workflows", "playwright.yml");
     if (fs.existsSync(file)) return `! CI: ${shown(file)} is there already — not touched; the kit's workflow: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/.github/workflows/playwright.yml`;
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, githubWorkflow(fs.readFileSync(path.join(source.root, ".github", "workflows", "playwright.yml"), "utf8"), prefix));
+    fs.writeFileSync(file, githubWorkflow(fs.readFileSync(path.join(source.root, ciTemplate("github", language)), "utf8"), prefix));
     return `✓ CI: ${shown(file)} — add the app's addresses and logins in GitHub (Settings → Secrets and variables → Actions) and to its env: block`;
   }
-  const template = gitlabCi(fs.readFileSync(path.join(source.root, "ci", "gitlab", "gitlab-ci.yml"), "utf8"), prefix);
+  const template = gitlabCi(fs.readFileSync(path.join(source.root, ciTemplate("gitlab", language)), "utf8"), prefix);
   const root = at(".gitlab-ci.yml");
   if (!prefix) {
     if (fs.existsSync(root)) return `! CI: ${shown(root)} is there already — not touched; the kit's: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/ci/gitlab/gitlab-ci.yml`;
@@ -178,13 +186,13 @@ export function writeCi(ci, source, repoRoot, target) {
  * GitLab's (the kit folder's own, which the root file includes — or the root file itself for a kit at the root),
  * rendered from a template `read(<the kit's path>)` gives. The update compares them as installed and as now.
  */
-export function ciFiles(ci, read, repoRoot, target) {
+export function ciFiles(ci, read, repoRoot, target, language = "ts") {
   const prefix = path.relative(repoRoot, target).split(path.sep).join("/");
   if (ci === "github") {
-    const text = read(".github/workflows/playwright.yml");
+    const text = read(ciTemplate("github", language));
     return text === undefined ? [] : [{ file: path.join(repoRoot, ".github", "workflows", "playwright.yml"), text: githubWorkflow(text, prefix) }];
   }
-  const text = read("ci/gitlab/gitlab-ci.yml");
+  const text = read(ciTemplate("gitlab", language));
   if (ci !== "gitlab" || text === undefined) return [];
   return [{ file: prefix ? path.join(target, "ci", "gitlab-ci.yml") : path.join(repoRoot, ".gitlab-ci.yml"), text: gitlabCi(text, prefix) }];
 }
