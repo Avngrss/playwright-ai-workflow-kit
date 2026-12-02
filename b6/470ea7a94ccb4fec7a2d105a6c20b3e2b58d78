@@ -1,0 +1,145 @@
+bin/test/python-home.mjs
+  s_1c1eee43656932::t_b1b21cec5658d1 2,5,17-19,23
+bin/test/python-units.test.mjs
+  s_1c1eee43656932::t_f61eee53800d62 1-144
+bin/test/python/sign_in_app_test.py
+  s_1c1eee43656932::t_8f4afd2b04aede 1-132
+packs/python/pyproject.toml
+  s_1c1eee43656932::t_64e3eb7240069d 19-24
+packs/python/scripts/pack/python.mjs
+  s_1c1eee43656932::t_eb397b0e7944db 16,234
+packs/python/scripts/pack/python/read_source.py
+  s_1c1eee43656932::t_bb067928870f47 9,26
+packs/python/scripts/pack/python/run.mjs
+  s_1c1eee43656932::t_3b792a49cb9789 63,85-86,395-401
+packs/python/src/assertions/shared/http.py
+  s_1c1eee43656932::t_e2c341ba414b71 1-157
+packs/python/src/assertions/shared/matching.py
+  s_1c1eee43656932::t_fb46c563245ea5 1-75
+packs/python/src/data/baseline.py
+  s_1c1eee43656932::t_a4030c8308f276 1-44
+packs/python/src/data/sweeps.py
+  s_1c1eee43656932::t_144807233f365c 1-22
+packs/python/src/fixtures/base.py
+  s_1c1eee43656932::t_47303f2d375f58 4-7,10-11,16,20,23,25-28,31-32,43-50,84-85,95-101,103-113,120
+packs/python/src/fixtures/data.py
+  s_1c1eee43656932::t_01ecb598adea8b 1-129
+packs/python/src/fixtures/pages.py
+  s_1c1eee43656932::t_474639e3d5181a 1-172
+packs/python/src/fixtures/reporting.py
+  s_1c1eee43656932::t_02b6e4b5f54f6f 1-26
+packs/python/src/fixtures/test.py
+  s_1c1eee43656932::t_7023f1fca7ce44 29,33,35-43
+packs/python/src/reporting/plugin.py
+  s_1c1eee43656932::t_12e24180dcfd55 12,22-28,33,47,50-51,78-95,105-109,113-141,269,292-297,300-310,326-344,403-420,423-440,443-454,458,461-462,468-503,511-517,529-534,540-541,545-554,619,621-623,625,630-632,638,640-641,643-645
+packs/python/src/reporting/visual.py
+  s_1c1eee43656932::t_72cc9984090357 1-204
+packs/python/src/setup/auth/state.py
+  s_1c1eee43656932::t_bc126c872f3fbc 1-202
+packs/python/src/setup/browsers_path.py
+  s_1c1eee43656932::t_4422b18e6fef91 1-43
+packs/python/src/setup/network.py
+  s_1c1eee43656932::t_5fdb3030d4fc60 1-32
+packs/python/src/setup/once.py
+  s_1c1eee43656932::t_5d9a82f350c4b7 1-30
+packs/python/src/setup/shared_state.py
+  s_1c1eee43656932::t_c317a2e35c86b5 1-62
+packs/python/src/setup/sweep.py
+  s_1c1eee43656932::t_e3fe9b9101f15d 1-115
+packs/python/src/setup/sweep_global.py
+  s_1c1eee43656932::t_e0a55a79afb8f8 1-7,9-10,15-64,66-71
+packs/python/src/setup/undo_journal.py
+  s_1c1eee43656932::t_591527b38422ce 1-237
+packs/python/src/setup/undo_ledger.py
+  s_1c1eee43656932::t_bdab7391464b5a 1-55
+packs/python/tests/smoke/sign_in_smoke_test.py
+  s_1c1eee43656932::t_260677fce2f459 1-2,4-12,15-16,18,20-24,27-29,36-50,53-66,70,79-112,114,116,118-123
+scripts/agent/stand-find.mjs
+  s_1c1eee43656932::t_962047346855ca 31,135,139-141,143
+scripts/pack/contracts.md
+  s_1c1eee43656932::t_a0f7446d964545 88
+scripts/pack/ts.mjs
+  s_1c1eee43656932::t_f33c23777877b7 18,244,253
+scripts/pack/ts/run.mjs
+  s_1c1eee43656932::t_171058eb092b2c 185-195
+bin/test/python/answers_units_test.py
+  s_1c1eee43656932::t_3876ab28a593a2 1-116
+bin/test/python/auth_units_test.py
+  s_1c1eee43656932::t_fb2de647b0c538 1-98
+bin/test/python/conftest.py
+  s_1c1eee43656932::t_65dc1b685f1158 1-48
+bin/test/python/data_units_test.py
+  s_1c1eee43656932::t_f1d54355f63604 1-153
+bin/test/python/report_units_test.py
+  s_1c1eee43656932::t_b7e60faafa3800 1-116
+packs/python/conftest.py
+  s_1c1eee43656932::t_7465ceb7db6f18 2-6,8-16
+packs/python/src/assertions/shared/answers.py
+  s_1c1eee43656932::t_6eb738e32bd9a3 1-128
+packs/python/src/assertions/shared/display.py
+  s_1c1eee43656932::t_3c73a186fa4126 1-130
+packs/python/src/assertions/shared/poll.py
+  s_1c1eee43656932::t_fea2e6c6ce95a0 1-58
+packs/python/src/assertions/shared/sign_in.py
+  s_1c1eee43656932::t_ff7866b11612c4 1,5-6,9-13,17-20,25-61
+packs/python/src/assertions/shared/sort_filter.py
+  s_1c1eee43656932::t_05f6f8a3587f4f 1-53
+packs/python/src/assertions/shared/stand_data.py
+  s_1c1eee43656932::t_fa41f93ea58ec0 1-33
+packs/python/src/assertions/shared/toast.py
+  s_1c1eee43656932::t_bb86bb86958fc6 1-19
+packs/python/src/fixtures/api.py
+  s_1c1eee43656932::t_d7d274b5664c4c 1-32
+packs/python/src/fixtures/auth.py
+  s_1c1eee43656932::t_dc216a948b6156 1-77
+packs/python/src/logging/safe_logger.py
+  s_1c1eee43656932::t_48bd54f30c788c 1-11
+packs/python/src/reporting/failure_cause.py
+  s_1c1eee43656932::t_e588e579e5d9aa 6-12,14
+packs/python/src/reporting/notes.py
+  s_1c1eee43656932::t_0b27b1d80a2c70 1-69
+packs/python/src/reporting/secret_scrub.py
+  s_1c1eee43656932::t_db47c12ce2f48b 1-108
+packs/python/src/reporting/steps.py
+  s_1c1eee43656932::t_94a14e74683f0c 47-53,100-109
+packs/python/src/setup/app_messages.py
+  s_1c1eee43656932::t_9c8ac56674d6dc 1-55
+packs/python/src/setup/app_wide.py
+  s_1c1eee43656932::t_3bfe68e241baf3 1-14,18-113,117-123
+packs/python/src/setup/auth/api_credentials.py
+  s_1c1eee43656932::t_1e6a4c1e91d0d2 1-128
+packs/python/src/setup/auth/auth.py
+  s_1c1eee43656932::t_535a433921162b 1-16
+packs/python/src/setup/auth/auth_config.py
+  s_1c1eee43656932::t_c14f13d39da1c6 1-14,18,23,26-84,91,93-157,161-165,168,172-176,178-187,189,191-218,220-307
+packs/python/src/setup/auth/browser_session.py
+  s_1c1eee43656932::t_04c527bc85b3b8 1-203
+packs/python/src/setup/auth/form_login.py
+  s_1c1eee43656932::t_bd96bfa7837d57 1-131
+packs/python/src/setup/auth/token.py
+  s_1c1eee43656932::t_87a43e4ccae493 1-171
+packs/python/src/setup/known_bugs.py
+  s_1c1eee43656932::t_6a21152cc738a4 1-54
+packs/python/src/setup/request_capture.py
+  s_1c1eee43656932::t_61df5993973d8e 1-107
+packs/python/src/setup/runtime.py
+  s_1c1eee43656932::t_0ad3ecdafa82b1 1-68
+packs/python/src/setup/stand_find.py
+  s_1c1eee43656932::t_92dce64e50e83b 1-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b6470ea7a94ccb4fec7a2d105a6c20b3e2b58d78",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
