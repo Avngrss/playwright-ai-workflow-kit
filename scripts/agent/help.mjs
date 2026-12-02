@@ -50,7 +50,7 @@ export const SCRIPTS = [
   ["Agents", [
     ["agents:sync", "", "write the chosen agents' copies of agents/ — after an edit of a rule, skill, command or agents/mcp.json"],
     ["agents:use", "-- <claude|cursor|copilot>[,…]", "change which agents this test home works with"],
-    ["kit:use", "-- <ts|python>", "switch the test language of a test home that has no tests yet (package.json kit.language)"],
+    ["kit:use", "-- python", "switch the test language of a test home that has no tests yet (package.json kit.language)"],
     ["help", "[-- <word>…]", "this list"],
   ]],
 ];

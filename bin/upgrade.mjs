@@ -8,7 +8,7 @@
  * again (npm run agents:sync), npm install runs and the gate says how the test home stands. --dry-run shows the plan.
  * A home of another test language than TypeScript (package.json kit.language) is compared with the kit's files as
  * that language has them (ownership.mjs languageTree: packs/<language>/X at X, the TypeScript pack's files left out).
- * The files the kit moved in its core/pack split (ownership.mjs MOVED) leave the home.
+ * The files the kit moved in its core/pack split (ownership.mjs MOVED) leave the home — a changed one stays, named.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

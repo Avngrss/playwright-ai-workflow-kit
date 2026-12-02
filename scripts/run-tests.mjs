@@ -154,7 +154,7 @@ async function main([what, ...rest]) {
     // The kit fetched as the installer's package (npx) holds no pack: the browser comes with the test home's own npm install.
     const pack = await import(here("pack/index.mjs")).then(({ loadPack }) => loadPack(ROOT)).catch(() => undefined);
     if (!rest.includes("--check")) return pack?.ensureBrowsers({ postinstall: true });
-    const { ready, line } = pack.ensureBrowsers({ check: true });
+    const { ready, line } = pack?.ensureBrowsers({ check: true }) ?? { ready: false, line: "missing: the language pack (scripts/pack/) — run it in the test home" };
     console.log(line);
     process.exit(ready ? 0 : 1);
   }

@@ -16,9 +16,9 @@ export const KIT_ONLY = [/^bin\//, /^LICENSE$/, /^\.github\//, /^ci\//, /^packs\
 export const PROJECT_FILES = new Set(["specs/project-map.md", "specs/known-bugs.md", ".env.example", "agents/agents.json", "package.json", ".gitignore", "README.md", ".gitattributes"]);
 
 /**
- * The kit's files that moved when it split into core and language packs: an update deletes each from a test home the
- * kit left it in — also when the home changed it (the update says so; nothing is committed) — wherever it went.
- * The one list of them.
+ * The kit's files that moved when it split into core and language packs: an update deletes each from a test home that
+ * has it as the kit had it; one the home changed is kept, and the update names where its code lives now. The one list
+ * of them.
  */
 export const MOVED = {
   "scripts/gate/patterns.mjs": "scripts/pack/ts/gate/patterns.mjs",

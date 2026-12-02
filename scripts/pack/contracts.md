@@ -102,4 +102,5 @@ never reads as the check are `notTheCheck`.
 pack lives at the kit's root; another lives in `packs/<language>/` (kit-only) laid out as in a home. `npm run kit:use --
 <language>` (a home with no tests of its own) takes away the files `scripts/pack/<language>.files` lists and copies the
 new pack's; an update maps `packs/<language>/X` to `X` for such a home (`bin/ownership.mjs` `languageTree`), and deletes
-the files the split moved (`MOVED`, the same file).
+the files the split moved (`MOVED`, the same file) — each only when the home has it as the kit had it; a changed one
+stays, and the update names where its code lives now.

@@ -93,6 +93,41 @@ export function readSource(source) {
   return core.replace(/\{\{pack:([a-z0-9-]+)\}\}/g, (_, name) => (name === "globs" && rule ? (globs[rule] ?? "") : (sections.get(name) ?? "")));
 }
 
+/**
+ * Where core's texts and the pack's do not meet — each a line naming the file and what is wrong: a `{{pack:<name>}}`
+ * marker the pack's text of the same path has no section for, a pack section no marker takes, a pack text a core text
+ * without markers hides, a rule's `{{pack:globs}}` with no globs.json entry or an entry with no such rule. Any of them
+ * would leave a hole in a copy or drop the pack's words silently. A pack with no text of that path (a skeleton) says
+ * nothing there: its markers stay empty.
+ */
+export function packProblems() {
+  const problems = [];
+  let globs;
+  try {
+    globs = JSON.parse(read(PACK_GLOBS));
+  } catch {
+    globs = undefined;
+  }
+  const globbed = new Set();
+  for (const source of filesUnder(SOURCE).filter((file) => file.endsWith(".md"))) {
+    const packFile = `${PACK_AGENTS}/${source.slice(SOURCE.length + 1)}`;
+    const core = read(source);
+    const markers = new Set([...core.matchAll(/\{\{pack:([a-z0-9-]+)\}\}/g)].map((match) => match[1]));
+    const sections = exists(packFile) ? sectionsOf(read(packFile)) : undefined;
+    const rule = /^agents\/rules\/(.+)\.md$/.exec(source)?.[1];
+    if (sections && !markers.size) problems.push(`${packFile} — ${source} has no {{pack:…}} marker, so the pack's text is never read`);
+    for (const name of markers) {
+      if (name === "globs" && rule) {
+        globbed.add(rule);
+        if (globs && !(rule in globs)) problems.push(`${source} — globs: {{pack:globs}} has no "${rule}" entry in ${PACK_GLOBS}`);
+      } else if (sections && !sections.has(name)) problems.push(`${source} — {{pack:${name}}} has no <!-- pack:${name} --> section in ${packFile}`);
+    }
+    for (const name of sections?.keys() ?? []) if (markers.size && !markers.has(name)) problems.push(`${packFile} — <!-- pack:${name} --> has no {{pack:${name}}} marker in ${source}`);
+  }
+  for (const rule of Object.keys(globs ?? {})) if (!globbed.has(rule)) problems.push(`${PACK_GLOBS} — "${rule}" names no rule with globs: {{pack:globs}} in agents/rules/`);
+  return problems;
+}
+
 /** The agents this test home works with — agents/agents.json `{ "agents": ["cursor", "claude"] }`; every one without it. */
 export function chosenAgents() {
   try {
@@ -348,6 +383,12 @@ export function sync() {
 
 function main(argv) {
   const agents = chosenAgents().map((id) => AGENTS[id]).join(", ");
+  const mismatched = packProblems();
+  if (mismatched.length) {
+    for (const problem of mismatched) console.error(`✗ ${problem}`);
+    console.error(`\n${mismatched.length} place(s) where agents/ and the pack's texts do not meet — nothing written; fix the texts, then npm run agents:sync`);
+    process.exit(1);
+  }
   if (argv.includes("--check")) {
     const found = drift();
     for (const { file, problem, source } of found) console.log(`${file} — ${problem}${source ? ` (source ${source})` : ""}`);
