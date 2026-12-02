@@ -122,7 +122,7 @@ never changes it.
 
 | Route | When | The test |
 |---|---|---|
-| `api <METHOD> <path> → <status>? <fields>` | an API scenario | the bound client, `answerOf` + `expect` in the step |
+| `api <METHOD> <path> → <status>? <fields>` | an API scenario | {{pack:api-route-check}} |
 | `intercept <METHOD> <path> → <status>? (sent: … ·)? (query: … ·)? <fields> · screen <token>=<kind>, …` | the gesture's answer holds the result | `answerTo(<answer path>, () => <page>.<action>(…), { has, sent, query, status })`, then the screen |
 | `… → <status>? check: <rule>[(<args>)] · screen …` | stand data nobody knows beforehand | `answerTo(…, { check: <rule> })` (an API scenario: the rule called on its answer) |
 | `… → empty · read <METHOD> <path> → <fields>` / `… → empty · until <helper> → <fields>` | the answer is not the new state (204, 202, an echo, a job id) — a reload decides | one client read, or the registered helper, in the check step |
@@ -255,7 +255,7 @@ payment) is missing or unstable, a role is not in the map or has no `.env` value
 cannot be observed reliably. No cross-browser or responsive journeys: such a risk becomes a UI case.
 
 A journey has a **journey plan of its own** — `specs/e2e/<app>/<area>/<journey>.md`, spec
-`tests/e2e/<app>/<area>/<journey>.e2e.spec.ts`: the plan body's shape without `## Owners`, `## Scope` and the
+{{pack:journey-spec}}: the plan body's shape without `## Owners`, `## Scope` and the
 API and UI briefs — each block's `Level: E2E` names its owner, and its `## E2E brief` holds `Messages:` and
 `Locks:`. The feature plan a journey case came from keeps one *Not now* line `Covered by <that spec>`; a case
 moved out of a plan renumbers the cases after it, and every plan or map line naming its old place is updated.
@@ -471,7 +471,7 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
   date — and a change-log line in the plan. The ticket URL comes from the file's `ticket link:` line, never a
   spec. Never `test.fail`, `test.skip` or `@flaky` for it; the gate fails a row naming no test or missing its
   ticket or step.
-- The run marks the test itself (`src/fixtures/reporting.fixture.ts`): grey "Known bug — waiting for the
+- The run marks the test itself {{pack:known-bug-mark}}: grey "Known bug — waiting for the
   fix" while it fails at that step; red "Known bug looks fixed — retest the ticket" when it passes; red with
   the real cause when anything else fails it. "Looks fixed" → the user retests: fixed → they close it, the
   row leaves, the change log says so; not fixed → the test no longer catches the bug: fix the test.

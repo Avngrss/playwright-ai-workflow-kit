@@ -17,6 +17,13 @@ export function activeLanguage(root = process.cwd()) {
   }
 }
 
+/**
+ * The folder of the active pack's own files, from the test home: scripts/pack/<language>/ — its agent texts
+ * (agents/, merged into the agents' copies by scripts/agent/agents-sync.mjs) among them. Read without loading the pack,
+ * so a pack that fails to load never stops what only needs its files.
+ */
+export const packDir = (root = process.cwd()) => `scripts/pack/${activeLanguage(root)}`;
+
 /** The active pack's module (its default export). */
 export async function loadPack(root = process.cwd()) {
   const language = activeLanguage(root);

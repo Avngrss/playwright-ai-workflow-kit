@@ -1,0 +1,7 @@
+{
+  "api": "tests/api/**, src/api/**, collections/**",
+  "code": "tests/**, src/**",
+  "data-and-fixtures": "src/data/**, src/fixtures/**, src/setup/**, tests/**",
+  "live-app": "specs/**, src/pages/**, src/components/**",
+  "specs": "tests/**"
+}

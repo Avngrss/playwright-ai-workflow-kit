@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { TestCase, TestResult, TestStep } from "@playwright/test/reporter";
+import vocabulary from "../../scripts/report/causes.json";
 import { VERDICTS, type Explained, type Verdict } from "./failure-cause";
 
 /** One test of the run as the summary reads it: how it ended and, when it failed, what that means. */
@@ -73,10 +74,10 @@ export interface SummaryData {
 const PRODUCT_CHANGED: Verdict = "Not a bug — the product changed: refresh the plan";
 const SLOW = "Stand was slow — passed alone on a second pass";
 
-// The stand's second pass (scripts/run-tests.mjs, its SLOW_CAUSES — the same two causes): a test failed
+// The stand's second pass (scripts/run-tests.mjs — core's causes.json `secondPass`, read here too): a test failed
 // for one of these runs again at the end, alone — never the sign-in smoke. The stand's other causes get
 // none, each for its reason.
-const RERUN_CAUSES = new Set(["stand unavailable", "out of time"]);
+const RERUN_CAUSES = new Set<string>(vocabulary.causes.filter((cause) => "secondPass" in cause && cause.secondPass).map(({ label }) => label));
 const NOT_RERUN: Record<string, string> = {
   "setting missing": "a rerun has the same settings",
   "stand data": "a rerun finds the same data",

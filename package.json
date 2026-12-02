@@ -11,6 +11,9 @@
   },
   "homepage": "https://github.com/Avngrss/playwright-ai-workflow-kit#readme",
   "private": true,
+  "kit": {
+    "language": "ts"
+  },
   "bin": {
     "playwright-ai-workflow-kit": "bin/install.mjs"
   },
@@ -22,7 +25,7 @@
     "test:visual": "node scripts/run-tests.mjs visual",
     "test:cross-browser": "node scripts/run-tests.mjs cross-browser",
     "test:responsive": "node scripts/run-tests.mjs responsive",
-    "browsers:install:all": "npx playwright install",
+    "browsers:install:all": "node scripts/pack/cli.mjs browsers --all",
     "postinstall": "node scripts/run-tests.mjs --browsers",
     "test": "node scripts/run-tests.mjs all",
     "test:list": "node scripts/pack/cli.mjs list",
@@ -33,7 +36,7 @@
     "test:app": "node scripts/run-tests.mjs app",
     "test:regression": "node scripts/run-tests.mjs regression",
     "test:feature": "node scripts/run-tests.mjs feature",
-    "data:sweep": "npx playwright test --grep @data-sweep-only --pass-with-no-tests --reporter=null",
+    "data:sweep": "node scripts/pack/cli.mjs sweep",
     "auth:check": "node scripts/auth.mjs check",
     "auth:sign-in": "node scripts/auth.mjs sign-in",
     "suite:coverage": "node scripts/agent/suite-coverage.mjs",
@@ -47,12 +50,13 @@
     "api:types": "node scripts/agent/api-types.mjs",
     "agents:sync": "node scripts/agent/agents-sync.mjs",
     "agents:use": "node scripts/agent/agents-use.mjs",
+    "kit:use": "node scripts/agent/kit-use.mjs",
     "help": "node scripts/agent/help.mjs",
     "kit:test": "node --test bin/test/*.test.mjs",
     "test:flaky": "node scripts/run-tests.mjs flaky",
     "test:failed": "node scripts/run-tests.mjs failed",
-    "browsers:install": "npx playwright install chromium",
-    "typecheck": "tsc --noEmit",
+    "browsers:install": "node scripts/pack/cli.mjs browsers",
+    "typecheck": "node scripts/pack/cli.mjs typecheck",
     "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",
     "allure:report": "allure generate reports/allure/results --output reports/allure/html",
     "allure:open": "allure open reports/allure/results"

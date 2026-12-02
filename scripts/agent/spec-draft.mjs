@@ -1,12 +1,11 @@
 /**
- * A test's skeleton from its plan block — the implement skill (Naming) and agents/rules/specs.md (the
- * shape of a test, Titles, Steps, Tags and annotations): the title, its tags and case link, the role
- * (`test.use({ role })` when not the app's default), one `test.step` per plan step in the case's words —
- * the check step reading "verify", Setup: / Cleanup: steps as the block has them — and in each step its
- * route and expectation as comments, for the agent to replace with the code. Nothing beyond the block.
- * Written into the owner's spec: appended in its test.describe (a role's tests in that role's
- * describe), or the file created with the imports it uses. It type-checks; it checks nothing yet — the
- * gate says so until each step is written.
+ * A test's skeleton from its plan block — the implement skill (Naming) and agents/rules/specs.md (the shape of a
+ * test, Titles, Steps, Tags and annotations): the title, its tags and case link, the role when not the app's
+ * default, one step per plan step in the case's words — the check step reading "verify", Setup: / Cleanup: steps as
+ * the block has them — and in each step its route and expectation as comments, for the agent to replace with the
+ * code. Nothing beyond the block. Core reads the block, the map and the test list (a title written already); the
+ * language pack writes the skeleton into the owner's spec (`pack.draftSpec`, scripts/pack/contracts.md §Hooks). It
+ * checks nothing yet — the gate says so until each step is written.
  *
  *   npm run spec:draft -- <plan> <#>
  *
@@ -16,16 +15,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { caseIds, parseRoute } from "../gate/plans.mjs";
-import { isVisualCheckpoint, testsOf } from "../pack/ts/reader.mjs";
+import { loadPack } from "../pack/index.mjs";
 import { PLACEHOLDER, planPlace, posix } from "./plan-block.mjs";
 
 const ROOT = process.cwd();
 const USAGE = "npm run spec:draft -- <plan> <#>";
 const LAYER = { API: "api", UI: "ui", E2E: "e2e" };
-const isPrep = (title) => /^(Setup|Cleanup):/.test(title);
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-const quote = (text) => JSON.stringify(text);
-const notes = [];
 
 function stop(message) {
   console.log(`spec:draft: nothing written — ${message}`);
@@ -142,176 +137,7 @@ function defaultRoleOf(app) {
   return one("default role") ?? listed[0] ?? (signsIn ? "user" : accounts[0]) ?? "none";
 }
 
-/** What caseLinks() takes: the cases' folder when the app's case link has {folder} — from the specs beside, else the plan's folder link. */
-function folderArg(app, plan, specDirs) {
-  const links = Object.fromEntries([...mapText().matchAll(/^- case link(?: ([a-z0-9-]+))?:[ \t]*(\S+)/gm)].map(([, owner, link]) => [owner ?? "", link]));
-  const link = links[app] ?? links[""];
-  if (!link) {
-    notes.push(`specs/project-map.md §Test cases (TMS) has no "case link ${app}:" line — caseLinks() throws until it has (the plan skill adds it from the first case link pasted)`);
-    return "";
-  }
-  if (!link.includes("{folder}")) return "";
-  for (const dir of specDirs.filter((each) => fs.existsSync(each))) {
-    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".spec.ts"))) {
-      const given = /\bcaseLinks\(([^)]+)\)/.exec(fs.readFileSync(path.join(dir, file), "utf8"))?.[1];
-      if (given) return given.trim();
-    }
-  }
-  const prefix = link.slice(0, link.indexOf("{folder}")).replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
-  const named = new RegExp(`${prefix}([^/?#\\s)\`]+)`).exec(plan)?.[1];
-  if (named) return /^\d+$/.test(named) ? named : quote(named);
-  notes.push(`${app}'s case link has {folder} and neither the plan nor the specs beside it name the cases' folder — fill caseLinks("<folder>")`);
-  return quote("<folder>");
-}
-
-// ── The test ───────────────────────────────────────────────────────────────────────────────────────
-/** A plan step as a step title: the case's words, its looking verb ("review", "look at", "check", "compare") reading "verify". */
-function stepTitle(text) {
-  let title = capital(text.replace(/`([^`]*)`/g, "$1").replace(/\s+/g, " ").trim().replace(/[.;,]\s*$/, ""));
-  if (isPrep(title)) return title;
-  title = title.replace(/^(?:Review|Look at|Check|Compare)\s+/, "Verify ");
-  const joins = [...title.matchAll(/(?:;|,\s*then)\s+(?:review|look at|check|compare)\s+/gi)];
-  const last = joins.at(-1);
-  if (last) title = `${title.slice(0, last.index)} and verify ${title.slice(last.index + last[0].length)}`;
-  return title;
-}
-
-const comment = (label, text) => `// ${label}: ${text.replace(/\s+/g, " ").trim()}`;
-
-/** The test, as its lines from column 0. */
-function testLines(draft) {
-  const steps = draft.steps.map((step) => ({ ...step, title: stepTitle(step.text), lines: [] }));
-  const acting = steps.filter(({ title }) => !isPrep(title));
-  // Each step with a route of its own (`Route (step n):`) checks its own answer — each says what it verifies;
-  // a scenario of one route verifies once, in its last step.
-  const routedSteps = new Set(draft.routes.map(({ step }) => step).filter((step) => step !== null));
-  const checking = routedSteps.size ? acting.filter(({ n }) => routedSteps.has(n)) : acting.some(({ title }) => /\bverify\b/i.test(title)) ? [] : acting.slice(-1);
-  for (const step of checking.filter(({ title }) => !/\bverify\b/i.test(title))) {
-    step.title += " and verify <…>";
-    notes.push(`step ${step.n} reads "… and verify <…>" — name what it verifies (the implement skill, Naming)`);
-  }
-  const top = [];
-  for (const { step, line } of draft.routes) {
-    const into = step === null ? acting[0] : steps.find(({ n }) => n === step);
-    (into ? into.lines : top).push(comment(into || step === null ? "Route" : `Route (step ${step}, which the plan lacks)`, line));
-  }
-  for (const step of steps) if (step.expect) step.lines.push(comment("expect", step.expect));
-  // The case link only: the report takes the severity from the plan (src/reporting/report-tree.ts).
-  const annotation = draft.ids.map((id) => `tms(${id})`);
-  const annotated = annotation.length === 0 ? "" : `, annotation: ${annotation.length > 1 ? `[${annotation.join(", ")}]` : annotation[0]}`;
-  const options = `{ tag: [${draft.tags.map(quote).join(", ")}]${annotated} }`;
-  const head = [...(/^none\b/i.test(draft.data) ? [] : [comment("Data", draft.data)]), ...(/^none\b/i.test(draft.cleanup) ? [] : [comment("Cleanup", draft.cleanup)]), ...top];
-  return [
-    "test(",
-    `  ${quote(draft.title)},`,
-    `  ${options},`,
-    "  async () => {",
-    ...head.map((line) => `    ${line}`),
-    ...steps.flatMap(({ title, lines }) => [`    await test.step(${quote(title)}, async () => {`, ...lines.map((line) => `      ${line}`), "    });"]),
-    "  },",
-    ");",
-  ];
-}
-
-/** A role's tests sit in a describe of their own, so the tests after them keep the default role. */
-const roleDescribe = (role, test) => [`test.describe(${quote(role === "none" ? "Signed out" : `As ${role}`)}, () => {`, `  test.use({ role: ${quote(role)} });`, "", ...test.map((line) => (line ? `  ${line}` : line)), "});"];
-const indented = (lines, by) => lines.map((line) => (line ? `${" ".repeat(by)}${line}` : line)).join("\n");
-
-// ── The spec ───────────────────────────────────────────────────────────────────────────────────────
-/** The offset where the bracket opened at `from` closes — strings, comments and template literals skipped. */
-function closeOf(source, from) {
-  const templates = [];
-  let depth = 0;
-  let mode = null;
-  for (let at = from; at < source.length; at += 1) {
-    const [char, next] = [source[at], source[at + 1]];
-    if (mode === "//") {
-      if (char === "\n") mode = null;
-    } else if (mode === "/*") {
-      if (char === "*" && next === "/") [mode, at] = [null, at + 1];
-    } else if (mode === "'" || mode === '"') {
-      if (char === "\\") at += 1;
-      else if (char === mode || char === "\n") mode = null;
-    } else if (mode === "`") {
-      if (char === "\\") at += 1;
-      else if (char === "`") mode = null;
-      else if (char === "$" && next === "{") {
-        templates.push(depth);
-        [depth, mode, at] = [depth + 1, null, at + 1];
-      }
-    } else if (char === "/" && (next === "/" || next === "*")) [mode, at] = [`/${next}`, at + 1];
-    else if (char === "'" || char === '"' || char === "`") mode = char;
-    else if ("([{".includes(char)) depth += 1;
-    else if (")]}".includes(char)) {
-      depth -= 1;
-      if (templates.length && depth === templates.at(-1)) {
-        templates.pop();
-        mode = "`";
-      } else if (depth === 0) return at;
-    }
-  }
-  return -1;
-}
-
-const lineStartAt = (source, offset) => source.lastIndexOf("\n", offset - 1) + 1;
-const indentAt = (source, offset) => /^[ \t]*/.exec(source.slice(lineStartAt(source, offset)))[0].length;
-
-/** Each test.describe of the spec: where it starts, its indentation, and where its body's closing line starts. */
-function describesOf(source) {
-  return [...source.matchAll(/\btest\.describe\(/g)].flatMap((match) => {
-    const close = closeOf(source, match.index + "test.describe".length);
-    const brace = source.slice(0, close).search(/\}\s*,?\s*$/);
-    return close === -1 || brace === -1 ? [] : [{ start: match.index, close, indent: indentAt(source, match.index), bodyEnd: lineStartAt(source, brace) }];
-  });
-}
-
-/** The end of the import statements (offset), 0 when there are none. */
-const importsEnd = (source) => [...source.matchAll(/^import\b(?:[\s\S]*?\bfrom\s*)?["'][^"'\n]+["'];?[ \t]*$/gm)].reduce((end, match) => match.index + match[0].length, 0);
-
-function withImports(source, draft, app, tmsLine) {
-  let text = source;
-  const fixtures = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*["']src/fixtures/${app}/test["'];?`);
-  if (draft.ids.length && !/\bconst\s+tms\s*=\s*caseLinks\(/.test(text)) {
-    const found = fixtures.exec(text);
-    if (found) {
-      const names = [...new Set([...found[1].split(",").map((name) => name.trim()).filter(Boolean), "caseLinks"])].sort();
-      text = text.replace(found[0], `import { ${names.join(", ")} } from "src/fixtures/${app}/test";`);
-    } else text = `import { caseLinks } from "src/fixtures/${app}/test";\n${text}`;
-  }
-  if (draft.ids.length && !/\bconst\s+tms\s*=\s*caseLinks\(/.test(text)) {
-    const end = importsEnd(text);
-    text = `${text.slice(0, end)}\n\n${tmsLine()}${text.slice(end)}`;
-  }
-  return text;
-}
-
-/** The test put into the spec's text: in the describe of its role, else at the end of the top describe (or the file). */
-function appended(source, draft, test, defaultRole) {
-  const describes = describesOf(source);
-  const inner = (offset) => describes.filter(({ start, close }) => start < offset && offset < close).sort((a, b) => b.start - a.start)[0];
-  const insert = (offset, text) => `${source.slice(0, offset)}\n${text}\n${source.slice(offset)}`;
-  if (draft.role !== defaultRole) {
-    const use = new RegExp(`test\\.use\\(\\s*\\{[^}]*\\brole\\s*:\\s*["'\`]${draft.role}["'\`]`).exec(source);
-    const home = use && inner(use.index);
-    if (home) return { text: insert(home.bodyEnd, indented(test, indentAt(source, use.index))), where: `appended in its role's test.describe` };
-  }
-  const lines = draft.role === defaultRole ? test : roleDescribe(draft.role, test);
-  const top = describes.find(({ indent }) => indent === 0);
-  if (top) return { text: insert(top.bodyEnd, indented(lines, 2)), where: "appended in its test.describe" };
-  return { text: `${source.replace(/\s+$/, "")}\n\n${indented(lines, 0)}\n`, where: "appended at its end" };
-}
-
-/** How a route's answer is read in the test (docs/Layer Routing Algorithm.md §7) — one line per kind the block's routes use. */
-function routeNotes(routes) {
-  const kinds = new Set(routes.map(({ line }) => /^(api|intercept|no-request|screen-only)\b/.exec(line)?.[1]).filter(Boolean));
-  return [
-    ...(kinds.has("intercept") ? ["an intercept route: the action's answer through answerTo / answersTo (src/fixtures/pages.fixture.ts) — never a second read of it"] : []),
-    ...(kinds.has("api") ? ["an api route: the call through the app's bound client, its answer read with answerOf and checked in the step: expect(answer.status, answer.says) (src/assertions/shared/http.ts)"] : []),
-    ...(kinds.has("no-request") || kinds.has("screen-only") ? ["a no-request / screen-only route listens to nothing — the screen's checks only"] : []),
-  ];
-}
-
-function main(argv) {
+async function main(argv) {
   const [given, number, ...rest] = argv;
   if (!given || !/^\d+$/.test(number ?? "") || rest.length) stop(`name the plan and the block's number\n${USAGE}`);
   const place = planPlace(given);
@@ -320,56 +146,35 @@ function main(argv) {
   const plan = fs.readFileSync(path.join(ROOT, place.file), "utf8").replace(/\r\n/g, "\n");
   const draft = draftOf(readBlock(plan, Number(number)));
   const app = place.platform;
+  const pack = await loadPack(ROOT);
 
   if (place.kind === "journey" && draft.owner !== "E2E") stop(`a journey plan's scenario is E2E — "${draft.title}" says ${draft.owner}`);
-  if (place.kind === "feature" && draft.owner === "E2E") stop(`an E2E scenario has a journey plan of its own (specs/e2e/${app}/${place.area}/<journey>.md) and its spec tests/e2e/${app}/${place.area}/<journey>.e2e.spec.ts (agents/rules/plans.md §E2E journeys)`);
-  if (!fs.existsSync(path.join(ROOT, "src", "fixtures", app, "test.ts"))) stop(`${app} has no fixtures of its own yet — npm run app:add -- ${app}, then draft again`);
-  const spec =
-    place.kind === "journey" ? `tests/e2e/${app}/${place.area}/${place.name}.e2e.spec.ts` : `tests/${draft.layer}/${app}/${place.area}/${place.name}/${place.name}.${draft.layer}.spec.ts`;
+  if (place.kind === "feature" && draft.owner === "E2E") stop(`an E2E scenario has a journey plan of its own (specs/e2e/${app}/${place.area}/<journey>.md) and its spec tests/e2e/${app}/${place.area}/<journey>${pack.layout.specSuffix("e2e")} (agents/rules/plans.md §E2E journeys)`);
 
   // A scenario's test is written once: never again in its own spec, nor anywhere else in the app. A
   // screenshot checkpoint in its own -visual spec is not a second test of it (agents/rules/specs.md).
-  for (const layer of ["api", "ui", "e2e"]) {
-    const dir = path.join(ROOT, "tests", layer, app);
-    const specs = fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String).filter((name) => name.endsWith(".spec.ts")) : [];
-    for (const name of specs) {
-      const tests = testsOf(fs.readFileSync(path.join(dir, name), "utf8")).filter(({ tags }) => !isVisualCheckpoint(posix(name), tags));
-      if (tests.some(({ title }) => title === draft.title)) stop(`"${draft.title}" is written already — tests/${layer}/${app}/${posix(name)}`);
-    }
+  for (const entry of pack.listTests().files.filter((each) => each.app === app && ["api", "ui", "e2e"].includes(each.layer))) {
+    const tests = entry.tests.filter(({ visualCheckpoint, declaredAs }) => !visualCheckpoint && !declaredAs);
+    if (tests.some(({ title }) => title === draft.title)) stop(`"${draft.title}" is written already — ${entry.file}`);
   }
 
-  const full = path.join(ROOT, spec);
-  const specDirs = [...new Set(["api", "ui", "e2e"].map((layer) => path.dirname(path.join(ROOT, spec.replace(/^tests\/(api|ui|e2e)\//, `tests/${layer}/`)))))];
-  const tmsLine = () => `const tms = caseLinks(${folderArg(app, plan, specDirs)});`;
-  const defaultRole = defaultRoleOf(app);
-  const test = testLines(draft);
-  let text;
-  let where;
-  if (fs.existsSync(full)) {
-    const original = fs.readFileSync(full, "utf8");
-    const eol = original.includes("\r\n") ? "\r\n" : "\n";
-    ({ text, where } = appended(withImports(original.replace(/\r\n/g, "\n"), draft, app, tmsLine), draft, test, defaultRole));
-    text = text.replace(/\n/g, eol);
-  } else {
-    const heading = /^# (.+)$/m.exec(plan)?.[1]?.trim() ?? place.name;
-    const imports = [`import { ${draft.ids.length ? "caseLinks, " : ""}test } from "src/fixtures/${app}/test";`];
-    const body = draft.role === defaultRole ? test : roleDescribe(draft.role, test);
-    text = [...imports, "", ...(draft.ids.length ? [tmsLine(), ""] : []), `test.describe(${quote(heading)}, () => {`, indented(body, 2), "});", ""].join("\n");
-    where = "a new spec";
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-  }
-  fs.writeFileSync(full, text);
+  // The skeleton in the test language (scripts/pack/contracts.md §Hooks).
+  const written = pack.draftSpec({ draft, place, plan, app, defaultRole: defaultRoleOf(app) });
+  if (written.stop) stop(written.stop);
+  const full = path.join(ROOT, written.spec);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, written.text);
   console.log(
     [
-      `spec:draft — #${number} "${draft.title}" → ${spec} (${where}${draft.role === defaultRole ? "" : `, as ${draft.role}`})`,
+      `spec:draft — #${number} "${draft.title}" → ${written.spec} (${written.where}${draft.role === defaultRoleOf(app) ? "" : `, as ${draft.role}`})`,
       "",
-      indented(test, 0),
+      written.test,
       "",
-      ...notes.map((note) => `! ${note}`),
-      ...routeNotes(draft.routes).map((note) => `· ${note}`),
+      ...written.notes.map((note) => `! ${note}`),
+      ...written.routeNotes.map((note) => `· ${note}`),
       `Next: write each step — its comments name the route and what it proves; the code replaces them. Until then qa:gate fails the test (still a skeleton, checks nothing, its route).`,
     ].join("\n"),
   );
 }
 
-main(process.argv.slice(2));
+await main(process.argv.slice(2));

@@ -70,3 +70,36 @@ the spec. verify reads a spoil whose test has no row and whose spec is named her
 
 `ctx.routedTests()` returns each listed test of a routed ready scenario, matched by core: `{ spec, file, layer, owner,
 test, index, scenario, written }`. `index` is the test's place in its file's `tests[]`.
+
+## Runs: `pack.runTests(…)`, `scripts/pack/cli.mjs`
+
+Every npm test script goes through `scripts/run-tests.mjs` (and `auth:sign-in` through `scripts/auth.mjs`), which says
+what to run as a selection and leaves the runner's options to the pack. The second pass (which failures, the merge,
+the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass`, and the causes verify
+never reads as the check are `notTheCheck`.
+
+| Member | What core asks |
+|---|---|
+| `runTests({ selection, locations, projects, workers, retries, secondPass, env, extra })` | one run, its exit status; the reporter writes the run summary. `selection` = `{ layers, browsers, apps, tags, exclude, feature, lastFailed }` (layers `smoke·api·ui·e2e`, browsers `firefox·webkit·mobile`); `extra` = the person's own runner options, last |
+| `lastFailed()` · `dropFromLastFailed(ids)` | how many tests the last run failed · the second pass's passes leave that list |
+| `ensureBrowsers({ others, check, postinstall })` | the browsers a run needs; `check` → `{ ready, line }` |
+| `installBrowsers({ all })` · `typecheck()` · `dataSweep()` | `npm run browsers:install[:all]`, `typecheck`, `data:sweep` (through `scripts/pack/cli.mjs`) |
+| `printRunnerList(args)` | `npm run test:list` without `--json` |
+
+## Hooks, help, agent texts
+
+| Member | Used by |
+|---|---|
+| `draftSpec({ draft, place, plan, app, defaultRole })` → `{ spec, text, where, test, notes, routeNotes }` or `{ stop }` | `npm run spec:draft` (core reads the block, the map and the test list) |
+| `addApp(app)` → lines to print | `npm run app:add` (core checks the map) |
+| `apiTypes.{ fileOf, prepare, write }` | `npm run api:types` (core reads the map and the OpenAPI contract) |
+| `helpRows` | `npm run help` — the pack's words for the rows that are its own |
+| `scripts/pack/<language>/agents/` | `npm run agents:sync` merges each `<!-- pack:<name> -->` section of a pack text at its `{{pack:<name>}}` marker in agents/, a pack text with no core text is one of its own, `globs.json` gives each rule's `globs: {{pack:globs}}` |
+
+## The language of a test home
+
+`package.json` `"kit": { "language": … }` names it; the installer records it (`--language ts|python`). The TypeScript
+pack lives at the kit's root; another lives in `packs/<language>/` (kit-only) laid out as in a home. `npm run kit:use --
+<language>` (a home with no tests of its own) takes away the files `scripts/pack/<language>.files` lists and copies the
+new pack's; an update maps `packs/<language>/X` to `X` for such a home (`bin/ownership.mjs` `languageTree`), and deletes
+the files the split moved (`MOVED`, the same file).

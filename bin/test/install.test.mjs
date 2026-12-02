@@ -34,7 +34,7 @@ const filesIn = (dir, from = dir) =>
   });
 
 test("whose a file is: the kit's own, an agent's copy, the project's, or the kit's to update", () => {
-  for (const file of ["bin/install.mjs", "bin/test/install.test.mjs", "LICENSE", ".github/workflows/playwright.yml", "ci/gitlab/gitlab-ci.yml"]) assert.equal(ownerOf(file), "none", file);
+  for (const file of ["bin/install.mjs", "bin/test/install.test.mjs", "LICENSE", ".github/workflows/playwright.yml", "ci/gitlab/gitlab-ci.yml", "packs/python/scripts/pack/python.mjs"]) assert.equal(ownerOf(file), "none", file);
   for (const file of [".cursor/rules/plans.mdc", ".cursor/commands/plan.md", ".claude/skills/plan/SKILL.md", ".claude/agents/reviewer.md", ".mcp.json", ".claude/settings.json", ".cursor/hooks.json"]) {
     assert.equal(ownerOf(file), "copy", file);
   }
@@ -93,4 +93,36 @@ test("an install for GitHub Copilot: its instructions, rules by file, skills and
   assert.equal(JSON.parse(read(".github/hooks/playwright-ai-kit.json")).hooks.agentStop[0].command, "node scripts/agent/stop-check.mjs --agent copilot");
   assert.equal(JSON.parse(read(".mcp.json")).mcpServers.playwright.type, "stdio");
   for (const other of [".claude", ".cursor"]) assert.ok(!fs.existsSync(path.join(dir, other)), other);
+});
+
+test("--language python: the Python pack in place of the TypeScript one, the language recorded", (t) => {
+  const dir = tempFolder(t);
+  const result = install(dir, ".", "--agent", "claude", "--ci", "github", "--language", "python");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  assert.equal(pkg.kit.language, "python");
+  assert.equal(pkg.devDependencies["@playwright/test"], undefined, "the TypeScript pack's packages are gone");
+  assert.ok(pkg.devDependencies.allure, "core's packages stay");
+  assert.ok(fs.existsSync(path.join(dir, "scripts", "pack", "python.mjs")));
+  for (const gone of ["src", "playwright.config.ts", "tsconfig.json", "scripts/pack/ts.mjs", "scripts/pack/ts", "tests/smoke/sign-in.smoke.spec.ts"]) assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is the TypeScript pack's`);
+  assert.ok(!fs.existsSync(path.join(dir, "packs")) && !fs.existsSync(path.join(dir, "ci")), "packs/ and their CI templates stay in the kit");
+  assert.ok(fs.existsSync(path.join(dir, "scripts", "gate", "check.mjs")) && fs.existsSync(path.join(dir, ".claude", "rules", "plans.md")), "core and the agents' copies are there");
+  assert.match(fs.readFileSync(path.join(dir, ".github", "workflows", "playwright.yml"), "utf8"), /Playwright Python CI/, "the CI template of its language");
+  // The skeleton says what it lacks instead of guessing.
+  const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
+  assert.notEqual(list.status, 0);
+  assert.match(list.stderr, /the Python pack does not list tests yet/);
+});
+
+test("kit:use refuses in a test home that has tests of its own", (t) => {
+  const dir = tempFolder(t);
+  assert.equal(install(dir, ".", "--agent", "claude", "--ci", "none").status, 0);
+  const spec = path.join(dir, "tests", "ui", "shop", "cart", "basket", "basket.ui.spec.ts");
+  fs.mkdirSync(path.dirname(spec), { recursive: true });
+  fs.writeFileSync(spec, 'import { test } from "src/fixtures/shop/test";\n\ntest("Adds an item", { tag: ["@regression"] }, async () => {});\n');
+  const use = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), "python", "--from", KIT], { cwd: dir, encoding: "utf8" });
+  assert.equal(use.status, 1, use.stdout);
+  assert.match(use.stderr, /this test home has tests \(tests\/ui\/shop\/cart\/basket\/basket\.ui\.spec\.ts\)/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).kit.language, "ts", "nothing changed");
+  assert.ok(fs.existsSync(path.join(dir, "playwright.config.ts")));
 });

@@ -128,6 +128,7 @@ A run's summary ends with the command it needs next. Which command when: [Workfl
 | `npm run allure:open` | the report |
 | `npm run env:prepare` | `.env` names and addresses — you type the secrets |
 | `npm run agents:use -- <ai>` | which AI this folder works with |
+| `npm run kit:use -- python` | the tests' language (TypeScript by default; `packs/python/` is a skeleton for now) — before the first test |
 
 Every script: `npm run help`.
 

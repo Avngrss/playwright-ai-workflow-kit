@@ -1,12 +1,10 @@
 /**
  * Writes each app's API types from its contract — the Docs cell of the app's API row in
- * specs/project-map.md §Apps and services (`{API_BASE_URL}/swagger.json`, .env names in braces) — to
- * src/api/clients/<app>/contract.client.ts. The app's clients take their answer types from it
- * (`components["schemas"]["Order"]`) and tie their answer schemas to it (`fieldsOf`,
- * src/assertions/shared/http.ts; agents/rules/api.md §Response schemas). Run again when the API
- * changes; `npm run typecheck` then names every client and test to update. A contract that cannot be
- * read leaves the app's file as it was. OpenAPI 3 only (openapi-typescript); operations with a method it
- * does not read (OpenAPI 3.2's `query`) are left out of the types — a warning names them.
+ * specs/project-map.md §Apps and services (`{API_BASE_URL}/swagger.json`, .env names in braces). Core reads the
+ * map and the contract (OpenAPI 3 only); the language pack writes the types (`pack.apiTypes`,
+ * scripts/pack/contracts.md §Hooks — for TypeScript src/api/clients/<app>/contract.client.ts, agents/rules/api.md
+ * §Response schemas). Run again when the API changes; `npm run typecheck` then names every client and test to
+ * update. A contract that cannot be read leaves the app's file as it was.
  *
  *   npm run api:types              every app whose API row names a contract
  *   npm run api:types -- <app>     one app
@@ -14,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
+import { loadPack } from "../pack/index.mjs";
 
 dotenv.config({ quiet: true });
 const root = process.cwd();
@@ -38,39 +37,17 @@ if (!apps.length) {
   process.exit(only ? 1 : 0);
 }
 
-let openapiTS;
-try {
-  ({ default: openapiTS } = await import("openapi-typescript"));
-} catch {
-  console.error("openapi-typescript is not installed — run npm install (package.json lists it).");
+const { apiTypes } = await loadPack(root);
+const missing = await apiTypes.prepare();
+if (missing) {
+  console.error(missing);
   process.exit(1);
-}
-
-// The methods openapi-typescript 6 writes; a path item's other fields are not operations.
-const READ_METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
-const PATH_FIELDS = new Set(["summary", "description", "servers", "parameters", "$ref", "additionalOperations"]);
-
-/**
- * The operations the generated types leave out without a word: methods openapi-typescript 6 does not
- * read — OpenAPI 3.2's `query`, a path item's `additionalOperations` — each { method, route }.
- */
-function leftOut(contract) {
-  const left = [];
-  for (const [route, item] of Object.entries(contract.paths ?? {})) {
-    if (!item || typeof item !== "object") continue;
-    for (const [key, value] of Object.entries(item)) {
-      if (!READ_METHODS.has(key) && !PATH_FIELDS.has(key) && value && typeof value === "object") left.push({ method: key, route });
-    }
-    for (const method of Object.keys(item.additionalOperations ?? {})) left.push({ method, route });
-  }
-  return left;
 }
 
 let failed = 0;
 for (const { app, address } of apps) {
-  const file = path.join("src", "api", "clients", app, "contract.client.ts");
-  const full = path.join(root, file);
-  const before = fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  const file = apiTypes.fileOf(app);
+  const before = fs.existsSync(path.join(root, file));
   try {
     const unset = [...address.matchAll(/\{([A-Z0-9_]+)\}/g)].map(([, name]) => name).filter((name) => !process.env[name]?.trim());
     if (unset.length) throw new Error(`${unset.join(", ")} not set in .env`);
@@ -81,22 +58,11 @@ for (const { app, address } of apps) {
       throw new Error("it is not JSON");
     });
     if (!/^3\./.test(String(contract.openapi ?? ""))) throw new Error(`it is not OpenAPI 3 (${contract.swagger ? `Swagger ${contract.swagger}` : "no openapi version"})`);
-    const types = await openapiTS(contract, { commentHeader: `// Written by npm run api:types from ${address} — never edited by hand: run it again when the API changes.\n` });
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, types);
-    const schemas = Object.keys(contract.components?.schemas ?? {}).length;
-    const what = before === types ? "unchanged" : before ? "updated — npm run typecheck names every place to update" : "written";
-    console.log(`${app}: ${file.split(path.sep).join("/")} ${what} (${schemas} answer types).`);
-    const left = leftOut(contract);
-    if (left.length) {
-      const methods = [...new Set(left.map(({ method }) => method.toLowerCase()))].join(", ");
-      const where = left.map(({ method, route }) => `${method.toUpperCase()} ${route}`);
-      console.log(`! ${app}: ${left.length} operations left out — methods openapi-typescript 6 does not read: ${methods} (${where.slice(0, 5).join(", ")}${where.length > 5 ? `, … ${where.length - 5} more` : ""}) — a client for one keeps hand-written types`);
-    }
+    for (const line of await apiTypes.write({ app, address, contract })) console.log(line);
   } catch (error) {
     failed += 1;
     const reason = error.cause?.code ? `${error.message} (${error.cause.code})` : error.message;
-    console.error(`${app}: the contract ${address} could not be read — ${reason}; ${before ? `${file.split(path.sep).join("/")} stays as it was` : "the clients keep their hand-written types"}.`);
+    console.error(`${app}: the contract ${address} could not be read — ${reason}; ${before ? `${file} stays as it was` : "the clients keep their hand-written types"}.`);
   }
 }
 process.exit(failed ? 1 : 0);

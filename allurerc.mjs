@@ -6,8 +6,8 @@
 // `platform` label), next to the report of all of them.
 import fs from "node:fs";
 import path from "node:path";
-// Each failure under its likely cause (src/reporting/report-categories.mjs, part of the template).
-import { categories } from "./src/reporting/report-categories.mjs";
+// Each failure under its likely cause (scripts/report/report-categories.mjs — core's, for every test language).
+import { categories } from "./scripts/report/report-categories.mjs";
 
 const RESULTS = "reports/allure/results";
 const GROUP_BY = ["epic", "feature", "story", "layer"];

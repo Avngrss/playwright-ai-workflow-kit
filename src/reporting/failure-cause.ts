@@ -6,7 +6,7 @@ import type { ContractFinding, ScreenFinding } from "./product-change";
  * read from where and how it failed. The verdict is a hint for the first look, never the answer:
  * whether it is a bug is decided by a retest by hand — and whether a change of the product was
  * intended, by the agent's triage of the run. The same words reach the report (its first line and its
- * Categories tab, report-categories.mjs) and the run's summary.
+ * Categories tab, scripts/report/report-categories.mjs) and the run's summary.
  */
 
 /** Core's causes (scripts/report/causes.json, their labels): the words a failure's cause is told in. */

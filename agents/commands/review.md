@@ -19,8 +19,7 @@ Read only:
    title, `Steps:` and `expect:` lines.
 2. **What the engineer accepted** — each block's `Data:` and `Rules:` lines, word for word: a check built on them as
    written is no finding. Nothing else of the plan (not `Level:`, `Route:`, `Why:`, briefs, change log, other blocks).
-3. **The tests** — every test of these cases (the specs named) and the files each imports: Page Objects, components,
-   clients, fixtures, `src/assertions/`.
+3. **The tests** — every test of these cases (the specs named) and the files each imports: {{pack:review-imports}}.
 4. **The run's report** — `reports/run-summary.md`.
 
 Look for:

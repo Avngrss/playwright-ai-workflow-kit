@@ -149,3 +149,27 @@ test("--update in a folder the kit did not install stops before a change", (t) =
   assert.match(result.stderr, /is not a test home the kit installed/);
   assert.equal(fs.readFileSync(path.join(dir, "package.json"), "utf8"), '{ "name": "not-a-kit" }\n');
 });
+
+test("--update of a 1.8.0 home: the files the core/pack split moved leave it, changed ones too; it stays a TypeScript home", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-upgrade-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // The home as the 1.8.0 installer left it: the kit's files at its commit, the kit's own ones aside.
+  const release = git(KIT, "rev-parse", "26f04eb");
+  const home = path.join(dir, "home");
+  fs.mkdirSync(home);
+  const archive = spawnSync("git", ["archive", release], { cwd: KIT, maxBuffer: 256 * 1024 * 1024 });
+  assert.equal(spawnSync("tar", ["-x", "-C", home], { input: archive.stdout }).status, 0);
+  for (const own of ["bin", "LICENSE", ".github", "ci"]) fs.rmSync(path.join(home, own), { recursive: true, force: true });
+  edit(home, "package.json", (text) => `${JSON.stringify({ ...JSON.parse(text), playwrightAiKit: { version: "1.8.0", commit: release } }, null, 2)}\n`);
+  edit(home, "scripts/gate/models.mjs", (text) => `${text}\n// our change\n`);
+
+  const updated = update(KIT, home, "--yes");
+  assert.equal(updated.status, 0, updated.stderr || updated.stdout);
+  for (const moved of ["scripts/gate/patterns.mjs", "scripts/gate/models.mjs", "scripts/gate/reading.mjs", "agents/rules/ui.md", "src/reporting/report-categories.mjs"]) {
+    assert.equal(read(home, moved), undefined, `${moved} moved in the kit`);
+  }
+  assert.match(updated.stdout, /scripts\/gate\/models\.mjs — moved in the kit to scripts\/pack\/ts\/gate\/models\.mjs — yours was changed/);
+  for (const now of ["scripts/pack/ts/gate/models.mjs", "scripts/pack/ts/agents/rules/ui.md", "scripts/report/report-categories.mjs", "scripts/pack/ts.files", "playwright.config.ts"]) assert.ok(read(home, now) !== undefined, `${now} is there`);
+  assert.equal(read(home, "packs/python/scripts/pack/python.mjs"), undefined, "packs/ stay in the kit");
+  assert.equal(read(home, ".claude/rules/ui.md")?.includes("Page Objects and components"), true, "the agents' copies written from the merged texts");
+});

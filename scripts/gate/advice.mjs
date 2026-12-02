@@ -11,7 +11,7 @@ import { at, read } from "./context.mjs";
 function adviseTunedFiles(_files, report) {
   const allurerc = at("allurerc.mjs");
   if (fs.existsSync(allurerc) && !read(allurerc).includes("report-categories.mjs")) {
-    report.warn(allurerc, 'the report sorts no failure by its likely cause — add import { categories } from "./src/reporting/report-categories.mjs" and categories, to the exported config');
+    report.warn(allurerc, 'the report sorts no failure by its likely cause — add import { categories } from "./scripts/report/report-categories.mjs" and categories, to the exported config');
   }
 }
 

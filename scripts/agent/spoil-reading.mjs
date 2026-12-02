@@ -4,12 +4,17 @@
  * before the spoil (§Test list: the test, its steps, its checks) — red at its line, red elsewhere, green (blind) or not
  * run. Apart from verify so a test can feed it results (bin/test/spoil-reading.test.mjs).
  */
+import fs from "node:fs";
 
 /**
- * Causes that are never the check itself (scripts/report/causes.json): the stand, the sign-in, a setting;
+ * Causes that are never the check itself (scripts/report/causes.json `notTheCheck`): the stand, the sign-in, a setting;
  * "test code" and "screenshot without a baseline" are a spoil that broke the test, not its check catching a wrong value.
  */
-const NOT_THE_CHECK = new Set(["setting missing", "stand unavailable", "out of time", "sign-in or access", "server error", "stand data", "cleanup", "test code", "screenshot without a baseline"]);
+const NOT_THE_CHECK = new Set(
+  JSON.parse(fs.readFileSync(new URL("../report/causes.json", import.meta.url), "utf8"))
+    .causes.filter((cause) => cause.notTheCheck)
+    .map(({ label }) => label),
+);
 
 /**
  * The answer's status, checked before a `check:` rule on the same line: "… answered 404 instead of 200". A spoiled

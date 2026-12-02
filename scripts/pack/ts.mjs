@@ -14,6 +14,8 @@ import { collectFiles, PER_APP_KINDS } from "./ts/files.mjs";
 import { gateRules } from "./ts/gate/index.mjs";
 import { blankTexts, CHECK_CALL } from "./ts/gate/reading.mjs";
 import { closeOf, isVisualCheckpoint, locksOf, roleAt, tagsOf, testsOf } from "./ts/reader.mjs";
+import { addApp, apiTypes, draftSpec } from "./ts/hooks.mjs";
+import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, typecheck } from "./ts/run.mjs";
 
 export const language = "ts";
 
@@ -207,7 +209,38 @@ export function printRunnerList(args = []) {
 export const sourceDirs = ["tests", "src"];
 export const layout = { specSuffix: (layer) => `.${layer}.spec.ts`, smokeFile: "sign-in.smoke.spec.ts", supportKinds: PER_APP_KINDS };
 
+/** npm run help in TypeScript's words where a row is the language's own (scripts/agent/help.mjs). */
+export const helpRows = {
+  "test:feature": { args: "-- <feature folder> [Playwright options]" },
+  "qa:gate": { what: "the conventions, then tsc — after every change, before every commit; each finding says how to fix it" },
+  typecheck: { what: "tsc only — the second half of the gate" },
+  "api:types": { what: "the app's answer types from its contract → src/api/clients/<app>/contract.client.ts" },
+  "browsers:install · browsers:install:all": { what: "Chromium · every browser" },
+};
+
 /** The pack's source files by kind, for its gate rules (ts/files.mjs). */
 export const sourceGroups = () => collectFiles();
 
-export default { language, sourceDirs, layout, sourceGroups, listTests, printRunnerList, gateRules };
+export default {
+  language,
+  sourceDirs,
+  layout,
+  sourceGroups,
+  listTests,
+  printRunnerList,
+  gateRules,
+  helpRows,
+  // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep.
+  argsOf,
+  runTests,
+  lastFailed,
+  dropFromLastFailed,
+  ensureBrowsers,
+  installBrowsers,
+  typecheck,
+  dataSweep,
+  // Hooks (ts/hooks.mjs): spec:draft, app:add and api:types written as TypeScript.
+  draftSpec,
+  addApp,
+  apiTypes,
+};

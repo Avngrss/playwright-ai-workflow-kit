@@ -102,3 +102,14 @@ test("with Copilot chosen, Claude Code's hook run by Copilot leaves the stop to 
   const byClaude = stop(kit, { session_id: "s1", hook_event_name: "Stop", permission_mode: "default", last_assistant_message: "Plan saved." });
   assert.equal(byClaude.status, 2);
 });
+
+test("a language pack that fails to load never stands in the agent's way: the stop goes through, silent", (t) => {
+  const kit = clone(t);
+  const pkg = JSON.parse(fs.readFileSync(path.join(kit, "package.json"), "utf8"));
+  write(kit, "package.json", `${JSON.stringify({ ...pkg, kit: { language: "no-such-pack" } }, null, 2)}\n`);
+  write(kit, "specs/shop/cart/cart/cart.md", BAD_PLAN);
+  const result = stop(kit, {});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  assert.equal(result.stdout, "");
+});

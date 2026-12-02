@@ -1,0 +1,19 @@
+# GitLab counterpart of the Python pack's GitHub workflow.
+#
+# This path is the etalon template. GitLab only runs a file named .gitlab-ci.yml
+# at the repository root — copy this file there if the project uses GitLab CI.
+# The test home in a folder of a product repo (e.g. qa/): each script starts with `cd qa`.
+
+# A PLACEHOLDER: the Python pack (the kit's next version) fills this pipeline in — a Python image, pip install -r
+# requirements.txt, playwright install chromium, then qa:gate, test:list, test:smoke, test:regression. Until then
+# it runs the conventions gate only.
+
+stages:
+  - gate
+
+gate:
+  stage: gate
+  image: node:22
+  script:
+    - npm ci
+    - npm run qa:gate
