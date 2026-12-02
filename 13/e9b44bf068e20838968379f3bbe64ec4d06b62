@@ -1,0 +1,69 @@
+bin/test/fixtures/drift/gate-code.json
+  s_1c1eee43656932::t_dc105559344f46 1-692
+bin/test/fixtures/drift/gate-words.json
+  s_1c1eee43656932::t_cafa8ca2a5978d 1-61
+packs/python/scripts/pack/python.mjs
+  s_1c1eee43656932::t_6ee82e0e1e646e 7,15,201-202,223
+packs/python/scripts/pack/python/files.mjs
+  s_1c1eee43656932::t_0de39b6f4bc2dd 2,40-57
+packs/python/scripts/pack/python/gate/facts.mjs
+  s_1c1eee43656932::t_27c94e08697253 1-62
+packs/python/scripts/pack/python/read_source.py
+  s_1c1eee43656932::t_3df9341d8d9588 15-24,263-639,644-645,651-654,659,663,666-667
+packs/python/scripts/pack/python/reader.mjs
+  s_1c1eee43656932::t_b6bcb8a5d58860 33-56
+packs/python/src/data/baseline.py
+  s_1c1eee43656932::t_dee846bab0e03d 9-10
+packs/python/src/reporting/visual.py
+  s_1c1eee43656932::t_322ccc5f3460a2 31,182
+packs/python/tests/smoke/sign_in_smoke_test.py
+  s_1c1eee43656932::t_5e26a46add184a 94-99
+bin/test/fixtures/drift/gate-layout.json
+  s_1c1eee43656932::t_b84e2d8aef341d 1-139
+bin/test/fixtures/drift/gate-patterns.json
+  s_1c1eee43656932::t_b449db3a98d8b4 1-656
+bin/test/fixtures/drift/gate-specs.json
+  s_1c1eee43656932::t_9ac6ef02176b8b 1-962
+bin/test/fixtures/drift/gate-support.json
+  s_1c1eee43656932::t_ed27cf89594bc0 1-327
+bin/test/python-gate.test.mjs
+  s_1c1eee43656932::t_82dc76748ad59e 1-157
+packs/python/scripts/pack/python/agents/rules/ui.md
+  s_1c1eee43656932::t_b2c067ca573293 1-191
+packs/python/scripts/pack/python/gate/advice.mjs
+  s_1c1eee43656932::t_7e95ade375a8bd 1-126
+packs/python/scripts/pack/python/gate/index.mjs
+  s_1c1eee43656932::t_29f007fee15bbb 1-48
+packs/python/scripts/pack/python/gate/layout.mjs
+  s_1c1eee43656932::t_018f58436949a8 1-126
+packs/python/scripts/pack/python/gate/models.mjs
+  s_1c1eee43656932::t_f0f959e0288253 1-68
+packs/python/scripts/pack/python/gate/patterns.mjs
+  s_1c1eee43656932::t_eda6befc5c5f2e 1-199
+packs/python/scripts/pack/python/gate/reading.mjs
+  s_1c1eee43656932::t_3b18fb5a57d92e 1-80
+packs/python/scripts/pack/python/gate/repeats.mjs
+  s_1c1eee43656932::t_31fa08539bae23 1-148
+packs/python/scripts/pack/python/gate/routes.mjs
+  s_1c1eee43656932::t_2bbf41fa3f8e85 1-135
+packs/python/scripts/pack/python/gate/specs.mjs
+  s_1c1eee43656932::t_b5330fec2c54f0 1-314
+packs/python/scripts/pack/python/gate/support.mjs
+  s_1c1eee43656932::t_547825302d973c 1-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13e9b44bf068e20838968379f3bbe64ec4d06b62",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
