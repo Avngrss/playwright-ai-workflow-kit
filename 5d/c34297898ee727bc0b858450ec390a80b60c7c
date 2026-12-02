@@ -1,0 +1,47 @@
+bin/update.mjs
+  s_d22d32a80340a3::t_003e534ac35653 12-15,34,52-53,56-59
+bin/upgrade.mjs
+  s_5a14ef979817d5::t_4e9afd5469fa46 11
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_7fdb14cf110959 53
+scripts/gate/agents.mjs
+  s_d22d32a80340a3::t_4b388651cb9d6f 1,17-22
+bin/ownership.mjs
+  s_d22d32a80340a3::t_909f96a32fde34 19-21
+bin/test/agents-sync.test.mjs
+  s_d22d32a80340a3::t_03259e3e7ef00f 1-56
+bin/test/update.test.mjs
+  s_d22d32a80340a3::t_3684b91ed677d8 40-47
+bin/test/upgrade.test.mjs
+  s_d22d32a80340a3::t_2d223c4de7b1bb 153,165,169,172-176,180
+scripts/agent/agents-sync.mjs
+  s_d22d32a80340a3::t_46e06b037c1232 96-130,386-391
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_a9acf4728577dc 105-106
+scripts/run-tests.mjs
+  s_d22d32a80340a3::t_18ee54eba23de0 157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5dc34297898ee727bc0b858450ec390a80b60c7c",
+  "prompts": {},
+  "sessions": {
+    "s_5a14ef979817d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6586234-08a2-446c-b9e2-f5c8a7f3a2b1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
