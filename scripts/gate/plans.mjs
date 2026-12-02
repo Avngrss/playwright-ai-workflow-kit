@@ -110,6 +110,12 @@ export function parseRoute(line) {
 /** The owner a route's kind belongs to: an `api` route to API, every other to UI or E2E. */
 export const ownersOfRoute = (route) => (route.kind === "api" ? ["API"] : ["UI", "E2E"]);
 
+/** The plan a spec belongs to: tests/<layer>/<app>/<area>/<feature>/… → its feature plan; an E2E spec → its journey plan. */
+export function planOf(spec) {
+  const [, layer, app, area, feature] = spec.split("/");
+  return layer === "e2e" ? `specs/e2e/${app}/${area}/${feature.replace(/\.e2e\.spec\.ts$/, "")}.md` : `specs/${app}/${area}/${feature}/${feature}.md`;
+}
+
 /** "TC-101 · S2 · A member cannot invite" → "S2"; a case of one scenario has none (""). */
 export const scenarioOf = (title) => /^[^·]+·\s*(S\d+)\s*·/.exec(title)?.[1] ?? "";
 
@@ -328,10 +334,3 @@ export function readPlans(root, onlyApp) {
 
 /** A Not now line that keeps its case unwritten — all but "Covered by …" (another case or feature covers it). */
 export const keepsOut = (line) => !line.status.startsWith("covered by");
-
-/** The case numbers a test links in its own options: tms(101), tms("TC-101"), tms("PROJ-T101"), or a case URL spelled out. */
-export function caseLinksIn(options) {
-  const viaHelper = [...options.matchAll(new RegExp(`\\btms\\(\\s*["'\`]?(?:${CASE_PREFIX})?(\\d+)`, "g"))].map((match) => match[1]);
-  const spelled = [...options.matchAll(/type:\s*["'`]tms["'`]\s*,\s*description:\s*["'`]([^"'`$]+)["'`]/g)].map((match) => /(\d+)\D*$/.exec(match[1])?.[1]);
-  return [...new Set([...viaHelper, ...spelled].filter(Boolean))];
-}

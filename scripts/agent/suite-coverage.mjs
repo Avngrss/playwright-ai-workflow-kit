@@ -21,12 +21,14 @@
  *
  * Cases are matched by their number: the `{id}` of the app's case link (§Test cases (TMS):
  * `- case link <app>: <URL with {id}>`, one per app — each app has its own TMS project) and the
- * plans' `TMS: TC-123` (or `PROJ-T123`) both become "123".
+ * plans' `TMS: TC-123` (or `PROJ-T123`) both become "123". The tests and their case links come from the active pack's
+ * test list; a link built in code has no number there — its test is `linkUnread` ("link unread"), not counted for a case.
  */
-import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { keepsOut, PROOFS, proofOf, readPlans, scenarioOf, weakestProof } from "../gate/plans.mjs";
+import { loadPack } from "../pack/index.mjs";
+import { readLastResults } from "../report/last-results.mjs";
 
 const ROOT = process.cwd();
 const read = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -57,61 +59,56 @@ function keyFromUrl(url, app) {
 const cases = {};
 const entry = (key) => (cases[key] ??= { tests: [], lastRun: "not run", plan: null, needs: null, scenarios: [], notNow: [] });
 
-// 1. Tests and the cases they link — from Playwright's own list, so every test counts, run or not.
-const listed = JSON.parse(execSync("npx playwright test --list --reporter=json", { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }));
-const walk = (suite) => [
-  ...(suite.specs ?? []).flatMap((spec) => spec.tests.map((test) => ({ title: spec.title, file: `tests/${spec.file}`.replace(/\\/g, "/"), annotations: test.annotations ?? [] }))),
-  ...(suite.suites ?? []).flatMap(walk),
-];
+/** A case's URL as the app's case link builds it (src/reporting/tms.ts): `{id}` the case number, `{folder}` the spec's. */
+function urlOf(key, app, folder) {
+  const caseLink = caseLinkOf(app);
+  if (!caseLink || (caseLink.includes("{folder}") && folder == null)) return null;
+  return caseLink.replace("{folder}", String(folder)).replace("{id}", key);
+}
+
+// 1. Tests and the cases they link — from the active pack's test list (scripts/pack/contracts.md §Test list), read
+//    from the source, so every test counts, run or not. A link built in code has no case number in the source: its
+//    test is counted as "link unread" (`linkUnread`), never dropped.
+const listed = (await loadPack(ROOT)).listTests();
 const seen = new Set();
 // Every test once, linked or not — a plan written from requirements (no TMS ids) is matched by title (§5).
 const everyTest = new Map();
-for (const test of listed.suites.flatMap(walk)) {
-  const app = test.file.split("/")[2];
+const linkUnread = [];
+for (const spec of listed.files) {
+  const [, layer, app] = spec.file.split("/");
   if (onlyApp && app !== onlyApp) continue;
-  everyTest.set(`${app}|${test.file}|${test.title}`, { app, title: test.title, file: test.file, layer: test.file.split("/")[1]?.toUpperCase() ?? "?" });
-  for (const link of test.annotations.filter((annotation) => annotation.type === "tms" && annotation.description)) {
-    const key = keyFromUrl(link.description, app);
-    const id = `${key}|${test.file}|${test.title}`;
-    if (seen.has(id)) continue; // the same spec in several projects
-    seen.add(id);
-    const layer = test.file.split("/")[1];
-    entry(key).tests.push({ title: test.title, layer: layer?.toUpperCase() ?? "?", scenario: scenarioOf(test.title), app, file: test.file, url: link.description });
+  for (const test of spec.tests) {
+    everyTest.set(`${app}|${spec.file}|${test.title}`, { app, title: test.title, file: spec.file, layer: layer?.toUpperCase() ?? "?" });
+    for (const link of test.cases) {
+      const key = link.url ? keyFromUrl(link.url, app) : link.key;
+      if (link.dynamic || !key) {
+        linkUnread.push({ title: test.title, layer: layer?.toUpperCase() ?? "?", app, file: spec.file, line: test.line, written: link.written });
+        continue;
+      }
+      const id = `${key}|${spec.file}|${test.title}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entry(key).tests.push({ title: test.title, layer: layer?.toUpperCase() ?? "?", scenario: scenarioOf(test.title), app, file: spec.file, url: link.url ?? urlOf(key, app, spec.caseFolder) });
+    }
   }
 }
 
-// 2. How each test ended when it last ran — reports/last-results.json, which every run merges (a test's
-//    result stays until a later run holds that test, so one app's run never blanks another's); before
-//    any run wrote it, the last run's Allure results. In each project it ran in, the worst counts.
+// 2. How each test ended when it last ran — reports/last-results.json, which every run merges from its run summary
+//    (scripts/report/last-results.mjs: a test's result stays until a later run holds that test, so one app's run
+//    never blanks another's). In each project it ran in, the worst counts.
 const rank = { failed: 4, broken: 3, skipped: 2, unknown: 1, passed: 0 };
 const worse = (a, b) => (a === undefined || rank[b] > rank[a] ? b : a);
 let lastRunAt = null;
-// app|file|title → { status, at }; the Allure fallback knows no file: app|title.
+// app|file|title → { status, at }.
 const lastOf = new Map();
-const byFile = (() => {
-  try {
-    return JSON.parse(read(path.join(ROOT, "reports", "last-results.json"))).tests ?? [];
-  } catch {
-    return undefined;
-  }
-})();
 const note = (key, status, at) => {
   lastOf.set(key, { status: worse(lastOf.get(key)?.status, status), at: Math.max(lastOf.get(key)?.at ?? 0, at || 0) || null });
   if (at && (!lastRunAt || at > lastRunAt)) lastRunAt = at;
 };
-if (byFile) {
-  for (const result of byFile) if (everyTest.has(`${result.app}|${result.file}|${result.title}`)) note(`${result.app}|${result.file}|${result.title}`, result.status, Date.parse(result.at));
-} else {
-  const resultsDir = path.join(ROOT, "reports", "allure", "results");
-  for (const file of fs.existsSync(resultsDir) ? fs.readdirSync(resultsDir).filter((name) => name.endsWith("-result.json")) : []) {
-    const result = JSON.parse(read(path.join(resultsDir, file)));
-    const app = (result.labels ?? []).find((label) => label.name === "platform")?.value;
-    if (!onlyApp || app === onlyApp) note(`${app}|${result.name}`, result.status, result.start);
-  }
-}
+for (const result of readLastResults(ROOT) ?? []) if (everyTest.has(`${result.app}|${result.file}|${result.title}`)) note(`${result.app}|${result.file}|${result.title}`, result.status, Date.parse(result.at));
 /** A test's last result — its status and when — or undefined: not run since the results began. */
 const lastRunOf = ({ app, file, title }) => {
-  const found = lastOf.get(byFile ? `${app}|${file}|${title}` : `${app}|${title}`);
+  const found = lastOf.get(`${app}|${file}|${title}`);
   return found && { status: found.status, at: found.at ? new Date(found.at).toISOString() : null };
 };
 
@@ -251,6 +248,7 @@ const result = {
   cases,
   withoutTms,
   unreadableNotNowLines: unreadable,
+  ...(linkUnread.length ? { linkUnread } : {}),
 };
 
 // --table: the /coverage table itself (scripts/agent/coverage-table.mjs) — of the suite saved with --suite, else of

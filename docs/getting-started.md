@@ -19,7 +19,7 @@ npx github:Avngrss/playwright-ai-workflow-kit
 ```
 
 It asks where (`qa` by default), which AI and which CI, copies the kit, writes the CI, runs `npm ci` (Chromium
-too) and creates `.env`. `--help` lists the flags (`--agent`, `--ci`, `--yes` …). When it stops, nothing was written:
+too) and creates `.env`. `--help` lists the flags (`--agent`, `--ci`, `--language ts|python`, `--yes` …). When it stops, nothing was written:
 
 | It says | Do |
 |---|---|

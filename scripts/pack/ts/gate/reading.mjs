@@ -1,4 +1,5 @@
-import { inProgress, read, statementsOf, uncommitted, workingStatementsOf } from "./context.mjs";
+import { inProgress, read, uncommitted } from "../../../gate/context.mjs";
+import { statementsOf, workingStatementsOf } from "../reader.mjs";
 
 /**
  * A UI test reads as its case (agents/rules/specs.md): it acts through Page
@@ -26,7 +27,7 @@ const SHAPING = [
 // A `/` starts a regular expression after one of these, or after a keyword; else it divides.
 const BEFORE_REGEX = new Set([..."([,=:!&|?{};+-*%<>~^"]);
 const KEYWORDS_BEFORE_REGEX = new Set(["return", "typeof", "case", "in", "of", "void", "delete", "throw", "new", "yield", "await"]);
-function blankTexts(text, { dropComments = false } = {}) {
+export function blankTexts(text, { dropComments = false } = {}) {
   let out = "";
   let at = 0;
   let previous = "";
@@ -168,7 +169,7 @@ const APP_ASSERTIONS = /[\\/]src[\\/]assertions[\\/](?!shared[\\/])/;
  * A check: `expect(…)`, `expect.soft(…)`, `expect.poll(…)` — never an expected value built with an asymmetric matcher
  * (`expect.arrayContaining(…)`, `expect.objectContaining(…)`, `expect.any(…)`…), which checks nothing by itself.
  */
-const CHECK_CALL = /(?<![.\w$])expect(?:\.(?!(?:any|anything|arrayContaining|objectContaining|stringContaining|stringMatching|closeTo|not)\b)\w+)?\s*\(/;
+export const CHECK_CALL = /(?<![.\w$])expect(?:\.(?!(?:any|anything|arrayContaining|objectContaining|stringContaining|stringMatching|closeTo|not)\b)\w+)?\s*\(/;
 
 function checksInStep(files, report) {
   const code = uncommitted("src");

@@ -41,7 +41,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { appsOfMap, ensureBrowsers } from "../run-tests.mjs";
+import { loadPack } from "../pack/index.mjs";
+import { appsOfMap } from "../run-tests.mjs";
 
 const ROOT = process.cwd();
 const MAP = path.join(ROOT, "specs", "project-map.md");
@@ -135,10 +136,10 @@ function tenantsLine(app) {
 }
 
 /** Runs the search through Playwright (stand-find.config.ts) and returns its findings. */
-function searchStand(query) {
+async function searchStand(query) {
   fs.mkdirSync(path.dirname(RESULT), { recursive: true });
   fs.rmSync(RESULT, { force: true });
-  ensureBrowsers();
+  (await loadPack()).ensureBrowsers();
   const cli = createRequire(path.join(ROOT, "package.json")).resolve("@playwright/test/cli");
   const run = spawnSync(process.execPath, [cli, "test", "-c", CONFIG, "--pass-with-no-tests"], {
     cwd: ROOT,
@@ -196,5 +197,5 @@ const tenants = tenantsLine(call.app);
 if (target.includes("{tenant}") && !tenants) {
   wrongCall(`--in has {tenant}, but ${call.app}'s \`\`\`auth block has no tenants: line — add one (tenants: GET /api/<list> → id, name), or search without {tenant}`);
 }
-const places = searchStand({ app: call.app, path: target, tenants: target.includes("{tenant}") ? tenants : undefined, accounts: call.accounts, conditions });
+const places = await searchStand({ app: call.app, path: target, tenants: target.includes("{tenant}") ? tenants : undefined, accounts: call.accounts, conditions });
 process.exit(print(places, `GET ${target}${call.where === undefined ? "" : ` where ${call.where.trim()}`}`));

@@ -1,0 +1,5 @@
+# The Python pack's files in a test home (scripts/pack/ts.files says how this list is read). The Python pack adds
+# its own as it grows: requirements, pytest configuration, src/, the smoke test.
+scripts/pack/python.mjs
+scripts/pack/python.files
+scripts/pack/python/

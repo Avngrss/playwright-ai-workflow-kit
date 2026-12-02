@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import AllureReporter from "allure-playwright";
 import type { FullConfig, Suite, TestCase, TestError, TestResult, TestStep } from "@playwright/test/reporter";
 import { safeLogger } from "../logging/safe-logger.helper";
@@ -10,7 +11,7 @@ import { explainFailure, type Explained } from "./failure-cause";
 import { contractFinding, planOf, screenFinding, type ContractFinding, type ScreenFinding } from "./product-change";
 import { headline, maskSecrets, missedLocator, readableMessage, readableTrace } from "./readable-error";
 import { reportLabels } from "./report-tree";
-import { afterSecondPass, keepLastResults, runSummary, type RunEntry, type SummaryData } from "./run-summary";
+import { afterSecondPass, resultFacts, runSummary, summaryResults, type ResultFacts, type RunEntry, type SummaryData, type SummaryError, type SummaryResult } from "./run-summary";
 
 /** What the test's run left about its failure (pages.fixture.ts) and what the test says about itself. */
 interface Context {
@@ -28,6 +29,9 @@ interface Context {
   contract?: ContractFinding;
   screen?: ScreenFinding;
 }
+
+/** The test list's part the reporter reads (scripts/pack/contracts.md §Test list). */
+type TestList = { files: Array<{ file: string; tests: Array<{ line: number; endLine: number }> }> };
 
 const fileKey = (file: string): string => (process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file));
 let uncommitted: Set<string> | undefined;
@@ -164,8 +168,8 @@ interface Shown {
  * line; neither the suite's own annotations, tooling labels nor "Before/After Hooks" wrappers appear;
  * every test gets its place in the tree and its severity (report-tree.ts) — also one that failed before
  * its body ran. The run ends with its summary (run-summary.ts) in the terminal and in
- * reports/run-summary.md|json, closed by the line to give the agent; each test's last result joins
- * reports/last-results.json (run-summary.ts keepLastResults). Other reporters (list, Playwright
+ * reports/run-summary.md|json, closed by the line to give the agent (core keeps each test's last result from its
+ * results[]: scripts/report/last-results.mjs). Other reporters (list, Playwright
  * HTML, trace) keep the full raw data for debugging.
  */
 export default class ReadableAllureReporter extends AllureReporter {
@@ -175,8 +179,12 @@ export default class ReadableAllureReporter extends AllureReporter {
   private readonly tests = new Map<string, TestCase>();
   /** Each test's last failure, explained — a passing retry keeps the first try's. */
   private readonly failures = new Map<string, Omit<RunEntry, "test" | "outcome" | "leftover">>();
+  /** Each test's last try as its results[] row needs it (run-summary.ts resultFacts). */
+  private readonly facts = new Map<string, ResultFacts>();
   /** Tests whose registered undo failed (the cleanup fixture) — their data may be left on the stand. */
   private readonly leftovers = new Set<string>();
+  /** Errors outside any test, each with the file it points at — a spec that does not load leaves one and runs no test. */
+  private readonly outside: SummaryError[] = [];
   /**
    * Test ends still reading what they need (a 404 asks the app's contract whether the path still exists): Playwright
    * does not wait for them, so the run's end does — a test ending last is never left out of the report.
@@ -188,6 +196,14 @@ export default class ReadableAllureReporter extends AllureReporter {
   onConfigure(config: FullConfig): void {
     super.onConfigure(config);
     if (config.configFile) this.home = path.dirname(config.configFile);
+  }
+
+  /** An error outside any test — a spec that does not load runs no test, so the run summary names it (`errors[]`). */
+  onError(error?: TestError): void {
+    super.onError();
+    if (!error) return;
+    const file = error.location?.file;
+    this.outside.push({ file: file ? path.relative(this.home, file).split(path.sep).join("/") : null, line: error.location?.line ?? null, message: headline(error.message ?? error.value ?? "") });
   }
 
   onBegin(suite: Suite): void {
@@ -286,6 +302,10 @@ export default class ReadableAllureReporter extends AllureReporter {
       this.failures.set(test.id, { explained, checkByHand, step: context.step, ticket: knownBug?.ticket, plan: planOf(test.location.file, this.home), locator });
     }
     if (note("cleanup-failed")) this.leftovers.add(test.id);
+    // A pass on a retry keeps the earlier try's cause: last-results must still show the test failed (flaky stays visible).
+    const earlier = !failure && result.status === "passed" && result.retry > 0 ? this.failures.get(test.id) : undefined;
+    const retriedAfter = earlier?.explained && earlier.explained.cause !== "known bug" ? earlier.explained.cause : undefined;
+    this.facts.set(test.id, resultFacts(test, result, this.home, failure && { cause: failure.explained.cause, message: failure.error.message ?? "" }, retriedAfter));
 
     const uuid = (this as unknown as AllureInternals).allureResultsUuids?.get(test.id);
     if (uuid) {
@@ -308,8 +328,31 @@ export default class ReadableAllureReporter extends AllureReporter {
    */
   private summaryOf(entries: RunEntry[]) {
     const firstPass = process.env.AQA_SECOND_PASS;
-    if (firstPass && fs.existsSync(firstPass)) return afterSecondPass(JSON.parse(fs.readFileSync(firstPass, "utf8")) as SummaryData, entries, this.home);
-    return runSummary(entries, this.startedAt, { home: this.home, runner: !!process.env.AQA_RUNNER });
+    if (firstPass && fs.existsSync(firstPass)) {
+      const first = JSON.parse(fs.readFileSync(firstPass, "utf8")) as SummaryData & { results?: SummaryResult[]; errors?: SummaryError[] };
+      return { ...afterSecondPass(first, entries, this.home), firstResults: first.results ?? [], firstErrors: first.errors ?? [] };
+    }
+    return { ...runSummary(entries, this.startedAt, { home: this.home, runner: !!process.env.AQA_RUNNER }), firstResults: [], firstErrors: [] };
+  }
+
+  /**
+   * Where each failed test's call ends, from the test list of its spec (the pack's lister, scripts/pack/) — so its frame
+   * line is its own, not a helper's below it. The list unread, a frame at or after the test's line counts.
+   */
+  private async endLines(facts: ResultFacts[]): Promise<(file: string, line: number) => number | undefined> {
+    const files = [...new Set(facts.filter(({ frames }) => frames.length).map(({ file }) => file))];
+    const ends = new Map<string, number>();
+    if (files.length) {
+      try {
+        const where = pathToFileURL(path.join(this.home, "scripts", "pack", "index.mjs")).href;
+        const { loadPack } = (await import(where)) as { loadPack: (root: string) => Promise<{ listTests: (options: { files: string[] }) => TestList }> };
+        const list = (await loadPack(this.home)).listTests({ files });
+        for (const entry of list.files) for (const test of entry.tests) ends.set(`${entry.file}:${test.line}`, test.endLine);
+      } catch {
+        // No pack or a spec it cannot read: the frame at or after the test's line.
+      }
+    }
+    return (file, line) => ends.get(`${file}:${line}`);
   }
 
   async onEnd(): Promise<void> {
@@ -322,12 +365,13 @@ export default class ReadableAllureReporter extends AllureReporter {
       ...(this.failures.get(test.id) ?? {}),
     }));
     const summary = this.summaryOf(entries);
+    const facts = [...this.facts.values()];
+    const results = summaryResults(facts, await this.endLines(facts), summary.firstResults);
     const reports = path.join(this.home, "reports");
     fs.mkdirSync(reports, { recursive: true });
     fs.writeFileSync(path.join(reports, "run-summary.md"), maskSecrets(summary.markdown));
-    fs.writeFileSync(path.join(reports, "run-summary.json"), maskSecrets(JSON.stringify(summary.data, null, 2)));
+    fs.writeFileSync(path.join(reports, "run-summary.json"), maskSecrets(JSON.stringify({ version: 1, ...summary.data, results, errors: [...summary.firstErrors, ...this.outside] }, null, 2)));
     if (summary.data.tests.length || summary.data.slow.length || summary.data.leftovers.length) safeLogger.info(summary.text);
-    keepLastResults(entries, this.home, this.startedAt);
 
     // A test marked with a known bug counts its failure as expected — when something else failed it,
     // the run still fails: Playwright lets a reporter's onEnd set the run's status.

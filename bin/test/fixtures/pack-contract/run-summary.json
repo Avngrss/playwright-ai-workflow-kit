@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "startedAt": "2026-12-01T12:00:05.637Z",
+  "tests": [
+    {
+      "id": "157617f58e69e943ca5d-df68d04839a1d6bb4621",
+      "title": "An added item appears in the cart and in its counter",
+      "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+      "line": 9,
+      "project": "ui:shop",
+      "plan": "specs/shop/orders/cart/cart.md",
+      "outcome": "unexpected",
+      "verdict": "Possible bug — retest by hand",
+      "cause": "check did not match",
+      "step": "Add \"tea\" and verify the cart and its counter",
+      "checkByHand": "Do the step by hand."
+    }
+  ],
+  "slow": [],
+  "leftovers": [],
+  "counts": {
+    "total": 3,
+    "passed": 1,
+    "needLook": 1,
+    "knownBugs": 0,
+    "unstable": 0,
+    "skipped": 1,
+    "slow": 0
+  },
+  "stalePlans": [],
+  "sameLocator": [],
+  "next": "Next — tell the agent in this test home: heal the red tests: tests/ui/shop/orders/cart/cart.ui.spec.ts:9",
+  "nextPath": "heal",
+  "results": [
+    {
+      "id": "62c60cc2e981a7c43fb3-c5f53e37802122c12fb1",
+      "file": "tests/smoke/sign-in.smoke.spec.ts",
+      "line": 28,
+      "title": "The web app opens",
+      "project": "smoke:shop",
+      "app": "shop",
+      "layer": "smoke",
+      "browser": null,
+      "status": "passed",
+      "ran": true,
+      "passedOnRetry": false,
+      "cause": null,
+      "failedSteps": [],
+      "message": null,
+      "at": "2026-12-01T12:00:07.745Z",
+      "frameLine": null
+    },
+    {
+      "id": "157617f58e69e943ca5d-df68d04839a1d6bb4621",
+      "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+      "line": 9,
+      "title": "An added item appears in the cart and in its counter",
+      "project": "ui:shop",
+      "app": "shop",
+      "layer": "ui",
+      "browser": null,
+      "status": "failed",
+      "ran": true,
+      "passedOnRetry": false,
+      "cause": "check did not match",
+      "failedSteps": [
+        "Add \"tea\" and verify the cart and its counter"
+      ],
+      "message": "Possible bug — retest by hand\nCause: check did not match",
+      "at": "2026-12-01T12:00:09.757Z",
+      "frameLine": 15
+    },
+    {
+      "id": "0d1e2f3a4b5c6d7e8f90-a1b2c3d4e5f6a7b8c9d0",
+      "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+      "line": 62,
+      "title": "A blank item is not added",
+      "project": "ui:shop",
+      "app": "shop",
+      "layer": "ui",
+      "browser": null,
+      "status": "skipped",
+      "ran": false,
+      "passedOnRetry": false,
+      "cause": null,
+      "failedSteps": [],
+      "message": null,
+      "at": "2026-12-01T12:00:09.757Z",
+      "frameLine": null
+    }
+  ],
+  "errors": []
+}

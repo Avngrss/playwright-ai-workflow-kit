@@ -11,7 +11,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CASE_PREFIX, parseRoute, proofOf, readPlans } from "../gate/plans.mjs";
-import { titlesIn } from "./test-result.mjs";
+import { loadPack } from "../pack/index.mjs";
+import { readLastResults } from "../report/last-results.mjs";
 
 const cell = (text) => String(text ?? "").replace(/\|/g, "\\|").trim();
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -147,7 +148,7 @@ function notNowTable(notNow) {
   return [`**Not now (${notNow.length})**`, "", "| Test | Why not now |", "|------|-------------|", ...rows.map(([title, reason]) => `| ${cell(title)} | ${cell(reason)} |`)];
 }
 
-function main(argv) {
+async function main(argv) {
   const ROOT = process.cwd();
   const given = argv.find((arg) => !arg.startsWith("--"));
   const file = given && path.resolve(ROOT, given);
@@ -161,17 +162,14 @@ function main(argv) {
     console.log(`✗ ${relative} is not a plan of specs/ (specs/<app>/<area>/<feature>/<feature>.md or specs/e2e/<app>/<area>/<journey>.md)`);
     process.exit(1);
   }
-  const specsOf = (dir) =>
-    fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? specsOf(path.join(dir, entry.name)) : entry.name.endsWith(".spec.ts") ? [path.join(dir, entry.name)] : [])) : [];
-  const existing = ["api", "ui", "e2e"].flatMap((layer) => specsOf(path.join(ROOT, "tests", layer, plan.app))).flatMap((spec) => titlesIn(fs.readFileSync(spec, "utf8")).map((title) => ({ file: path.relative(ROOT, spec).split(path.sep).join("/"), title })));
-  let lastResults = [];
-  try {
-    lastResults = JSON.parse(fs.readFileSync(path.join(ROOT, "reports", "last-results.json"), "utf8")).tests ?? [];
-  } catch {
-    // No run yet.
-  }
+  // The app's tests on every layer, from the active pack's test list (scripts/pack/contracts.md §Test list).
+  const listed = (await loadPack(ROOT)).listTests().files.filter(({ layer, app }) => ["api", "ui", "e2e"].includes(layer) && app === plan.app);
+  // A test declared fixme counts as written (it waits for a fix); one declared skip does not.
+  const existing = listed.flatMap(({ file: spec, tests }) => tests.filter(({ declaredAs }) => declaredAs !== "skip").map(({ title }) => ({ file: spec, title })));
+  // No run yet → none.
+  const lastResults = readLastResults(ROOT) ?? [];
   const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   console.log(renderConfirm({ plan, text, existing, lastResults }).trimEnd());
 }
 
-if (path.basename(process.argv[1] ?? "") === "plan-confirm.mjs") main(process.argv.slice(2));
+if (path.basename(process.argv[1] ?? "") === "plan-confirm.mjs") await main(process.argv.slice(2));

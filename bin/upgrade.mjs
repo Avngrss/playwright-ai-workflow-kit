@@ -6,13 +6,16 @@
  * .gitignore the kit's new lines, a template the test home filled in (the map, .env.example) its new version beside
  * it, the CI the installer wrote its new version the same way as a kit file. Then the agents' copies are written
  * again (npm run agents:sync), npm install runs and the gate says how the test home stands. --dry-run shows the plan.
+ * A home of another test language than TypeScript (package.json kit.language) is compared with the kit's files as
+ * that language has them (ownership.mjs languageTree: packs/<language>/X at X, the TypeScript pack's files left out).
+ * The files the kit moved in its core/pack split (ownership.mjs MOVED) leave the home — a changed one stays, named.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ciFiles, git, installedCi, kitSource, missingIgnoreLines, npm, REPO, say, stop, VERSION } from "./kit.mjs";
-import { ownerOf, PROJECT_FILES } from "./ownership.mjs";
+import { languagePackage, languageTree, ownerOf, PROJECT_FILES } from "./ownership.mjs";
 import { applyUpdate, NEW_SUFFIX, planUpdate, sameContent } from "./update.mjs";
 
 // The package.json sections the kit owns entry by entry; its own test script never goes into a test home.
@@ -117,19 +120,22 @@ export async function runUpdate(call, ask) {
     say(`Already the kit's ${VERSION} (${from.slice(0, 7)}) — nothing to update.`);
     return;
   }
-  const old = treeAt(source.root, from);
-  const next = Object.fromEntries(source.files.map((file) => [file, readIn(source.root, file)]));
+  const language = pkg.kit?.language ?? "ts";
+  const rawOld = treeAt(source.root, from);
+  const rawNext = Object.fromEntries(source.files.map((file) => [file, readIn(source.root, file)]));
+  const old = languageTree(rawOld, language);
+  const next = languageTree(rawNext, language);
   const plan = planUpdate({ old, next, project: (file) => readIn(target, file) });
 
   // The project's own files: package.json by entry, .gitignore by line, a filled-in template's new version beside it.
-  const merged = mergePackage(JSON.parse(text(old["package.json"])), JSON.parse(text(next["package.json"])), pkg);
+  const merged = mergePackage(languagePackage(JSON.parse(text(old["package.json"])), rawOld, language), languagePackage(JSON.parse(text(next["package.json"])), rawNext, language), pkg);
   const ignoreLines = missingIgnoreLines(text(next[".gitignore"]) ?? "", text(readIn(target, ".gitignore")) ?? "");
   const templates = TEMPLATES.filter((file) => next[file] !== undefined && !sameContent(old[file], next[file]) && !sameContent(readIn(target, file), next[file]));
   // The CI the installer wrote, as a kit file: replaced when the test home kept it as written, else beside it.
   const repoRoot = git(["rev-parse", "--show-toplevel"], target).stdout?.trim() || target;
   const ci = installedCi(repoRoot, target).flatMap((name) => {
-    const was = ciFiles(name, (file) => text(old[file]), repoRoot, target);
-    return ciFiles(name, (file) => text(next[file]), repoRoot, target).flatMap(({ file, text: now }) => {
+    const was = ciFiles(name, (file) => text(rawOld[file]), repoRoot, target, language);
+    return ciFiles(name, (file) => text(rawNext[file]), repoRoot, target, language).flatMap(({ file, text: now }) => {
       const mine = readIn(path.dirname(file), path.basename(file));
       if (sameContent(mine, now)) return [];
       const before = was.find((each) => each.file === file)?.text;
@@ -140,7 +146,7 @@ export async function runUpdate(call, ask) {
   const count = (action) => plan.filter((step) => step.action === action);
   say(`From ${source.from}, the test home's kit ${from.slice(0, 7)} → ${source.commit?.slice(0, 7)}:`);
   say(`  ${count("replace").length} replaced · ${count("add").length} added · ${count("remove").length} removed · ${count("conflict").length} beside yours (${NEW_SUFFIX}) · ${count("kept").length} yours kept`);
-  for (const { file, why } of [...count("conflict"), ...count("kept")]) say(`  - ${file} — ${why}`);
+  for (const { file, why } of [...count("conflict"), ...count("kept"), ...count("remove").filter((step) => step.why)]) say(`  - ${file} — ${why}`);
   if (merged.changed.length) say(`  package.json: ${merged.changed.join(", ")}`);
   if (merged.kept.length) say(`  package.json, yours kept: ${merged.kept.join(", ")}`);
   if (ignoreLines.length) say(`  .gitignore: ${ignoreLines.length} line(s) added`);

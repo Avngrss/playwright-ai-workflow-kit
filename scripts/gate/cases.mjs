@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { at, atBase, inProgress, read, ROOT } from "./context.mjs";
-import { ANSWER_STEP, CASE_PREFIX, caseIds, caseLinksIn, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, scenarioOf, stepRangeOf } from "./plans.mjs";
-import { isVisualCheckpoint, testsOf } from "./specs.mjs";
+import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn } from "./context.mjs";
+import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
 
 /**
  * A manual case is automated whole or not at all (the plan skill, "Whole case"): no test links a case
@@ -10,18 +9,18 @@ import { isVisualCheckpoint, testsOf } from "./specs.mjs";
  * it written — and every scenario of a written case has its test. A plan written before routing
  * (`Needs:` instead of `Route:`) is held to its layers, as it was written.
  */
-function checkWholeCases(files, report) {
+function checkWholeCases(_files, report, { testList }) {
   const plans = readPlans(ROOT);
   if (plans.length === 0) return;
   const testsOfCase = new Map();
-  for (const spec of [...files.api, ...files.ui, ...files.e2e]) {
-    const [layer, app] = path.relative(at("tests"), spec).split(path.sep);
-    for (const { title, options, tags } of testsOf(read(spec))) {
-      for (const id of caseLinksIn(options)) {
+  for (const { path: spec, parts, tests } of specsIn(testList, "api", "ui", "e2e")) {
+    const [layer, app] = parts;
+    for (const test of tests) {
+      for (const id of caseIdsOf(test)) {
         const key = `${app}|${id}`;
         // A screenshot checkpoint of its own file links the case, but proves none of its scenarios.
-        const scenario = isVisualCheckpoint(spec, tags) ? null : scenarioOf(title);
-        testsOfCase.set(key, [...(testsOfCase.get(key) ?? []), { spec, title, layer: layer.toUpperCase(), scenario }]);
+        const scenario = test.visualCheckpoint ? null : (test.scenario ?? "");
+        testsOfCase.set(key, [...(testsOfCase.get(key) ?? []), { spec, title: test.title, layer: layer.toUpperCase(), scenario }]);
       }
     }
   }

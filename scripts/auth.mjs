@@ -23,7 +23,9 @@ import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
-import { appsOfMap, ensureBrowsers } from "./run-tests.mjs";
+import { keepLastResults } from "./report/last-results.mjs";
+import { loadPack } from "./pack/index.mjs";
+import { appsOfMap } from "./run-tests.mjs";
 
 dotenv.config({ quiet: true });
 
@@ -167,25 +169,31 @@ function checkLogin(args) {
   return ready;
 }
 
-/** Runs the sign-in smoke for one role, every role or the first account of an app. */
-function signIn([app, role, ...options]) {
+/**
+ * Runs the sign-in smoke for one role, every role or the first account of an app — through the language pack
+ * (scripts/pack/contracts.md §Runs): the app's smoke project, the pack's one smoke file.
+ */
+async function signIn([app, role, ...options]) {
   const apps = appsOfMap();
   if (!app || !apps.includes(app)) {
     console.error(`Which app? npm run auth:sign-in -- <app> [<role>|all] — apps in specs/project-map.md: ${apps.join(", ") || "none yet"}`);
     return 1;
   }
-  ensureBrowsers();
-  const quote = (value) => `"${String(value).replace(/"/g, '\\"')}"`;
-  // No role given → the first word may already be a Playwright option (`-- crm --headed`).
+  const pack = await loadPack();
+  pack.ensureBrowsers();
+  // No role given → the first word may already be a runner option (`-- crm --headed`).
   const named = role && !role.startsWith("-");
   const extra = named || !role ? options : [role, ...options];
-  const command = ["npx", "playwright", "test", "tests/smoke/sign-in.smoke.spec.ts", quote(`--project=smoke:${app}`), ...extra.map(quote)].join(" ");
-  const env = named ? { ...process.env, AQA_SIGN_IN: `${app}:${role}` } : process.env;
-  return spawnSync(command, { stdio: "inherit", shell: true, env }).status ?? 1;
+  const started = Date.now();
+  const smoke = `tests/smoke/${pack.layout.smokeFile}`;
+  const status = pack.runTests({ locations: [smoke], selection: { layers: ["smoke"], apps: [app] }, env: named ? { AQA_SIGN_IN: `${app}:${role}` } : {}, extra });
+  // The sign-in smoke's results join reports/last-results.json, from the run summary.
+  keepLastResults(process.cwd(), { since: started });
+  return status;
 }
 
 const [command, ...args] = process.argv.slice(2);
 if (command === "check") process.exit(checkLogin(args) ? 0 : 1);
-if (command === "sign-in") process.exit(signIn(args));
+if (command === "sign-in") process.exit(await signIn(args));
 console.error("node scripts/auth.mjs check [<role>|<app>:<role>|<app>]... | sign-in <app> [<role>|all]");
 process.exit(1);

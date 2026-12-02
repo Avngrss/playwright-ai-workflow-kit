@@ -1,0 +1,26 @@
+/**
+ * The TypeScript pack's gate rules (scripts/pack/contracts.md, `gateRules`): what only a spec's or a support file's
+ * source tells, run by `qa:gate` after core's rules, each as `rule(files, report, ctx)` — `files` the pack's source
+ * groups (scripts/pack/ts/files.mjs), `ctx` the test list, the pack and the routed tests core matched.
+ *   patterns.mjs  one-line rules: what specs, Page Objects, clients and all test code may not do; no state at a
+ *                 file's top level that its tests share
+ *   layout.mjs    where support code lives: one home per kind, an app's code under it, its own fixtures, app boundaries
+ *   specs.mjs     a tag anywhere in a spec, quarantine reasons, locks, hooks, mocks, case links, a skeleton left
+ *   support.mjs   the fixture chain, roles from the map, a sweep for every disposable fixture, baseline periods
+ *   models.mjs    Page Objects and components: size, state, second names, unused members, siblings repeating their base
+ *   repeats.mjs   copied lines, the same code in two apps
+ *   routes.mjs    a routed test's body against its scenario's routes (docs/Layer Routing Algorithm.md)
+ *   reading.mjs   a UI test reads as its case: no data shaped in the spec, a step is one action and its checks
+ *   advice.mjs    warnings: size, readability, tsconfig.json and playwright.config.ts
+ */
+import { packAdviceRules } from "./advice.mjs";
+import { packLayoutRules } from "./layout.mjs";
+import { modelRules } from "./models.mjs";
+import { patternRules } from "./patterns.mjs";
+import { readingRules } from "./reading.mjs";
+import { packRepeatRules } from "./repeats.mjs";
+import { packRouteRules } from "./routes.mjs";
+import { packSpecRules } from "./specs.mjs";
+import { packSupportRules } from "./support.mjs";
+
+export const gateRules = [...patternRules, ...packLayoutRules, ...packSpecRules, ...packSupportRules, ...modelRules, ...packRepeatRules, ...packRouteRules, ...readingRules, ...packAdviceRules];

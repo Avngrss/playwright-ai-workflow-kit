@@ -11,6 +11,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
 const CHECK = path.join("scripts", "agent", "stop-check.mjs");
 const git = (cwd, ...args) => {
   const result = spawnSync("git", ["-c", "user.name=kit-test", "-c", "user.email=kit-test@example.com", ...args], { cwd, encoding: "utf8" });
@@ -97,4 +101,15 @@ test("with Copilot chosen, Claude Code's hook run by Copilot leaves the stop to 
   assert.match(lastLog(kit), /skipped — Copilot runs its own stop hook/);
   const byClaude = stop(kit, { session_id: "s1", hook_event_name: "Stop", permission_mode: "default", last_assistant_message: "Plan saved." });
   assert.equal(byClaude.status, 2);
+});
+
+test("a language pack that fails to load never stands in the agent's way: the stop goes through, silent", (t) => {
+  const kit = clone(t);
+  const pkg = JSON.parse(fs.readFileSync(path.join(kit, "package.json"), "utf8"));
+  write(kit, "package.json", `${JSON.stringify({ ...pkg, kit: { language: "no-such-pack" } }, null, 2)}\n`);
+  write(kit, "specs/shop/cart/cart/cart.md", BAD_PLAN);
+  const result = stop(kit, {});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  assert.equal(result.stdout, "");
 });

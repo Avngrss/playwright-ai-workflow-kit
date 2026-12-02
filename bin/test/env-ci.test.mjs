@@ -12,6 +12,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
 const PREPARE = path.join(KIT, "scripts", "agent", "prepare-env.mjs");
 const WORKFLOW = path.join(".github", "workflows", "playwright.yml");
 const AUTH = ["```auth", "platform: shop", "login url: ${SHOP_UI_URL}/login", "login: ${SHOP_LOGIN}", "password: ${SHOP_PASSWORD}", "```"];

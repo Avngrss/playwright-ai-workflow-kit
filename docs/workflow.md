@@ -47,7 +47,8 @@ Without a command of its own — ask in words, or name the skill (`.claude/skill
   the chosen AI's files appear, the others' go. `npm run agents:use` alone says which are chosen.
 - **The rules, skills and commands** live in `agents/`. To change one, edit it there and run
   `npm run agents:sync`; the copies in `.cursor/` and `.claude/` are rewritten. A copy edited by hand fails the
-  gate — it would be lost at the next sync anyway.
+  gate — it would be lost at the next sync anyway. The test language's own sections come from its pack
+  (`scripts/pack/<language>/agents/`), merged in by the same sync.
 - **What runs without asking** (Claude Code, `agents/permissions.json`): the browser through the Playwright MCP,
   the kit's `npm run …` and `node scripts/…`, git that only reads. Reading cookies or storage is denied; file
   edits follow the mode you chose in Claude Code (Manual asks each time). Cursor keeps such settings in its own
@@ -258,7 +259,8 @@ Give the TMS folder link. You get every case of the suite with one of four statu
 
 The table is printed by `npm run suite:coverage -- --app <app> --table` from the TMS folder's cases, the plans and each test's last
 result, kept until a later run holds that test. It is read-only. Without a TMS, or for a plan without TMS
-ids, you get the plan's own scenarios and counts. **Proof** says how strongly each case is proven, its weakest
+ids, you get the plan's own scenarios and counts. A test whose case link is built in code is listed as **link unread**:
+no case counts it until its link names the case number. **Proof** says how strongly each case is proven, its weakest
 scenario's: `display` (the screen against the answer) < `structure` < `consistency` (parts add up) < `invariant`
 (two answers agree) < `exact` (a value known before the run). Report figures proven only by adding up can be
 checked exactly against a **baseline period** — a closed past period whose figures you checked once outside the app

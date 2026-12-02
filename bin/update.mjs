@@ -7,7 +7,11 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { ownerOf } from "./ownership.mjs";
+import { MOVED, ownerOf } from "./ownership.mjs";
+
+// A moved file a home that changed it still reads: agents:sync reads a core text in agents/ before the pack's of the
+// same path, so a kept agents/rules/ui.md stands in for scripts/pack/ts/agents/rules/ui.md.
+const MOVED_STILL_READ = new Set(["agents/rules/ui.md"]);
 
 export const NEW_SUFFIX = ".kit-new";
 
@@ -27,6 +31,7 @@ export function sameContent(a, b) {
  *   conflict  the kit's version goes beside it as <file>.kit-new: both changed it, the test home has another file at
  *             a path the kit adds, or it removed a file the kit changed
  *   kept      the test home changed it and the kit did not, or the kit dropped it and the test home changed it
+ *             (a file the kit moved in its split, ownership.mjs MOVED: the step says where its code lives now)
  * A file the test home removed and the kit left as it was stays removed (not listed).
  * `old` and `next` map a file to its content; `project(file)` gives the test home's, undefined when it has none.
  */
@@ -43,6 +48,18 @@ export function planUpdate({ old, next, project }) {
     } else if (sameContent(mine, was)) plan.push({ file, action: "replace" });
     else if (sameContent(was, now)) plan.push({ file, action: "kept", why: "yours is changed; the kit did not change it" });
     else plan.push({ file, action: "conflict", why: "both changed it" });
+  }
+  // A file the kit moved (ownership.mjs MOVED): gone from the home when it is as the kit had it; a changed one is the
+  // test home's and stays — the step says where its code lives now and that the kit no longer reads it there.
+  for (const [file, to] of Object.entries(MOVED)) {
+    const mine = project(file);
+    if (next[file] !== undefined || mine === undefined || old[file] === undefined) continue;
+    const step = sameContent(mine, old[file])
+      ? { file, action: "remove", why: `moved in the kit to ${to}` }
+      : { file, action: "kept", why: `yours is changed, so kept — its code lives in ${to} now; ${MOVED_STILL_READ.has(file) ? "yours still stands in for it (delete yours to take the kit's)" : "the kit no longer uses this file"}` };
+    const at = plan.findIndex((each) => each.file === file);
+    if (at === -1) plan.push(step);
+    else plan[at] = step;
   }
   return plan;
 }
