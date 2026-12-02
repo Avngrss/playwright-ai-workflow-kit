@@ -85,6 +85,7 @@ never reads as the check are `notTheCheck`.
 | `lastFailed()` · `dropFromLastFailed(ids)` | how many tests the last run failed · the second pass's passes leave that list |
 | `ensureBrowsers({ others, check, postinstall })` | the browsers a run needs; `check` → `{ ready, line }` |
 | `installBrowsers({ all })` · `typecheck()` · `dataSweep()` | `npm run browsers:install[:all]`, `typecheck`, `data:sweep` (through `scripts/pack/cli.mjs`) |
+| `standFind({ env })` → `{ status, output }` | `npm run stand:find`: the search in `env.AQA_STAND_FIND` run with the tests' own sign-in, no test, no sweep; it writes the findings to the file the search names |
 | `printRunnerList(args)` | `npm run test:list` without `--json` |
 
 ## Hooks, help, agent texts

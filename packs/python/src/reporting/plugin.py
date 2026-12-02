@@ -9,6 +9,7 @@ locks and the test's deadline, and the run summary every run writes (scripts/pac
     pytest --aqa-feature=wishlist                     the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)
     pytest --aqa-retries=0                            every test's retries (else: smoke 0, e2e 1, the rest 2 in CI, 1 here)
     pytest --aqa-dead-apps=shop                       the apps whose sign-in smoke failed: their tests are not run
+    pytest --update-snapshots[=changed|all|missing|none]  what a screenshot checkpoint writes (src/reporting/visual.py)
 
 Give them with `=`: pytest reads a separate argument starting with @ as a file of arguments. `npm run test*` passes
 them (scripts/pack/python/run.mjs); a direct pytest run works too and writes the same summary.
@@ -18,10 +19,18 @@ project's browser, phone and address to pytest-playwright's fixtures (src/fixtur
 pytest-rerunfailures' (a `flaky(reruns=n)` marker per test). A test's `lock=` (and its describe's) puts the tests
 sharing a lock in one xdist group, so they never run at once; a serial describe is one group, and its tests after a
 failure are skipped.
+
+Around each session (on the controller, never on an xdist worker): the sweep — the undo journal, the AQA-marked
+leftovers, secrets out of the files left on disk, sign-in locks a killed worker left (src/setup/sweep_global.py). Around
+each test: the facts its fixtures note (src/reporting/notes.py) feed its failure's text and cause — a known bug of
+specs/known-bugs.md (grey while it fails at its step), the page at the failure, the app's messages, a new tab, a shared
+session that ended, background errors; an undo that failed makes it a leftover; its output folder (trace, screenshots)
+loses every secret after its teardown.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -35,9 +44,11 @@ import pytest
 
 from src.reporting import projects, tags
 from src.reporting.failure_cause import FailureFacts, explain_failure
+from src.reporting.notes import first_note, keep_report, notes_of, reset
 from src.reporting.readable_error import headline, mask_secrets, missed_locator, readable_message
 from src.reporting.run_summary import after_second_pass, rendered, run_summary, summary_results
-from src.reporting.steps import begin, current, end
+from src.reporting.steps import begin, current, end, restore_timeouts
+from src.reporting.visual import MODES as SNAPSHOT_MODES
 
 MARKERS = {
     "aqa_test": "aqa_test(title, tags, cases, locks, declared): the kit's @test",
@@ -64,6 +75,24 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--aqa-feature", default=None, help="run only the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)")
     group.addoption("--aqa-dead-apps", default="", help="apps whose sign-in smoke failed (comma-separated): their tests are not run")
     group.addoption("--aqa-retries", type=int, default=None, help="every test's retries (default: per project)")
+    group.addoption(
+        "--update-snapshots",
+        nargs="?",
+        const="changed",
+        default=None,
+        choices=SNAPSHOT_MODES,
+        help="what a screenshot checkpoint writes: changed (the flag alone) / all — the approval run; missing (default here); none (default in CI)",
+    )
+
+
+def snapshot_mode(config: pytest.Config) -> str:
+    chosen = config.getoption("update_snapshots", None)
+    return str(chosen) if chosen else ("none" if os.environ.get("CI") else "missing")
+
+
+def _controller(config: pytest.Config) -> bool:
+    """The process that runs the session (an xdist worker never), and runs something (a listing runs nothing)."""
+    return not hasattr(config, "workerinput") and not config.option.collectonly
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -73,9 +102,41 @@ def pytest_configure(config: pytest.Config) -> None:
             config.addinivalue_line("markers", text)
     tags.bind(config)
     _projects_instead_of_browsers(config)
-    # The controller writes the summary (an xdist worker never); a listing (--collect-only) runs nothing and keeps it.
-    if not hasattr(config, "workerinput") and not config.option.collectonly:
+    # The controller writes the summary; a listing (--collect-only) runs nothing and keeps it.
+    if _controller(config):
+        from src.setup.undo_journal import run_id
+
+        run_id()  # the run's name, before xdist starts its workers: they write their undos under it
         config.pluginmanager.register(RunSummary(), "aqa-run-summary")
+
+
+def _sweep(config: pytest.Config, ending: bool) -> None:
+    from src.setup.sweep_global import apps_of_run, sweep_around
+
+    sweep_around(apps_of_run(list(config.getoption("aqa_project") or [])), ending=ending)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionstart(session: pytest.Session) -> None:
+    if _controller(session.config):
+        _sweep(session.config, ending=False)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    if _controller(session.config):
+        _sweep(session.config, ending=True)
+
+
+def output_folder(node: Any, root: str) -> str:
+    """A test's trace and screenshot folder under `root` (test-results/): `<spec>-<test>-<project>`, short enough for
+    Windows' 260-character paths; a retry gets its own."""
+    project = getattr(getattr(node, "callspec", None), "params", {}).get("aqa_project") or ""
+    name = re.sub(r"[^a-z0-9]+", "-", f"{Path(str(node.path)).stem.removesuffix('_test')}-{getattr(node, 'originalname', node.name)}-{project}".lower()).strip("-")
+    if len(name) > 60:
+        name = f"{name[:52]}-{hashlib.sha256(node.nodeid.encode()).hexdigest()[:7]}"
+    retry = getattr(node, "execution_count", 1) - 1
+    return str(Path(root).absolute() / (f"{name}-retry{retry}" if retry > 0 else name))
 
 
 def _projects_instead_of_browsers(config: pytest.Config) -> None:
@@ -205,9 +266,7 @@ def _group_by_locks(items: list[pytest.Item]) -> None:
 
     held: list[tuple[pytest.Item, list[str]]] = []
     for item in items:
-        locks = [f"lock:{lock}" for mark in item.iter_markers("aqa_describe") for lock in mark.kwargs.get("locks", [])]
-        own = item.get_closest_marker("aqa_test")
-        locks += [f"lock:{lock}" for lock in (own.kwargs.get("locks", []) if own else [])]
+        locks = [f"lock:{lock}" for lock in _locks_of(item)]
         serial = _serial_class(item)
         if serial:
             locks.append(f"serial:{serial}")
@@ -230,10 +289,25 @@ def _serial_class(item: pytest.Item) -> str | None:
     return None
 
 
+def _locks_of(item: pytest.Item) -> list[str]:
+    """A test's own `lock=` and its describes'."""
+    own = item.get_closest_marker("aqa_test")
+    return [*(lock for mark in item.iter_markers("aqa_describe") for lock in mark.kwargs.get("locks", [])), *(own.kwargs.get("locks", []) if own else [])]
+
+
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> Any:
-    timing = projects.timing_of(project_of(item))
-    begin(timing.test_s, timing.action_ms, timing.navigation_ms)
+    project = project_of(item)
+    timing = projects.timing_of(project)
+    state = begin(timing.test_s, timing.action_ms, timing.navigation_ms)
+    state.locks = _locks_of(item)
+    state.spec = str(Path(str(item.path)).resolve())
+    state.project = project
+    state.output_dir = output_folder(item, str(item.config.getoption("--output", "test-results") or "test-results"))
+    state.update_snapshots = snapshot_mode(item.config)
+    reset(item)
+    if RAW_FAILURE in item.stash:
+        del item.stash[RAW_FAILURE]
     serial = _serial_class(item)
     if serial and serial in _serial_failed:
         pytest.skip("not run: an earlier test of its serial describe failed")
@@ -247,6 +321,25 @@ def pytest_runtest_call(item: pytest.Item) -> Any:
     if state is not None and state.left_ms() < 0:
         raise state.out_of_time()
     return result
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item: pytest.Item) -> Any:
+    """The teardown gets the project's own timeouts back; after it, the test's output folder (its trace, written as its
+    context closes) loses every secret before any report copies it."""
+    restore_timeouts()
+    try:
+        return (yield)
+    finally:
+        state = current()
+        folder = Path(state.output_dir) if state and state.output_dir else None
+        if folder and folder.is_dir():
+            from src.reporting.secret_scrub import scrub_file, secret_forms
+
+            secrets = secret_forms()
+            for file in folder.rglob("*"):
+                if file.is_file():
+                    scrub_file(file, secrets)
 
 
 _uncommitted: set[str] | None = None  # memo: the files git holds as new or changed, read once
@@ -307,29 +400,105 @@ def _plan_of(file: str) -> str | None:
     return None
 
 
-def _failure(item: pytest.Item, excinfo: pytest.ExceptionInfo[BaseException], failed_steps: list[str]) -> dict[str, Any]:
-    """A failure explained: its verdict and cause, what to check by hand, the message as the report reads it."""
-    raw = _raw(excinfo)
-    frame_line, own_frame = _frames(item, excinfo)
-    details = readable_message(raw)
+def _listed(title: str, lines: str) -> str:
+    return f"{title}:\n" + "\n".join(f"- {line}" for line in lines.split("\n")[:5])
+
+
+# What a failure keeps until the test's teardown, when its fixtures have noted everything (the page, the app's messages).
+RAW_FAILURE = pytest.StashKey[dict[str, Any]]()
+
+
+def _failure(item: pytest.Item, raw: str, frame_line: int | None, own_frame: str | None, failed_steps: list[str], passed: bool = False) -> dict[str, Any]:
+    """A failure explained: its verdict and cause, what to check by hand, the message as the report reads it — with
+    what the test's fixtures noted about it so far (src/reporting/notes.py)."""
+    notes = notes_of(item)
+    page = first_note(item, "page-at-failure")
+    background = first_note(item, "background-errors")
+    session_ended = first_note(item, "session-ended")
+    bug = first_note(item, "known-bug")
+    # A stand-data failure (expect_stand_data) says itself what to check by hand.
+    details, _, own_check = readable_message(raw).partition("\nCheck by hand:")
     step = failed_steps[-1] if failed_steps else None
     case = CASE_ID.match(_title_of(item))
-    unproven = str(Path(str(item.path)).resolve()).lower() in _uncommitted_files()
-    explained = explain_failure(FailureFacts(message=details, step=step, case_id=case.group(1) if case else None, own_frame=own_frame, unproven=unproven))
-    parts = [f"{explained.verdict}\nCause: {explained.cause}"]
+    unproven = not passed and str(Path(str(item.path)).resolve()).lower() in _uncommitted_files()
+    explained = explain_failure(
+        FailureFacts(
+            message=details,
+            passed=passed,
+            known_bug={"ticket": bug["ticket"], "step": bug["step"]} if bug else None,
+            step=step,
+            case_id=case.group(1) if case else None,
+            page=page,
+            own_frame=own_frame,
+            background=background,
+            session_ended=bool(session_ended),
+            unproven=unproven,
+        )
+    )
+    check_by_hand = own_check.strip() if explained.cause == "stand data" and own_check.strip() else explained.check_by_hand
+    cause = f"{explained.cause} {bug['ticket']}" if bug and explained.cause.startswith("known bug") else explained.cause
+    parts = [f"{explained.verdict}\nCause: {cause}"]
     if explained.note:
         parts.append(explained.note)
-    parts += [details, f"Check by hand: {explained.check_by_hand}"]
+    parts.append(details)
+    if page:
+        parts.append(f"Page: {mask_secrets(page)}")
+    for kind, title in (("app-messages", "Messages the app showed during the test"),):
+        if notes.get(kind):
+            parts.append(_listed(title, notes[kind][0]))
+    for kind in ("new-tab", "session-ended"):
+        if notes.get(kind):
+            parts.append(notes[kind][0])
+    if background:
+        parts.append(_listed("Background errors during the test", background))
+    parts.append(f"Check by hand: {check_by_hand}")
     return {
         "cause": explained.cause,
         "verdict": explained.verdict,
-        "check_by_hand": explained.check_by_hand,
+        "check_by_hand": check_by_hand,
         "note": explained.note,
         "step": step,
-        "message": mask_secrets("\n\n".join(parts)),
+        "ticket": bug["ticket"] if bug else None,
+        "message": _scrubbed(mask_secrets("\n\n".join(parts))),
         "frameLine": frame_line,
         "locator": missed_locator(raw) if explained.cause == "element not found" else None,
     }
+
+
+def _scrubbed(text: str) -> str:
+    """A report text with every .env secret taken out (src/reporting/secret_scrub.py)."""
+    from src.reporting.secret_scrub import scrubbed_text
+
+    return scrubbed_text(text)
+
+
+def _scrub_report(report: pytest.TestReport) -> None:
+    """The report's own text — the failure pytest prints, the output it captured — without a .env secret, before the
+    terminal or Allure prints it."""
+    from src.reporting.secret_scrub import scrubbed_text, secret_forms
+
+    secrets = secret_forms()
+    report.sections = [(name, scrubbed_text(content, secrets)) for name, content in report.sections]
+    if report.longrepr is not None and not isinstance(report.longrepr, tuple):
+        text = str(report.longrepr)
+        clean = scrubbed_text(text, secrets)
+        if clean != text:
+            report.longrepr = clean
+
+
+def _known_bug_outcome(item: pytest.Item, report: pytest.TestReport, failed_steps: list[str]) -> None:
+    """A test of specs/known-bugs.md: failing at its step it is skipped (grey); passing it fails ("looks fixed")."""
+    bug = first_note(item, "known-bug")
+    if not bug or report.when != "call":
+        return
+    if report.passed:
+        message = f'The test passed, though {bug["ticket"]} made it fail at step "{bug["step"]}".'
+        report.outcome = "failed"
+        report.longrepr = message
+        item.stash[RAW_FAILURE] = {"raw": message, "frame": None, "own": None, "steps": failed_steps, "passed": True}
+    elif report.failed and failed_steps and failed_steps[-1] == bug["step"]:
+        report.outcome = "skipped"
+        report.longrepr = (str(item.path), (item.location[1] or 0) + 1, f'Known bug {bug["ticket"]} — fails at step "{bug["step"]}"')
 
 
 @pytest.hookimpl(wrapper=True)
@@ -339,6 +508,13 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
     own = item.get_closest_marker("aqa_test")
     state = end() if call.when == "teardown" else current()
     failed_steps = state.failed_steps() if state else []
+    if report.failed and call.excinfo is not None and call.when != "teardown" and RAW_FAILURE not in item.stash:
+        frame_line, own_frame = _frames(item, call.excinfo)
+        item.stash[RAW_FAILURE] = {"raw": _raw(call.excinfo), "frame": frame_line, "own": own_frame, "steps": failed_steps, "passed": False}
+    known_failure = report.failed
+    _known_bug_outcome(item, report, failed_steps)
+    _scrub_report(report)
+    keep_report(item, report)
     facts: dict[str, Any] = {
         "when": call.when,
         "title": _title_of(item),
@@ -350,17 +526,32 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         "at": datetime.fromtimestamp(call.stop, timezone.utc).isoformat().replace("+00:00", "Z"),
         "failedSteps": failed_steps,
     }
-    if report.skipped and call.excinfo is not None:
+    pending = item.stash.get(RAW_FAILURE, None)
+    if report.skipped and known_failure and pending:
+        # A known bug failing at its step: grey, with its cause and ticket.
+        facts.update(_failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"]))
+        facts["knownBug"] = True
+    elif report.skipped and call.excinfo is not None:
         longrepr = report.longrepr
         reason = SKIP_TEXT.sub("", str(longrepr[2] if isinstance(longrepr, tuple) else longrepr))
         facts["skip"] = reason
         facts["dead"] = reason == DEAD
         facts["declared"] = bool(own and own.kwargs.get("declared")) and reason.startswith("declared ")
-    elif report.failed and call.excinfo is not None:
-        facts.update(_failure(item, call.excinfo, failed_steps))
+    elif report.failed and pending and call.when != "teardown":
+        facts.update(_failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"]))
         serial = _serial_class(item)
         if serial:
             _serial_failed.add(serial)
+    elif report.failed and call.excinfo is not None:
+        frame_line, own_frame = _frames(item, call.excinfo)
+        facts.update(_failure(item, _raw(call.excinfo), frame_line, own_frame, failed_steps))
+    if call.when == "teardown":
+        # Everything is noted now: the failure read again with the page, the app's messages, the session.
+        if pending and not facts.get("knownBug"):
+            facts["final"] = _failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"])
+        facts["leftover"] = bool(notes_of(item).get("cleanup-failed"))
+        if RAW_FAILURE in item.stash:
+            del item.stash[RAW_FAILURE]
     report.user_properties.append(("aqa", facts))
     return report
 
@@ -425,22 +616,33 @@ class RunSummary:
             if not phases:
                 continue
             base = phases.get("setup") or next(iter(phases.values()))
+            teardown = phases.get("teardown") or {}
             failed = next((phases[w] for w in ("setup", "call", "teardown") if w in phases and phases[w]["outcome"] == "failed"), None)
+            if failed is not None and failed is not teardown and teardown.get("final"):
+                # The failure as the teardown read it, with everything the test's fixtures noted.
+                failed = {**failed, **teardown["final"]}
             skipped = next((phases[w] for w in ("setup", "call") if w in phases and phases[w]["outcome"] == "skipped"), None)
+            known = skipped if skipped and skipped.get("knownBug") and not failed else None
             earlier = test["earlier"]
             project = base.get("project")
             if failed:
                 status, outcome, shown = "failed", "unexpected", failed
+            elif known:
+                # A known bug still failing at its step: grey in the report, counted as a known bug.
+                status, outcome, shown = "skipped", "expected", known
             elif skipped:
                 status, outcome, shown = "skipped", "skipped", None
             else:
                 status, outcome, shown = "passed", "flaky" if earlier else "expected", earlier
             # Not run: skipped with no reason, or because its app's sign-in smoke failed (Playwright's dependency).
-            ran = not (skipped and not failed and (skipped.get("dead") or not skipped.get("skip")))
+            ran = bool(known) or not (skipped and not failed and (skipped.get("dead") or not skipped.get("skip")))
             last = phases.get("teardown") or phases.get("call") or base
-            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": False}
+            leftover = any(phase.get("leftover") for phase in phases.values())
+            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover}
             if shown:
-                entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "locator")})
+                entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator")})
+            if known:
+                failed = known
             entries.append(entry)
             reason = None if not skipped or skipped.get("dead") or skipped.get("declared") else skipped.get("skip") or None
             layer = re.match(r"^tests/([^/]+)/", base["file"])

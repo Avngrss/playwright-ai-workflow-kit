@@ -60,7 +60,7 @@ const valueOf = (args, at, name) => (args[at].includes("=") ? args[at].slice(nam
 
 /**
  * The person's own options, as typed for Playwright, in pytest's words: `--retries`, `--workers` / `-j`, `--grep` / `-g`,
- * `--grep-invert`, `--project`, `--list`, `<spec>:<line>`; `--no-deps` drops the smoke's first session. The rest
+ * `--grep-invert`, `--project`, `--list`, `--update-snapshots` / `-u`, `<spec>:<line>`; `--no-deps` drops the smoke's first session. The rest
  * (pytest's own: `-x`, `--headed`, `-k`, a spec path) pass as they are.
  */
 export function translateExtra(extra = []) {
@@ -82,6 +82,8 @@ export function translateExtra(extra = []) {
     else if (takes("--project")) out.args.push(`--aqa-project=${value("--project")}`);
     else if (arg === "--no-deps") out.noDeps = true;
     else if (arg === "--list") out.list = true;
+    // Playwright's bare flag means "changed"; said with its value, so pytest never reads the next argument as one.
+    else if (arg === "--update-snapshots" || arg === "-u") out.args.push("--update-snapshots=changed");
     else if (LOCATION.test(arg)) out.locations.push(arg);
     else out.args.push(arg);
   }
@@ -389,4 +391,11 @@ export function dataSweep(extra = []) {
     return 1;
   }
   return spawnSync(venvPython(), ["-m", "src.setup.sweep_global", ...extra], { cwd: ROOT, stdio: "inherit", windowsHide: true, env: { ...process.env, ...PYTHON_ENV } }).status ?? 1;
+}
+
+/** `npm run stand:find`: src/setup/stand_find.py with the search in `env` (AQA_STAND_FIND); { status, output }. */
+export function standFind({ env = {} } = {}) {
+  if (!fs.existsSync(venvPython())) return { status: 1, output: "No .venv in this test home — npm install builds it." };
+  const run = spawnSync(venvPython(), ["-m", "src.setup.stand_find"], { cwd: ROOT, encoding: "utf8", windowsHide: true, env: { ...process.env, ...PYTHON_ENV, ...env } });
+  return { status: run.status ?? 1, output: `${run.stdout ?? ""}${run.stderr ?? ""}` };
 }

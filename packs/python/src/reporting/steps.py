@@ -44,6 +44,13 @@ class TestState:
     contexts: list[Any] = field(default_factory=list)
     failed: list[tuple[int, int, str]] = field(default_factory=list)
     depth: int = 0
+    # What the plugin knows of the test for the support code: its locks (shared_state.py), its spec and project
+    # (where a screenshot's baseline lives, visual.py), its output folder and the run's --update-snapshots.
+    locks: list[str] = field(default_factory=list)
+    spec: str | None = None
+    project: str | None = None
+    output_dir: str | None = None
+    update_snapshots: str = "missing"
 
     def left_ms(self) -> float:
         return self.limit_s * 1000 - (time.monotonic() - self.started) * 1000
@@ -88,6 +95,16 @@ def _shrink(state: TestState) -> None:
         with contextlib.suppress(Exception):  # a context closed already
             context.set_default_timeout(min(state.action_ms, left))
             context.set_default_navigation_timeout(min(state.navigation_ms, left))
+
+
+def restore_timeouts() -> None:
+    """The test's body is over: its teardown (the undos, the page's last facts) gets the project's own timeouts back,
+    not the few milliseconds the deadline left — an undo has its own limits (src/fixtures/data.py)."""
+    if _state is not None:
+        for context in _state.contexts:
+            with contextlib.suppress(Exception):
+                context.set_default_timeout(_state.action_ms)
+                context.set_default_navigation_timeout(_state.navigation_ms)
 
 
 def check_deadline() -> None:

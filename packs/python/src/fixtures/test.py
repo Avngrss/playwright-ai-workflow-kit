@@ -26,11 +26,21 @@ from typing import Any, ClassVar, TypeVar
 
 import pytest
 
+from src.assertions.shared.poll import poll
 from src.reporting.steps import step
 from src.reporting.tags import tag_marks, tags_of
 from src.reporting.tms import CaseLink, case_links, case_url, tms
+from src.reporting.visual import expect_screenshot
 
-__all__ = ["case_links", "case_url", "describe", "describe_tags", "expect", "step", "test", "tms", "use"]
+__all__ = ["case_links", "case_url", "describe", "describe_tags", "expect", "expect_screenshot", "poll", "skip_if", "step", "test", "tms", "use"]
+
+
+def skip_if(condition: object, reason: str) -> None:
+    """Skips the running test when `condition` holds — always with the reason the report shows."""
+    if not reason.strip():
+        raise ValueError("skip_if needs a reason: the report shows why the test did not run")
+    if condition:
+        pytest.skip(reason)
 
 Target = TypeVar("Target")
 Texts = str | Sequence[str] | None

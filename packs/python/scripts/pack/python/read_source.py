@@ -6,7 +6,7 @@ stdout {"<file>": <facts>}              (ASCII JSON; lines 1-based, as ast gives
 
 Facts of a file: its imports, its module-level assignments, its comments, and every test function (a function
 decorated with @test / @test.skip / @test.fixme, or named test… as pytest collects it) with its decorators, the
-classes around it (outermost first), its steps (`with step("…"):`) and its checks (`expect(…)` / `poll(…)` chains,
+classes around it (outermost first), its steps (`with step("…"):`) and its checks (`expect(…)` / `poll(…)` chains, `expect_screenshot(…)`,
 `assert`, `answer_to(…)`, `answers_to(…)`, `answer_to_on(p)(…)`). A value is written as a literal when the source
 spells it: {"value": …} for a text or a number, {"items": […]} for a list, {"call": name, "args", "kwargs"} for a
 call; anything built in code is {"dynamic": true}. Each keeps "written", the source as written. An f-string keeps
@@ -23,7 +23,7 @@ import re
 import sys
 import tokenize
 
-CHECKS = {"expect", "poll", "answer_to", "answers_to"}
+CHECKS = {"expect", "expect_screenshot", "poll", "answer_to", "answers_to"}
 TEST_DECORATOR = re.compile(r"^test(?:\.(skip|fixme))?$")
 
 

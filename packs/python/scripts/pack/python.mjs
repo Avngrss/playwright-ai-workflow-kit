@@ -13,7 +13,7 @@ import path from "node:path";
 import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
 import { pythonCommand, readFacts } from "./python/reader.mjs";
-import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, typecheck } from "./python/run.mjs";
+import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, standFind, typecheck } from "./python/run.mjs";
 
 const { listFiles } = await core("gate/context.mjs");
 const { CASE_PREFIX, planOf, scenarioOf } = await core("gate/plans.mjs");
@@ -231,6 +231,7 @@ export default {
   installBrowsers,
   typecheck,
   dataSweep,
+  standFind,
   draftSpec: notYet("draft a test skeleton"),
   addApp: notYet("add an app's fixtures"),
   apiTypes: { fileOf: (app) => `src/api/clients/${app}/contract.py`, prepare: async () => "the Python pack does not write API types yet", write: notYet("write API types") },

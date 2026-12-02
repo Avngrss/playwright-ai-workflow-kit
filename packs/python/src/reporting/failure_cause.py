@@ -3,12 +3,15 @@ the TypeScript pack's failure-cause.ts, in the same order with the same words, r
 (readable_error.py). The causes and verdicts are core's (scripts/report/causes.json); a failure no rule names is a
 check that did not match.
 
-What the rules cannot see yet in the Python pack — each rule is here and fires once its fact arrives:
-  TODO(kit part 3): known bugs (specs/known-bugs.md → `known_bug`), a session ended mid-test (`session_ended`), the
-      page's background errors (`background`), the stand-data and sign-in helpers whose messages the rules read.
+The facts come from the plugin and the test's fixtures (src/reporting/notes.py): a known bug of specs/known-bugs.md
+(`known_bug`, `passed`), the page at the failure (`page`), a shared session that ended (`session_ended`), the page's
+background errors (`background`); the messages the rules read are written by the support code in the same words as
+the TypeScript pack's — the sign-in and token errors (src/setup/auth/), `expect_stand_data`, `answer_of` / `json(Model)`
+("a field the tests read is missing or retyped"), `answer_to` ("The request the action sent —", "The server's answer
+to the action —"), `expect_screenshot` ("A snapshot doesn't exist at …", "… pixels (ratio … of all image pixels) are
+different").
   TODO(kit part 4): the product-change findings — the API's contract for a 404/405 (`contract`) and the page's aria
-      snapshot for a reworded text (`screen`); `json(Model)`'s "a field the tests read is missing or retyped";
-      `answer_to`'s request/answer messages; the visual checkpoint's screenshot messages.
+      snapshot for a reworded text (`screen`).
 """
 
 from __future__ import annotations

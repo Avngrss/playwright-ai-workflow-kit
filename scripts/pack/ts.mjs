@@ -15,7 +15,7 @@ import { gateRules } from "./ts/gate/index.mjs";
 import { blankTexts, CHECK_CALL } from "./ts/gate/reading.mjs";
 import { closeOf, isVisualCheckpoint, locksOf, roleAt, tagsOf, testsOf } from "./ts/reader.mjs";
 import { addApp, apiTypes, draftSpec } from "./ts/hooks.mjs";
-import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, typecheck } from "./ts/run.mjs";
+import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, standFind, typecheck } from "./ts/run.mjs";
 
 export const language = "ts";
 
@@ -241,7 +241,7 @@ export default {
   printRunnerList,
   gateRules,
   helpRows,
-  // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep.
+  // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep, stand:find.
   argsOf,
   runTests,
   lastFailed,
@@ -250,6 +250,7 @@ export default {
   installBrowsers,
   typecheck,
   dataSweep,
+  standFind,
   // Hooks (ts/hooks.mjs): spec:draft, app:add and api:types written as TypeScript.
   draftSpec,
   addApp,

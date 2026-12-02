@@ -16,7 +16,12 @@ dev = [
   "pytest-xdist>=3.6",
   "pytest-rerunfailures>=15.0",
   "pydantic>=2.9",
-  "filelock>=3.16",
+  # The visual checkpoint (src/reporting/visual.py) and the dates and numbers "as shown" (src/assertions/shared/display.py).
+  "Pillow>=10.4",
+  "pixelmatch>=0.3",
+  "babel>=2.14",
+  # The IANA time zones (the app's `timezone:`): Windows has no system database.
+  "tzdata>=2024.1",
 ]
 
 [tool.pytest.ini_options]

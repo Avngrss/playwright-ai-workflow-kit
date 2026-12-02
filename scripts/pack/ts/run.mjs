@@ -182,3 +182,14 @@ export function typecheck(extra = []) {
 export function dataSweep(extra = []) {
   return spawnSync(["npx", "playwright", "test", "--grep", "@data-sweep-only", "--pass-with-no-tests", "--reporter=null", ...extra.map(quote)].join(" "), { cwd: ROOT, stdio: "inherit", shell: true }).status ?? 1;
 }
+
+/**
+ * `npm run stand:find`: Playwright with src/setup/stand-find.config.ts — the search (AQA_STAND_FIND in `env`) as its only
+ * global setup, no test, no sweep, no report; { status, output }.
+ */
+export function standFind({ env = {} } = {}) {
+  const cli = createRequire(path.join(ROOT, "package.json")).resolve("@playwright/test/cli");
+  const config = path.join(ROOT, "src", "setup", "stand-find.config.ts");
+  const run = spawnSync(process.execPath, [cli, "test", "-c", config, "--pass-with-no-tests"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, ...env } });
+  return { status: run.status ?? 1, output: `${run.stdout ?? ""}${run.stderr ?? ""}` };
+}

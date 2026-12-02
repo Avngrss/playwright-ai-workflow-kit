@@ -1,8 +1,8 @@
 /**
- * The kit's Python tests' shared pieces (not a test file): a venv with pytest and pytest-rerunfailures under the OS
+ * The kit's Python tests' shared pieces (not a test file): a venv with pytest and the pack's packages under the OS
  * temp folder (made once, reused), and a small Python test home in a folder of its own — the pack's src/ and plugin,
  * core's causes.json, a root conftest with the plugin alone and pytest's settings without the browser's options
- * (pytest-playwright and allure-pytest are not in this venv).
+ * (pytest-playwright and allure-pytest are not in this venv; the support code's own packages are).
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -14,11 +14,13 @@ export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 export const PACK = path.join(KIT, "packs", "python");
 const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
 const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
-const PACKAGES = ["pytest", "pytest-rerunfailures"];
+// The plugin's and the support code's own: Playwright (no browser needed but for the local sign-in app), pydantic,
+// Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown).
+const PACKAGES = ["pytest", "pytest-rerunfailures", "playwright>=1.64,<1.65", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1"];
 
 /** The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. */
 export function pytestVenv(python) {
-  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures"], { stdio: "ignore" }).status === 0;
+  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures, playwright, pydantic, PIL, pixelmatch, babel, tzdata"], { stdio: "ignore" }).status === 0;
   if (ready()) return { python: venvPython };
   const [command, ...args] = python;
   if (!fs.existsSync(venvPython)) {
