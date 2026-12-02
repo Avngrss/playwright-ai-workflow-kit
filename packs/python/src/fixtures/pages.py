@@ -23,6 +23,7 @@ from playwright.sync_api import Browser, Page, Playwright, Response
 from src.assertions.shared.answers import AnswersTo, AnswerTo
 from src.fixtures.base import prepared
 from src.reporting.notes import attach, failed, note
+from src.reporting.product_change import error_context
 from src.reporting.readable_error import mask_secrets
 from src.reporting.steps import step
 from src.setup.app_messages import record_app_messages
@@ -94,6 +95,15 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     # A page still blank (the test failed before opening one) names nothing a person could open.
     if page.url != "about:blank":
         note(request.node, "page-at-failure", page.url)
+        # The page as it was at the failure — Playwright's error context: the report's failure reads a reworded text
+        # against it (src/reporting/product_change.py).
+        try:
+            context = error_context(page.locator("body").aria_snapshot(timeout=2000))
+        except Exception:  # noqa: BLE001 — a page closed or gone names nothing to read
+            context = None
+        if context:
+            attach("error-context", mask_secrets(context))
+            note(request.node, "error-context", context)
     said = mask_secrets("\n".join(f'"{text}"' for text in messages[-5:]))
     if said:
         attach("Messages the app showed", said)

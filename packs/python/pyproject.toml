@@ -12,7 +12,8 @@ dev = [
   "playwright>=1.64,<1.65",
   "pytest>=8.3",
   "pytest-playwright>=0.7",
-  "allure-pytest>=2.13,<2.17",
+  # One minor: the report is rewritten from its result files (src/reporting/allure_post.py), whose shape a minor may change.
+  "allure-pytest>=2.16,<2.17",
   "pytest-xdist>=3.6",
   "pytest-rerunfailures>=15.0",
   "pydantic>=2.9",
@@ -27,12 +28,13 @@ dev = [
 [tool.pytest.ini_options]
 # Specs sit in kebab folders (tests/ui/order-desk/…), never packages: importlib imports them by path; src/ from the root.
 # A spec that does not load leaves the others running (the run summary's errors[] names it); a failure keeps its
-# trace and screenshot in test-results/.
+# trace, screenshot and video in test-results/ (and in the Allure report).
 addopts = [
   "--import-mode=importlib",
   "--continue-on-collection-errors",
   "--tracing=retain-on-failure",
   "--screenshot=only-on-failure",
+  "--video=retain-on-failure",
   "--alluredir=reports/allure/results",
 ]
 # pytest-playwright's own base_url fixture (a method of its plugin class) warns on every test: not the suite's.

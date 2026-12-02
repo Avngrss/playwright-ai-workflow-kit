@@ -9,9 +9,8 @@ background errors (`background`); the messages the rules read are written by the
 the TypeScript pack's — the sign-in and token errors (src/setup/auth/), `expect_stand_data`, `answer_of` / `json(Model)`
 ("a field the tests read is missing or retyped"), `answer_to` ("The request the action sent —", "The server's answer
 to the action —"), `expect_screenshot` ("A snapshot doesn't exist at …", "… pixels (ratio … of all image pixels) are
-different").
-  TODO(kit part 4): the product-change findings — the API's contract for a 404/405 (`contract`) and the page's aria
-      snapshot for a reworded text (`screen`).
+different"); and the product-change findings (product_change.py) — the API's contract read for a 404/405
+(`contract`), the page's aria snapshot for a reworded text (`screen`).
 """
 
 from __future__ import annotations
@@ -93,7 +92,8 @@ UNSET = re.compile(r"\b([A-Z][A-Z0-9_]*) is not set in \.env\b")
 # Python's own errors in the test's code (never Playwright's: its errors are Error and TimeoutError).
 TEST_CODE = re.compile(
     r"^(TypeError|ReferenceError|RangeError|SyntaxError|AttributeError|NameError|UnboundLocalError|KeyError|IndexError|"
-    r"ValueError|ZeroDivisionError|ImportError|ModuleNotFoundError|RecursionError|StopIteration)\b|Cannot read propert(y|ies) of (undefined|null)|is not a function|is not defined",
+    r"ValueError|ZeroDivisionError|ImportError|ModuleNotFoundError|RecursionError|StopIteration|LookupError|NotImplementedError|"
+    r"FileNotFoundError|JSONDecodeError|UnicodeDecodeError)\b|Cannot read propert(y|ies) of (undefined|null)|is not a function|is not defined",
     re.M,
 )
 

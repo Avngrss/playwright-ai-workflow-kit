@@ -4,7 +4,7 @@
     attach("Background errors", text)                                       a text attachment of the test, masked
 
 Notes the plugin reads (src/reporting/plugin.py): `known-bug`, `page-at-failure`, `background-errors`, `app-messages`,
-`new-tab`, `session-ended`, `cleanup-failed`. Allure is reached only from src/reporting/.
+`new-tab`, `session-ended`, `cleanup-failed`, `error-context` (the page's aria snapshot at the failure). Allure is reached only from src/reporting/.
 """
 
 from __future__ import annotations
@@ -67,3 +67,9 @@ def attach_file(name: str, path: str, png: bool = True) -> None:
     """An image (a screenshot's expected, actual or diff) of the running test in the Allure report."""
     if allure is not None:
         allure.attach.file(path, name=name, attachment_type=allure.attachment_type.PNG if png else allure.attachment_type.TEXT)
+
+
+def attach_artifact(name: str, path: Any, mime: str, extension: str) -> None:
+    """A file the browser left for a failure (its screenshot, video, trace — already without secrets) of the running test."""
+    if allure is not None:
+        allure.attach.file(str(path), name=name, attachment_type=mime, extension=extension)
