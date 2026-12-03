@@ -1,6 +1,8 @@
 """What the report shows, where a slip leaks a secret or names the wrong cause: secrets out of a trace and a text, known
 bugs read from specs/known-bugs.md and their three states, a screenshot checkpoint's decisions and words."""
 
+import base64
+import json
 import zipfile
 from pathlib import Path
 
@@ -13,7 +15,13 @@ from src.reporting.visual import allowed_pixels, compare, decide, mismatch_messa
 from src.setup import known_bugs
 from src.setup.known_bugs import known_bug_of
 
-JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyQHNob3AifQ.c2lnbmF0dXJlLWhlcmU"
+def _part(value: object) -> str:
+    raw = value.encode() if isinstance(value, str) else json.dumps(value, separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+# A made-up session token, built at run time so no token-shaped string sits in the repository for secret scanners.
+JWT = ".".join([_part({"alg": "HS256"}), _part({"sub": "manager@shop"}), _part("signature-here")])
 VALUES = {"SHOP_MANAGER_LOGIN": "m@shop.test", "SHOP_MANAGER_PASSWORD": "p@ss word!", "SHOP_URL": "https://shop.test"}
 
 

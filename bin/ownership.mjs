@@ -9,7 +9,7 @@
 
 // The kit's own: this installer and its tests, its license, the template's CI (a project gets its own from the
 // installer), the language packs a home takes at its root.
-export const KIT_ONLY = [/^bin\//, /^LICENSE$/, /^\.github\//, /^ci\//, /^packs\//];
+export const KIT_ONLY = [/^bin\//, /^LICENSE$/, /^\.github\//, /^ci\//, /^packs\//, /^\.gitleaksignore$/];
 
 // A project's once installed: the map, the known bugs and the .env names it fills in; the agents it chose; the
 // package and .gitignore the installer merges; the README and .gitattributes a project may have of its own.

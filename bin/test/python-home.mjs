@@ -18,17 +18,45 @@ const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "b
 // Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown), datamodel-code-generator (api:types).
 const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", "playwright>=1.64,<1.65", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
 
-/** The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. */
+const LOCK = `${VENV}.lock`;
+const LOCK_STALE_MS = 15 * 60_000;
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. node --test
+ * runs test files in parallel, so the venv is made under a lock: one process builds it (venv, then pip), the others
+ * wait and take it whole — never a venv whose python exists before its pip and packages do.
+ */
 export function pytestVenv(python) {
   const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator"], { stdio: "ignore" }).status === 0;
   if (ready()) return { python: venvPython };
-  const [command, ...args] = python;
-  if (!fs.existsSync(venvPython)) {
+  for (;;) {
+    try {
+      fs.mkdirSync(LOCK);
+      break;
+    } catch {
+      if (ready()) return { python: venvPython };
+      // A lock a killed process left: taken over once it is older than any build.
+      try {
+        if (Date.now() - fs.statSync(LOCK).mtimeMs > LOCK_STALE_MS) fs.rmSync(LOCK, { recursive: true, force: true });
+      } catch {
+        // Gone in between: the builder finished.
+      }
+      pause(500);
+    }
+  }
+  try {
+    if (ready()) return { python: venvPython };
+    const [command, ...args] = python;
+    // A venv a killed build left half made (no pip, missing packages) is made again, not patched.
+    fs.rmSync(VENV, { recursive: true, force: true });
     const made = spawnSync(command, [...args, "-m", "venv", VENV], { encoding: "utf8", timeout: 120_000 });
     if (made.status !== 0) return { why: `could not make a venv: ${made.stderr}` };
+    const pip = spawnSync(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", ...PACKAGES], { encoding: "utf8", timeout: 300_000 });
+    return ready() ? { python: venvPython } : { why: `pip install ${PACKAGES.join(" ")} failed (offline?): ${pip.stderr || pip.error?.message}` };
+  } finally {
+    fs.rmSync(LOCK, { recursive: true, force: true });
   }
-  const pip = spawnSync(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", ...PACKAGES], { encoding: "utf8", timeout: 300_000 });
-  return ready() ? { python: venvPython } : { why: `pip install ${PACKAGES.join(" ")} failed (offline?): ${pip.stderr || pip.error?.message}` };
 }
 
 const SETTINGS = `[tool.pytest.ini_options]
