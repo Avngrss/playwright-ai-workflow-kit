@@ -288,10 +288,10 @@ export function runTests(options = {}) {
   const env = { AQA_RUN_ID: `${Date.now()}-${process.pid}`, ...(options.env ?? {}) };
   if (!sessions[0]?.list) fs.rmSync(path.join(ROOT, "test-results", ...(options.secondPass ? ["second-pass"] : [])), { recursive: true, force: true, maxRetries: 3 });
   let status = 0;
-  for (const session of sessions) {
+  for (const [index, session] of sessions.entries()) {
     // After the smoke's own session: the apps whose sign-in smoke failed run none of their other tests.
     const dead = !session.smoke && sessions[0].smoke ? deadApps() : [];
-    const done = passWithNoTests(pytest([...session.args, ...(dead.length ? [`--aqa-dead-apps=${dead.join(",")}`] : [])], env));
+    const done = passWithNoTests(pytest([...session.args, ...(dead.length ? [`--aqa-dead-apps=${dead.join(",")}`] : [])], { ...env, AQA_MORE_SESSIONS: index < sessions.length - 1 ? "1" : "" }));
     if (done !== 0 && status === 0) status = done;
   }
   return status;

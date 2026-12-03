@@ -1,7 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { TestCase, TestResult, TestStep } from "@playwright/test/reporter";
 import vocabulary from "../../scripts/report/causes.json";
 import { VERDICTS, type Explained, type Verdict } from "./failure-cause";
+import type { WhatChanged } from "./what-changed";
 
 /** One test of the run as the summary reads it: how it ended and, when it failed, what that means. */
 export interface RunEntry {
@@ -16,13 +18,53 @@ export interface RunEntry {
   locator?: string;
   /** The feature plan the test implements (product-change.ts `planOf`). */
   plan?: string;
+  /** The app the test belongs to (its project's platform). */
+  app?: string;
+  /** The dialog open on the page at the failure: its name, "" without one (product-change.ts `openDialog`). */
+  dialog?: string;
+  /** What moved under it since its app's last green run (what-changed.ts). */
+  changed?: WhatChanged;
   /** Its registered undo failed — its data may be left on the stand. */
   leftover: boolean;
 }
 
+/** The product's merges one app had since its last green run (reports/product-since.json `keyed[]`). */
+export interface ProductMerge {
+  key: string;
+  subject: string;
+  count: number;
+  latest: string;
+  /** The paths it touched, relative to the product source's folder. */
+  paths: string[];
+}
+
+/** reports/product-since.json — what scripts/run-tests.mjs found before a regression run (scripts/pack/contracts.md §Product since). */
+export interface ProductSince {
+  apps: Record<
+    string,
+    {
+      since: string;
+      sinceGreen: boolean;
+      sources: Array<{ name: string; repo: string; folder: string | null; ref: string; sha: string }>;
+      keyed: ProductMerge[];
+      unkeyed: Array<{ date: string; subject: string; paths: string[] }>;
+    }
+  >;
+}
+
+/**
+ * A fact that the product changed under a red test, beside the merges: a dialog open while it waited for an answer —
+ * a step the product added (a new confirmation). The merges alone never make one: they are context (`mergedNearby`).
+ */
+export interface ProductHint {
+  tickets: string[];
+  how: "dialog";
+  dialog?: string;
+}
+
 /** One test as reports/run-summary.json keeps it — what the agent and a second pass read back. */
 export interface SummaryTest {
-  /** Playwright's id of the test — the same in every run. */
+  /** The runner's id of the test — the same in every run. */
   id: string;
   title: string;
   file: string;
@@ -30,6 +72,9 @@ export interface SummaryTest {
   /** The project it ran in ("ui:shop", "firefox:shop") — the second pass runs it there, not in every browser. */
   project?: string;
   plan?: string;
+  app?: string;
+  dialog?: string;
+  changed?: WhatChanged;
   outcome: RunEntry["outcome"];
   verdict?: string;
   cause?: string;
@@ -39,8 +84,14 @@ export interface SummaryTest {
   note?: string;
   /** "element not found": the locator it missed. */
   locator?: string;
-  /** A test failed for the stand's cause: "passed on its second pass", "failed again on its second pass" or "no second pass — <why>". */
+  /** "passed on its second pass", "failed again on its second pass" or "no second pass — <why>". */
   secondPass?: string;
+  /** A fact that the product changed under it (holdToProduct). */
+  productChange?: ProductHint;
+  /** The merges since the last green run near the test — named by its plan (the latest it names first), then touching its area: where to start looking, never a verdict. */
+  mergedNearby?: string[];
+  /** The product's merges were read and none touched the test's feature. */
+  productQuiet?: boolean;
 }
 
 /** Tests an "element not found" failure of one locator turned red — one locator to heal, not n bugs. */
@@ -53,8 +104,9 @@ export interface SameLocator {
 /** The run as data — reports/run-summary.json. */
 export interface SummaryData {
   startedAt: string;
+  finishedAt?: string;
   counts: { total: number; passed: number; needLook: number; knownBugs: number; unstable: number; skipped: number; slow: number };
-  /** Every test that failed or passed only on a retry. */
+  /** Every test that failed or passed only on a retry or alone. */
   tests: SummaryTest[];
   /** Failed for the stand alone and passed alone on the second pass (scripts/run-tests.mjs): the stand was slow. */
   slow: SummaryTest[];
@@ -63,6 +115,8 @@ export interface SummaryData {
   leftovers: string[];
   /** Locators two or more tests missed ("element not found"), each with its tests. */
   sameLocator: SameLocator[];
+  /** The product's merges since the last green run, per app — a regression run through scripts/run-tests.mjs only. */
+  product?: ProductSince["apps"];
   /** The line to give the agent, by the tests that need a look: one or two → "heal the red tests: <spec>:<line> …", more → "triage the run <link>". */
   next?: string;
   /** The same choice as data: none needs a look → null. */
@@ -72,12 +126,17 @@ export interface SummaryData {
 }
 
 const PRODUCT_CHANGED: Verdict = "Not a bug — the product changed: refresh the plan";
-const SLOW = "Stand was slow — passed alone on a second pass";
+const STAND: Verdict = "Not a bug — the stand or its data";
+const NOT_FOUND = "element not found";
 
-// The stand's second pass (scripts/run-tests.mjs — core's causes.json `secondPass`, read here too): a test failed
-// for one of these runs again at the end, alone — never the sign-in smoke. The stand's other causes get
-// none, each for its reason.
-const RERUN_CAUSES = new Set<string>(vocabulary.causes.filter((cause) => "secondPass" in cause && cause.secondPass).map(({ label }) => label));
+// The second pass (scripts/run-tests.mjs — core's causes.json `secondPass`, read here too): a red test a second try can
+// tell apart runs again at the end, alone — never the sign-in smoke, at most `secondPassMax` tests. Passed alone: the
+// stand's causes → "the stand was slow"; a check's → unstable. The other causes get none, each for its reason.
+type Vocabulary = { causes: Array<{ label: string; verdict: string; secondPass?: boolean }>; secondPassMax?: number };
+const CAUSES = (vocabulary as Vocabulary).causes;
+const RERUN_CAUSES = new Set(CAUSES.filter((cause) => cause.secondPass).map(({ label }) => label));
+const STAND_CAUSES = new Set(CAUSES.filter((cause) => cause.secondPass && cause.verdict === STAND).map(({ label }) => label));
+const SECOND_PASS_MAX = (vocabulary as Vocabulary).secondPassMax ?? 20;
 const NOT_RERUN: Record<string, string> = {
   "setting missing": "a rerun has the same settings",
   "stand data": "a rerun finds the same data",
@@ -87,9 +146,9 @@ const NOT_RERUN: Record<string, string> = {
 };
 const PASSED_AGAIN = "passed on its second pass";
 
-const fromHome = (home: string, file: string): string => path.relative(home, file).split(path.sep).join("/");
+const fromHome = (home: string, file: string): string => path.relative(home, path.resolve(home, file)).split(path.sep).join("/");
 
-/** What the first pass can say of a test the stand failed: no second pass and why — or, run by the runner, none yet (its second pass rewrites it). */
+/** What the first pass can say of a red test: no second pass and why — or, run by the runner, none yet (its second pass rewrites it). */
 function firstPassWord(test: SummaryTest, home: string, runner: boolean): string | undefined {
   if (test.outcome !== "unexpected" || !test.cause) return undefined;
   if (NOT_RERUN[test.cause]) return `no second pass — ${NOT_RERUN[test.cause]}`;
@@ -121,20 +180,6 @@ function nextStep(look: SummaryTest[], home: string): Pick<SummaryData, "next" |
   return { next: `${tell} heal the red tests: ${look.map(({ file, line }) => `${fromHome(home, file)}:${line}`).join(" ")}`, nextPath: "heal" };
 }
 
-const cut = (title: string): string => (title.length > 90 ? `${title.slice(0, 89)}…` : title);
-
-/** A line of a group: a test the summary lists, only its title (a leftover), or the tests that missed one locator (`members`). */
-type Listed = Partial<SummaryTest> & { title: string; members?: SummaryTest[] };
-
-const whatOf = ({ cause, step, ticket, secondPass, members }: Listed): string => {
-  if (!cause) return "";
-  if (cause === "known bug" || cause === "known bug looks fixed") return ticket ?? "";
-  if (members) return cause;
-  return [step ? `${cause} — step "${step}"` : cause, secondPass].filter(Boolean).join(" — ");
-};
-
-const NOT_FOUND = "element not found";
-
 /** The "element not found" failures by the locator they missed, in the order first met. */
 function byLocator(tests: SummaryTest[]): Map<string, SummaryTest[]> {
   const missed = new Map<string, SummaryTest[]>();
@@ -149,27 +194,108 @@ function sameLocatorOf(tests: SummaryTest[], home: string): SameLocator[] {
     .map(([locator, missed]) => ({ locator, tests: missed.map(({ file, line }) => `${fromHome(home, file)}:${line}`) }));
 }
 
-/** A verdict's tests as its lines: the tests that missed one locator as one line naming it, the others one each. */
-function joinedByLocator(tests: SummaryTest[]): Listed[] {
-  const missedBy = byLocator(tests);
-  const listed: Listed[] = [];
-  for (const test of tests) {
-    const missed = test.locator ? (missedBy.get(test.locator) ?? []) : [];
-    if (missed.length < 2) listed.push(test);
-    else if (missed[0] === test) {
-      listed.push({ title: `${missed.length} tests miss the same locator ${test.locator}`, cause: NOT_FOUND, verdict: test.verdict, checkByHand: test.checkByHand, members: missed });
-    }
-  }
-  return listed;
+// ---- Holding a red test to the product's merges -------------------------------------------------------------
+
+/** Causes a change of the product can be behind; the others name their own reason (a known bug, the stand's data, a sign-in, a cleanup, a setting, the test's own code). */
+const CHANGE_CAN_EXPLAIN = new Set(["API changed", "screen changed", "stand unavailable", "out of time", "element not found", "request did not match", "answer did not match", "check did not match", "server error", "screenshot differs"]);
+/** Waiting for an answer or out of time: an open dialog then points at a step the product added (a new confirmation). */
+const WAITING = new Set(["stand unavailable", "out of time"]);
+/** Words of folders and files too common to tie a test to a part of the product. */
+const COMMON_WORDS = new Set(
+  "and the with for from page pages list app apps common shared test tests spec component components src index service services helper helpers hook hooks data contract contracts factory factories resource resources localization type types model models view views core module modules style styles util utils content dialog dialogs form forms item items main base layout layouts store state config settings".split(" "),
+);
+
+/** The words of a path's folders and file name: "OrderHistoryPanel/ReturnForm.tsx" → order, history, panel, return. */
+export function wordsOfPath(file: string): Set<string> {
+  return new Set(
+    file
+      .replace(/\.[a-z]+$/i, "")
+      .split(/[\\/]/)
+      .flatMap((segment) => segment.replace(/([a-z\d])([A-Z])/g, "$1 $2").split(/[\s_.-]+/))
+      .map((word) => word.toLowerCase().replace(/(?<=\w{3})s$/, ""))
+      .filter((word) => word.length >= 4 && !COMMON_WORDS.has(word)),
+  );
 }
 
-const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, locator }: RunEntry): SummaryTest => ({
+/** The words of the folders a test lives in below its app — its area and feature (tests/<layer>/<app>/<area>/<feature>/…). */
+function featureWords(home: string, file: string): Set<string> {
+  const [root, , , ...rest] = fromHome(home, file).split("/");
+  return root === "tests" && rest.length > 1 ? wordsOfPath(rest.slice(0, -1).join("/")) : new Set();
+}
+
+/** The tickets a plan names, the one named last first: its change log grows at the end, so the latest work leads. */
+function planTickets(home: string, plan?: string): string[] {
+  if (!plan) return [];
+  try {
+    return [...new Set((fs.readFileSync(path.join(home, plan), "utf8").match(/\b[A-Z][A-Z0-9]+-\d+\b/g) ?? []).reverse())];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A red test held to its app's merges since the last green run. Nearby: the merged tickets its plan names (the latest
+ * it names first), then those that touched the product where its area or feature lives — three at most, context only.
+ * A fact of a change: a dialog open while it waited for an answer. Nothing merged near it → quiet. A cause with its
+ * own reason (the stand's data, a sign-in, a known bug…) gets none: no merges are named near it.
+ */
+export function holdToProduct(test: Pick<SummaryTest, "outcome" | "cause" | "app" | "plan" | "file" | "dialog">, product: SummaryData["product"], home: string): Pick<SummaryTest, "productChange" | "mergedNearby" | "productQuiet"> {
+  if (test.outcome !== "unexpected" || !test.cause || !CHANGE_CAN_EXPLAIN.has(test.cause)) return {};
+  const merges = test.app ? product?.[test.app] : undefined;
+  const merged = new Set(merges?.keyed.map(({ key }) => key) ?? []);
+  const byPlan = planTickets(home, test.plan).filter((key) => merged.has(key));
+  const words = featureWords(home, test.file);
+  const byArea = (merges?.keyed ?? []).filter(({ paths }) => paths.some((each) => [...wordsOfPath(each)].some((word) => words.has(word)))).map(({ key }) => key);
+  const nearby = [...new Set([...byPlan, ...byArea])].slice(0, 3);
+  const found = nearby.length ? { mergedNearby: nearby } : merges ? { productQuiet: true } : {};
+  if (test.dialog !== undefined && test.dialog !== null && WAITING.has(test.cause)) return { ...found, productChange: { tickets: nearby, how: "dialog", dialog: test.dialog } };
+  return found;
+}
+
+/** Folders that hold every part of a product alike — they say nothing of where a merge went. */
+const SHARED_FOLDERS = new Set(["src", "app", "apps", "lib", "components", "common", "shared", "core", "helpers", "utils", "hooks", "services", "resources", "assets", "styles"]);
+
+/** Where a merge touched the product, in a word: its most common first folder that is not a shared one ("Orders" of src/components/Orders/…). */
+export function areaOf(paths: string[]): string {
+  const tops = paths
+    .filter((each) => !/(^|\/)(__tests__|tests?|[^/]*\.Tests?)\//i.test(each))
+    .map((each) => each.split("/").slice(0, -1).find((segment) => !SHARED_FOLDERS.has(segment.toLowerCase()) && !segment.includes(".")))
+    .filter((top): top is string => !!top);
+  const counted = new Map<string, number>();
+  for (const top of tops) counted.set(top, (counted.get(top) ?? 0) + 1);
+  return [...counted].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
+/** An app's merges in a line: "SHOP-1 Orders · SHOP-2 Wishlist · 2 without a ticket" (ten at most, then "+N"). */
+export function mergesLine(merges: ProductSince["apps"][string]): string {
+  const all = [...merges.keyed.map(({ key, paths }) => [key, areaOf(paths)].filter(Boolean).join(" ")), ...(merges.unkeyed.length ? [`${merges.unkeyed.length} without a ticket`] : [])];
+  const shown = all.length > 10 ? [...all.slice(0, 10), `+${all.length - 10}`] : all;
+  return shown.length ? shown.join(" · ") : "no changes";
+}
+
+/** Since when the merges are counted: "since the last green run (<date>)" or "since <date> (no green run kept yet)". */
+export const mergesSinceWords = (merges: ProductSince["apps"][string]): string =>
+  merges.sinceGreen ? `since the last green run (${merges.since})` : `since ${merges.since} (no green run kept yet)`;
+
+/** The product's ref an app was read at: "main a1b2c3d", several sources each with its name. */
+export function productRef(merges: ProductSince["apps"][string]): string {
+  const sources = merges.sources ?? [];
+  const at = ({ ref, sha }: { ref: string; sha: string }) => `${ref.replace(/^origin\//, "")} ${sha}`;
+  return sources.length === 1 ? at(sources[0]) : sources.map((source) => `${source.name} ${at(source)}`).join(", ");
+}
+
+// ---- The summary --------------------------------------------------------------------------------------------
+
+const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, locator, app, dialog, changed }: RunEntry): SummaryTest => ({
   id: test.id,
   title: test.title,
   file: test.location.file,
   line: test.location.line,
   project: test.parent.project()?.name,
   plan,
+  app,
+  dialog,
+  changed,
   outcome,
   verdict: explained?.verdict,
   cause: explained?.cause,
@@ -180,17 +306,21 @@ const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, loc
   locator: explained?.cause === NOT_FOUND ? locator : undefined,
 });
 
-/** The counts, the plans to refresh, the locators several tests missed and the next line — from the tests the summary lists. */
-function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers">, total: number, skipped: number, home: string): SummaryData {
-  const failed = data.tests.filter(({ outcome }) => outcome !== "flaky");
+/** The counts, the product's hints, the plans to refresh, the locators several tests missed and the next line. */
+function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
+  const tests = data.tests.map((test) => ({ ...test, productChange: undefined, mergedNearby: undefined, productQuiet: undefined, ...holdToProduct(test, data.product, home) }));
+  const failed = tests.filter(({ outcome }) => outcome !== "flaky");
   const knownBugs = failed.filter(({ cause }) => cause === "known bug").length;
   const needLook = failed.length - knownBugs;
-  const unstable = data.tests.length - failed.length;
+  const unstable = tests.length - failed.length;
   const passed = total - failed.length - unstable - skipped - data.slow.length;
-  const stalePlans = [...new Set(failed.flatMap(({ verdict, plan }) => (verdict === PRODUCT_CHANGED && plan ? [plan] : [])))];
-  const look = data.tests.filter(({ outcome, cause }) => outcome === "flaky" || cause !== "known bug");
+  const stalePlans = [...new Set(failed.flatMap(({ verdict, plan, productChange }) => ((verdict === PRODUCT_CHANGED || productChange) && plan ? [plan] : [])))];
+  // A test that passed on a retry or alone is listed, not sent to the agent: healed only if it repeats.
+  const look = failed.filter(({ cause }) => cause !== "known bug");
   return {
     ...data,
+    tests,
+    finishedAt: now.toISOString(),
     counts: { total, passed, needLook, knownBugs, unstable, skipped, slow: data.slow.length },
     stalePlans,
     sameLocator: sameLocatorOf(failed, home),
@@ -198,69 +328,152 @@ function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "lef
   };
 }
 
+const cut = (title: string, max = 70): string => (title.length > max ? `${title.slice(0, max - 1)}…` : title);
+const cell = (text: string): string => text.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
+
+/** What happened, in a few words: the cause, the step, "failed twice" after a second pass. */
+function happened({ cause, step, secondPass }: Pick<SummaryTest, "cause" | "step" | "secondPass">): string {
+  if (!cause) return "";
+  const again = secondPass?.startsWith("failed again") ? "failed twice" : undefined;
+  return [step ? `${cause} — step "${step}"` : cause, again].filter(Boolean).join(" · ");
+}
+
+/** Likely why and what to do, for a test that needs attention. */
+function reading(test: SummaryTest, data: SummaryData): [string, string] {
+  const plan = test.plan ? `refresh feature plan ${test.plan}` : "refresh the feature's plan";
+  const hint = test.productChange;
+  if (hint) {
+    const dialog = `a dialog${hint.dialog ? ` "${hint.dialog}"` : ""} was open while it waited`;
+    const tickets = hint.tickets.length ? `: ${hint.tickets.join(", ")}` : "";
+    return [`the product probably changed${tickets} (${dialog})`, `look at the dialog${hint.tickets.length ? " and the ticket" : ""}, then ${plan}`];
+  }
+  const [why, todo] = verdictReading(test, data, plan);
+  const nearby = test.mergedNearby?.length && !test.changed?.product && !test.changed?.test;
+  return [nearby ? `${why} · merged nearby: ${test.mergedNearby?.join(", ")}` : why, todo];
+}
+
+function verdictReading(test: SummaryTest, data: SummaryData, plan: string): [string, string] {
+  const since = test.app ? data.product?.[test.app]?.since : undefined;
+  switch (test.verdict) {
+    case "Known bug looks fixed — retest the ticket":
+      return [`known bug looks fixed${test.ticket ? `: ${test.ticket}` : ""}`, "retest the ticket"];
+    case "The test changed since it last passed — check the test first": {
+      const change = test.changed?.test;
+      return [`the test changed: ${change?.local ? "uncommitted here" : (change?.commit ?? "since the last green run")}`, "check that change first (the agent: heal)"];
+    }
+    case "The product changed here — its ticket decides: a bug or intended": {
+      const change = test.changed?.product;
+      return [`the product changed here: ${change?.ticket ?? change?.commit ?? "a commit"} (${change?.repo ?? "the product"})`, `read ${change?.ticket ?? "the commit"}: intended → ${plan}; not → a bug`];
+    }
+    case "No change found where it failed — a bug, or the stand's data or deploy":
+      return [`no change found where it failed since ${since ?? "the last green run"}`, "repeat it by hand: the same → a bug; as the case expects → the stand's data"];
+    case "Not explained by the run — the agent decides":
+      return [`not explained by the run${test.productQuiet && since ? ` — nothing merged near it since ${since}` : ""}`, "ask the agent (heal / triage)"];
+    case PRODUCT_CHANGED:
+      return ["the product changed", plan];
+    case STAND:
+      if (test.cause === "stand data") return ["the stand's data", "fix the data on the stand (Allure says what)"];
+      if (test.cause === "setting missing") return ["a setting is empty", "set it (.env on a machine, the CI's variables in CI)"];
+      if (test.cause === "sign-in or access") return ["the sign-in or the account's rights", "sign in once by hand as the test's account (Allure says how)"];
+      if (test.cause === "cleanup") return ["only its cleanup failed", "npm run data:sweep"];
+      return ["the stand", "rerun later"];
+    case "Not a bug — the test needs fixing":
+      if (test.cause === "screenshot without a baseline") return ["no approved baseline yet", "approve it or fix the screen (Allure says how)"];
+      return [test.cause === "test code" ? "the test's own code" : "a new or changed test", "heal the test"];
+    default:
+      return [test.verdict ?? "", "Allure says what to check"];
+  }
+}
+
+const ORDER = (test: SummaryTest): number => (test.productChange ? VERDICTS.indexOf(PRODUCT_CHANGED) : VERDICTS.indexOf((test.verdict ?? "") as Verdict));
+
+/** The tests to list as rows: those that missed one locator as one row naming it, the others one each. */
+function rowsOf(tests: SummaryTest[]): Array<SummaryTest & { members?: SummaryTest[] }> {
+  const missedBy = byLocator(tests);
+  const rows: Array<SummaryTest & { members?: SummaryTest[] }> = [];
+  for (const test of tests) {
+    const missed = test.locator ? (missedBy.get(test.locator) ?? []) : [];
+    if (missed.length < 2) rows.push(test);
+    else if (missed[0] === test) rows.push({ ...test, title: `${missed.length} tests miss the same locator ${test.locator}`, step: undefined, members: missed });
+  }
+  return rows;
+}
+
+/** The run's date and time as the summary's header says it: "03/12, 14:05". */
+export const whenOf = (startedAt: string): string => new Date(startedAt).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 /**
- * The run in a few lines, the first thing to read: how many tests passed, then every one that needs a
- * look under its verdict — possible bugs first — then the known bugs, the unstable tests, those only the
- * stand's slowness failed and any data a test may have left behind; the plans a changed product made
- * stale; last, the one line to give the agent. The same in Markdown (with what to check by hand).
+ * The run in a few lines, the same in the terminal and reports/run-summary.md — details stay in Allure. A header
+ * (when · apps with the product's ref · how long), one line of counts — ✅ passed · ⏸ waiting on people · ❗ need
+ * attention — and, for a run that looked at the product, its merges since the last green run. Then "❗ Needs attention":
+ * one table row per test (what happened, likely why, what to do); "⏸ Waiting on people": one line per known bug.
+ * All green → one line; the stand down → one line.
  */
-function rendered(data: SummaryData, home: string) {
+export function rendered(data: SummaryData, home: string): { text: string; markdown: string } {
   const { counts } = data;
-  const when = new Date(data.startedAt).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const line = [
-    `${counts.passed} passed`,
-    counts.slow && `${counts.slow} passed alone — the stand was slow`,
-    counts.needLook && `${counts.needLook} need a look`,
-    counts.knownBugs && `${counts.knownBugs} known bug${counts.knownBugs > 1 ? "s" : ""}`,
-    counts.unstable && `${counts.unstable} unstable`,
-    counts.skipped && `${counts.skipped} skipped`,
-  ]
+  const minutes = data.finishedAt ? Math.max(1, Math.round((Date.parse(data.finishedAt) - Date.parse(data.startedAt)) / 60_000)) : undefined;
+  const apps = [...new Set([...data.tests, ...data.slow].map(({ app }) => app).filter(Boolean))] as string[];
+  const product = data.product ?? {};
+  const shownApps = Object.keys(product).length ? Object.keys(product) : apps;
+  const head = [`Run ${whenOf(data.startedAt)}`, ...shownApps.map((app) => (product[app] ? `${app} (${productRef(product[app])})` : app)), minutes !== undefined ? `${minutes} min` : undefined]
     .filter(Boolean)
     .join(" · ");
-  const text = [`Run ${when} — ${counts.total} tests: ${line}`];
-  const markdown = [`# Run ${when}`, "", `${counts.total} tests: ${line}`];
+  const lines: string[] = [];
+  const done = () => ({ text: ["", ...lines.map((line) => line.replace(/^#+ /, ""))].join("\n"), markdown: `${lines.join("\n")}\n` });
 
-  const group = (title: string, items: Listed[], what: (test: Listed) => string, details = true) => {
-    if (!items.length) return;
-    // A line for the tests that missed one locator counts each of them.
-    const count = items.reduce((sum, item) => sum + (item.members?.length ?? 1), 0);
-    text.push(`${title} (${count})`);
-    markdown.push("", `## ${title} (${count})`);
-    for (const test of items) {
-      text.push(`  ${cut(test.title)}${what(test) ? ` — ${what(test)}` : ""}`);
-      markdown.push(`- **${test.title}**${what(test) ? ` — ${what(test)}` : ""}`);
-      for (const member of test.members ?? []) {
-        const where = `${fromHome(home, member.file)}:${member.line}`;
-        text.push(`    ${cut(member.title)}${member.step ? ` — step "${member.step}"` : ""} (${where})`);
-        markdown.push(`  - ${member.title}${member.step ? ` — step "${member.step}"` : ""} (\`${where}\`)`);
-      }
-      if (details && test.checkByHand) markdown.push(`  - Check by hand: ${test.checkByHand}`);
-      if (details && test.note) markdown.push(`  - ${test.note}`);
-    }
-  };
   const failed = data.tests.filter(({ outcome }) => outcome !== "flaky");
-  for (const verdict of VERDICTS) group(verdict, joinedByLocator(failed.filter((test) => test.verdict === verdict)), whatOf);
-  group("Unstable — passed on a retry", data.tests.filter(({ outcome }) => outcome === "flaky"), (test) => (test.cause ? `first try: ${whatOf(test)}` : ""));
-  group(SLOW, data.slow, (test) => `first pass: ${whatOf(test)}`, false);
-  group("Cleanup failed — data may be left on the stand (npm run data:sweep)", data.leftovers.map((title) => ({ title })), () => "");
-  if (data.stalePlans.length) {
-    text.push(`Plans to refresh: ${data.stalePlans.join(", ")}`);
-    markdown.push("", `Plans to refresh: ${data.stalePlans.map((plan) => `\`${plan}\``).join(", ")}`);
+  // The stand down: the sign-in smoke failed for the stand — nothing else ran.
+  const deadSmoke = failed.find((test) => fromHome(home, test.file).startsWith("tests/smoke/") && (test.cause === "stand unavailable" || test.cause === "sign-in or access"));
+  if (deadSmoke && counts.passed === 0) {
+    const down = deadSmoke.cause === "stand unavailable";
+    lines.push(`# ${head}`, "", `⛔ ${down ? "Stand unavailable" : "Sign-in failed"} — nothing else ran: ${cut(deadSmoke.title)} — ${happened(deadSmoke)}. ${down ? "Rerun later." : "Sign in once by hand as the test's account (Allure says how)."}`);
+    return done();
   }
-  if (counts.needLook || counts.knownBugs || counts.unstable) text.push("Details and what to check by hand: npm run allure:open · reports/run-summary.md");
-  if (data.next) {
-    text.push(data.next);
-    markdown.push("", `**${data.next}**`);
+
+  const waiting = failed.filter(({ cause }) => cause === "known bug");
+  const attention = [...failed.filter(({ cause }) => cause !== "known bug").sort((a, b) => ORDER(a) - ORDER(b)), ...data.tests.filter(({ outcome }) => outcome === "flaky")];
+  const needAttention = attention.length + data.leftovers.length;
+  const slow = counts.slow ? ` (${counts.slow} only alone — the stand was slow)` : "";
+  const skipped = counts.skipped ? ` · ${counts.skipped} skipped` : "";
+
+  if (!needAttention && !waiting.length) {
+    lines.push(`# ${head} — ✅ all ${counts.passed + counts.slow} passed${slow}${skipped}`);
+    return done();
   }
-  return { text: ["", ...text].join("\n"), markdown: markdown.join("\n") + "\n" };
+
+  lines.push(`# ${head}`, "");
+  lines.push([`✅ ${counts.passed + counts.slow} passed${slow}`, waiting.length && `⏸ ${waiting.length} waiting on people`, needAttention && `❗ ${needAttention} need attention`].filter(Boolean).join(" · ") + skipped);
+  for (const [app, merges] of Object.entries(product)) lines.push(`Product${Object.keys(product).length > 1 ? ` ${app}` : ""} ${mergesSinceWords(merges)}: ${mergesLine(merges)}`);
+
+  if (needAttention) {
+    lines.push("", "## ❗ Needs attention", "", "| Test | What happened | Likely why | What to do |", "|---|---|---|---|");
+    for (const test of rowsOf(attention)) {
+      const flaky = test.outcome === "flaky";
+      const [why, todo] = flaky ? [`unstable — passed ${test.secondPass === PASSED_AGAIN ? "alone on a second try" : "on a retry"}`, "heal it if it repeats"] : reading(test, data);
+      const what = flaky ? `first try: ${happened(test) || "failed"}` : test.members ? `${NOT_FOUND} — ${test.members.map(({ file, line }) => `${fromHome(home, file)}:${line}`).join(", ")}` : happened(test);
+      lines.push(`| ${cell(cut(test.title))} | ${cell(what)} | ${cell(why)} | ${cell(todo)} |`);
+    }
+    for (const title of data.leftovers) lines.push(`| ${cell(cut(title))} | cleanup failed | data may be left on the stand | npm run data:sweep |`);
+  }
+
+  if (waiting.length) {
+    lines.push("", "## ⏸ Waiting on people", "");
+    for (const test of waiting) lines.push(`- ${cut(test.title)} — ${test.ticket ? `${test.ticket} — waiting for the fix` : "known bug"}`);
+  }
+
+  lines.push("");
+  if (data.stalePlans.length) lines.push(`Plans to refresh: ${data.stalePlans.join(", ")}`);
+  lines.push("Details and what to check by hand: npm run allure:open");
+  if (data.next) lines.push(data.next);
+  return done();
 }
 
 /**
  * The run's summary, from the reporter's entries: text for the terminal, Markdown and data for reports/.
  * `home` — the test home (paths in the next line); `runner` — run by scripts/run-tests.mjs, whose second
- * pass follows for the stand's failures.
+ * pass follows; `product` — the product's merges it read before a regression run; `now` — when it ended.
  */
-export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner }: { home: string; runner: boolean }) {
+export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner, product, now }: { home: string; runner: boolean; product?: ProductSince; now?: Date }) {
   const data = completed(
     {
       startedAt: startedAt.toISOString(),
@@ -270,43 +483,53 @@ export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner 
         .map((test) => ({ ...test, secondPass: firstPassWord(test, home, runner) })),
       slow: [],
       leftovers: entries.filter(({ leftover }) => leftover).map(({ test }) => test.title),
+      product: product?.apps,
     },
     entries.length,
     entries.filter(({ outcome }) => outcome === "skipped").length,
     home,
+    now,
   );
   return { ...rendered(data, home), data };
 }
 
 /**
- * The run after its second pass (scripts/run-tests.mjs): the tests the first pass failed for the stand
- * alone, run again with one worker — passed now, they move to "the stand was slow" and the run is not
- * red for them; failed again, they keep the first pass's failure. Each says which (`secondPass`), with
- * the second pass's cause when it differs.
+ * The run after its second pass (scripts/run-tests.mjs): the red tests it ran again alone, with one worker — passed
+ * now, the stand's causes move to "the stand was slow" and a check's reads unstable ("passed alone"), neither red;
+ * failed again, they keep the first pass's failure ("failed twice"). Each says which (`secondPass`), with the second
+ * pass's cause when it differs; a test past `secondPassMax` says it was not run again.
  */
-export function afterSecondPass(first: SummaryData, again: RunEntry[], home: string) {
+export function afterSecondPass(first: SummaryData, again: RunEntry[], home: string, product?: ProductSince, now?: Date) {
   const ranAgain = new Map(again.map((entry) => [entry.test.id, entry]));
   const rerun = new Set(first.secondPass ?? []);
   const word = (test: SummaryTest): SummaryTest => {
-    if (test.outcome !== "unexpected" || !rerun.has(test.id)) return test;
+    if (test.outcome !== "unexpected") return test;
+    if (!rerun.has(test.id)) {
+      const past = rerun.size >= SECOND_PASS_MAX && RERUN_CAUSES.has(test.cause ?? "") && !fromHome(home, test.file).startsWith("tests/smoke/");
+      return past ? { ...test, secondPass: `no second pass — only the first ${SECOND_PASS_MAX} red tests run again` } : test;
+    }
     const entry = ranAgain.get(test.id);
     if (!entry || entry.outcome === "skipped") return { ...test, secondPass: "no second pass — the second pass did not run it (playwright-report/second-pass)" };
     if (entry.outcome === "expected" && !entry.explained) return { ...test, secondPass: PASSED_AGAIN };
     const cause = entry.explained?.cause;
     return { ...test, secondPass: `failed again on its second pass${cause && cause !== test.cause ? ` — ${cause}` : ""}` };
   };
-  const tests = first.tests.map(word);
-  const slow = tests.filter(({ secondPass }) => secondPass === PASSED_AGAIN);
+  const words = first.tests.map(word);
+  // Passed alone: for the stand's causes the stand was slow; for a check's, the test is unstable (order, shared data).
+  const slow = words.filter(({ secondPass, cause }) => secondPass === PASSED_AGAIN && STAND_CAUSES.has(cause ?? ""));
+  const tests = words.filter((test) => !slow.includes(test)).map((test) => (test.secondPass === PASSED_AGAIN ? { ...test, outcome: "flaky" as const } : test));
   const data = completed(
     {
       startedAt: first.startedAt,
-      tests: tests.filter((test) => !slow.includes(test)),
+      tests,
       slow: [...first.slow, ...slow],
       leftovers: [...new Set([...first.leftovers, ...again.filter(({ leftover }) => leftover).map(({ test }) => test.title)])],
+      product: product?.apps ?? first.product,
     },
     first.counts.total,
     first.counts.skipped,
     home,
+    now,
   );
   return { ...rendered(data, home), data };
 }

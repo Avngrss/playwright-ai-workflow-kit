@@ -63,6 +63,11 @@ formula, §18 a TMS case split into scenarios), `01-workflow.md` (asking, the TM
 
 ## 2. Gates — before any case is drafted
 
+- **What changed in the product** — before a plan or a later part: `npm run product:changes -- <app>` names each
+  ticket merged since the tests' last green run (the map's `product source:` lines; none readable → the plan's
+  `- Product source: none — <why>`), then one run of the feature's existing @regression: red → the verify skill's
+  triage or a refresh (§3) first, never new tests on top. A ticket's tracker state is not its deploy state — the
+  merge and the stand are.
 - **Stability gate** (`plans.md` §Stability gate) — it stops the run as it says.
 - **Owner check** (`plans.md` §Layers) — its two questions, numbered: "1. Drop the limit — write every owner · 2. Stop";
   "1. Write it as UI scenarios · 2. Stop".

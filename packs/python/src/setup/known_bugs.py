@@ -49,6 +49,14 @@ def known_bugs() -> list[KnownBug]:
     return bugs
 
 
+def ticket_url(ticket: str) -> str | None:
+    """A ticket's address from the file's `ticket link:` line (`https://tracker.example/issue/{id}`); none without one or a tracker."""
+    if not KNOWN_BUGS_FILE.is_file():
+        return None
+    link = re.search(r"^- ticket link:\s*(\S+)", KNOWN_BUGS_FILE.read_text(encoding="utf-8"), re.M)
+    return link.group(1).replace("{id}", ticket) if link and "{id}" in link.group(1) else None
+
+
 def known_bug_of(title: str, layer: str) -> KnownBug | None:
     """The known bug a test is marked with — its row names the test (its title or its case id) and its layer."""
     return next((bug for bug in known_bugs() if bug.layer == layer and (title == bug.test or title.startswith(f"{bug.test} · "))), None)

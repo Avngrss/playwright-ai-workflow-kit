@@ -207,9 +207,10 @@ A fix is written on its branch (`01-workflow.md` §A branch before the first fil
 ### 8.1 Explain a failure
 
 Readable failures are built in (`code.md` §Failures explain themselves): never add failure helpers or a reporting
-fixture of your own. Read `reports/run-summary.md` first (`.json`: the same in data). Per failure: its verdict and
-cause, the check's name with expected vs received, the page and background errors if any, what to check by hand,
-and the next step (heal here, a refresh, a retest by hand). Only explaining → stop there.
+fixture of your own. Read `reports/run-summary.md` first — its ❗ table (`.json`: the same in data, `changed` what moved
+under each test). Per failure: its verdict and cause, the check's name with expected vs received, the page and
+background errors if any, what to check by hand, and the next step (heal here, a refresh, a retest by hand). "Merged
+nearby" is where to start looking, never the verdict. Only explaining → stop there.
 
 ### 8.2 Evidence and verdict
 
@@ -222,10 +223,13 @@ missing → ask once. A verdict says where to look first, never what it is (its 
 | Not a bug — the test needs fixing | a locator → §8.5; the smallest fix (§8.7) at that layer; no change-log line |
 | Not a bug — the stand or its data | its second pass, read on its summary line, never timed by hand: no test change, say so; failed again for another cause → that cause's row. A lookup changed → `Data:` + a change-log line; a refused account → the team's to unlock, never the assertion |
 | Not a bug — the product changed: refresh the plan | no test edit: `/plan <plan path> — <what changed>`, the finding as evidence (API: where it likely moved; screen: the text now shown) |
-| Possible bug — retest by hand | the user retests: a bug → §8.3, a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
+| The test changed since it last passed — check the test first | that change (`changed.test`) against the case: the test's mistake → §8.7; right → the product is next (`npm run product:changes`) |
+| The product changed here — its ticket decides: a bug or intended | read the ticket (`changed.product`): intended → §8.4; not → a bug, §8.3 |
+| No change found where it failed — a bug, or the stand's data or deploy | the user retests: as the run saw → a bug (§8.3) or another build on the stand; as the case expects → the stand's data |
+| Not explained by the run — the agent decides | the user retests: a bug → §8.3, a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
 | Known bug looks fixed — retest the ticket | `plans.md` §Known bugs |
 | Known bug — waiting for the fix | nothing |
-| Unstable — passed on a retry | §8.6 |
+| Unstable — passed on a retry or alone | §8.6 |
 
 ### 8.3 A bug confirmed by hand
 
@@ -302,14 +306,17 @@ answers yes / no.
 
 1. **The run** — no link → this test home's last run (`reports/run-summary.json`); older than the run meant → say
    so, stop. A CI job link → the agent does not fetch CI runs: one message asks for the job's `reports/` artifact,
-   unpacked here. Per failure (`tests`): verdict, cause, step, `plan`, `secondPass`; `stalePlans`; `slow` (passed
-   alone) needs nothing. A spec changed since the run (git) → its failure may be gone. Evidence: the Allure result
-   (`reports/allure/results/*-result.json`) and its `error-context` attachment. Reruns: `01-workflow.md` §Which path.
-2. **Sort every failure by the report's verdict — evidence, never a guess**: the product
-   changed (API · screen) → the contract or page it names, the page live: **how**, fixed · possible bug (did not
-   match · element not found) → the step by hand on the stand: **how**, **the test's mistake**, or **what** (step
-   3) · the test needs fixing → **the test's mistake**, healed (§8.5, §8.7) · the stand or its data, a known bug →
-   no test change. ***How*** (a path, a locator, a label's case or spacing, where a field sits) is fixed on
+   unpacked here. Per failure (`tests`): verdict, cause, step, `plan`, `secondPass`, `changed` (what moved under
+   it), `mergedNearby` (context only); `product` (the merges since the last green run); `stalePlans`; `slow` and a
+   test unstable alone need nothing. A spec changed since the run (git) → its failure may be gone. Evidence: the
+   Allure result (`reports/allure/results/*-result.json`) and its `error-context` attachment. Reruns:
+   `01-workflow.md` §Which path.
+2. **Sort every failure by the report's verdict — evidence, never a guess**: the test changed → that change first:
+   **the test's mistake**, or right and on to the product · the product changed here → its ticket is the source
+   (step 3) · the product changed (API · screen) → the contract or page it names, the page live: **how**, fixed ·
+   no change found / not explained (did not match · element not found) → the step by hand on the stand: **how**,
+   **the test's mistake**, or **what** (step 3) · the test needs fixing → **the test's mistake**, healed (§8.5,
+   §8.7) · the stand or its data, a known bug → no test change. ***How*** (a path, a locator, a label's case or spacing, where a field sits) is fixed on
    evidence; ***what*** (a step, a rule, a sum, a value) only with a source (step 3): `02-guardrails.md` §Never
    fitted to the product.
 3. **What changed — the source before the verdict.** Every value or behaviour that differs from the plan is traced,

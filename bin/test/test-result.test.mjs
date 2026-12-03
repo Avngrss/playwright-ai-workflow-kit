@@ -67,13 +67,13 @@ test("a green run of new tests: the rows, what to mark in the TMS, the correctio
 
 test("the next command follows the run: heal owed, one or two red, three or more, a ready case left, nothing", () => {
   const red = (n) => Array.from({ length: n }, (_, i) => `${SPEC}:${10 + i}`);
-  const failed = { ...base, newTests: [], tests: [{ ...tests[0], outcome: "failed", verdict: "Possible bug — retest by hand", cause: "check did not match" }, tests[1]] };
+  const failed = { ...base, newTests: [], tests: [{ ...tests[0], outcome: "failed", verdict: "Not explained by the run — the agent decides", cause: "check did not match" }, tests[1]] };
   const next = (input) => /### Next\n- (.+)/.exec(renderTestResult(input))[1];
   assert.match(next({ ...failed, red: red(1), healOwed: true }), /^the automatic heal, now/);
   assert.equal(next({ ...failed, red: red(2) }), `/heal ${red(2).join(" ")}`);
   assert.equal(next({ ...failed, red: red(3) }), "/triage reports/run-summary.json");
   assert.match(next({ ...failed, red: red(1), fresh: true, attempt: 2 }), /^none — still red after the automatic heal/);
-  assert.match(renderTestResult({ ...failed, red: red(1) }), /^- Customer adds an address|^- TC-401 · Customer adds an address — Possible bug — retest by hand · check did not match$/m);
+  assert.match(renderTestResult({ ...failed, red: red(1) }), /^- Customer adds an address|^- TC-401 · Customer adds an address — Not explained by the run — the agent decides · check did not match$/m);
   const leftReady = { ...base, newTests: [], coverage: { cases: { ...coverage.cases, 402: { tests: [], coverage: "not automated", layers: [] } } } };
   assert.equal(next(leftReady), `/implement ${PLAN.plan}`);
   assert.equal(next({ ...base, newTests: [], changedSpecs: [] }), "none");

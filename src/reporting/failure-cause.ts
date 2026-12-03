@@ -1,12 +1,14 @@
 import vocabulary from "../../scripts/report/causes.json";
 import type { ContractFinding, ScreenFinding } from "./product-change";
+import type { WhatChanged } from "./what-changed";
 
 /**
  * Every failure gets a verdict (is it a bug, and who acts), its likely cause and what to check by hand,
- * read from where and how it failed. The verdict is a hint for the first look, never the answer:
- * whether it is a bug is decided by a retest by hand — and whether a change of the product was
- * intended, by the agent's triage of the run. The same words reach the report (its first line and its
- * Categories tab, scripts/report/report-categories.mjs) and the run's summary.
+ * read from where and how it failed. A cause gives its verdict (scripts/report/causes.json); what moved under
+ * the test since its app's last green run (what-changed.ts) overrides it — the test changed, the product changed
+ * where it failed, no change found there (scripts/pack/contracts.md §Verdicts). The verdict is a hint for the first
+ * look, never the answer: whether a change was intended, its ticket decides. The same words reach the report (its
+ * first line and its Categories tab, scripts/report/report-categories.mjs) and the run's summary.
  */
 
 /** Core's causes (scripts/report/causes.json, their labels): the words a failure's cause is told in. */
@@ -33,7 +35,10 @@ export type Cause =
 /** The verdicts, in the order the report and the summary list them — who acts first (core's scripts/report/causes.json). */
 export const VERDICTS = vocabulary.verdicts as unknown as readonly [
   "Known bug looks fixed — retest the ticket",
-  "Possible bug — retest by hand",
+  "The test changed since it last passed — check the test first",
+  "The product changed here — its ticket decides: a bug or intended",
+  "No change found where it failed — a bug, or the stand's data or deploy",
+  "Not explained by the run — the agent decides",
   "Not a bug — the product changed: refresh the plan",
   "Not a bug — the stand or its data",
   "Not a bug — the test needs fixing",
@@ -43,6 +48,9 @@ export type Verdict = (typeof VERDICTS)[number];
 
 /** Each cause's verdict, as core's scripts/report/causes.json gives it. */
 const VERDICT_OF = Object.fromEntries(vocabulary.causes.map(({ label, verdict }) => [label, verdict])) as Record<Cause, Verdict>;
+/** What moved under the test may override a cause's verdict (causes.json `moved`): a check, a wait, a product-side cause. */
+const MOVED_OF = Object.fromEntries(vocabulary.causes.map((cause) => [cause.label, "moved" in cause ? cause.moved : undefined])) as Record<Cause, "check" | "wait" | "product" | undefined>;
+const MOVED = vocabulary.movedVerdicts as { test: Verdict; product: Verdict; nothingFound: Verdict };
 
 /** A known bug a test is marked with (specs/known-bugs.md): its ticket and the step it fails at. */
 export interface KnownBugMark {
@@ -72,6 +80,8 @@ export interface FailureFacts {
   contract?: ContractFinding;
   /** The page showed, reworded, the text the test looked for (product-change.ts). */
   screen?: ScreenFinding;
+  /** What moved under the test since its app's last green run — a run that looked at the product only (what-changed.ts). */
+  changed?: WhatChanged;
 }
 
 export interface Explained {
@@ -131,7 +141,8 @@ const RULES: Rule[] = [
   {
     cause: "screen changed",
     matches: ({ screen, unproven }) => !!screen && !unproven,
-    checkByHand: ({ screen }) => `The page shows "${screen?.shown}" where the test looks for "${screen?.expected}". ${REFRESH}`,
+    checkByHand: ({ screen }) =>
+      `The page shows "${screen?.shown}" where the test looks for "${screen?.expected}"${screen?.commit ? ` — the product's source changed it in ${screen.commit}` : ""}. ${REFRESH}`,
   },
   {
     cause: "API changed",
@@ -265,7 +276,40 @@ export function explainFailure(facts: FailureFacts): Explained {
       note,
     };
   }
-  return explained(rule.cause, rule.checkByHand(facts), note);
+  return movedUnder(rule.cause, facts, note) ?? explained(rule.cause, rule.checkByHand(facts), note);
+}
+
+/**
+ * The verdict from what moved under the test since its last green run (what-changed.ts), where the cause lets it
+ * (causes.json `moved`): the test changed → look at it first (any of them); the product changed where it failed → its
+ * ticket decides (a check, a wait); a check with something searched and nothing found → no change there. Else the
+ * cause's own verdict stays — and without a look at the product (no product source, a run not through
+ * test:regression) a check reads "Not explained by the run".
+ */
+function movedUnder(cause: Cause, facts: FailureFacts, note?: string): Explained | undefined {
+  const moved = facts.changed;
+  const kind = MOVED_OF[cause];
+  if (!moved || !kind) return undefined;
+  const at = (verdict: Verdict, checkByHand: string): Explained => ({ verdict, cause, checkByHand, note });
+  if (moved.test) {
+    const how = moved.test.local ? `is changed on this machine, not committed (${moved.test.files.join(", ")})` : `changed in ${moved.test.commit} (${moved.test.files.join(", ")})`;
+    return at(MOVED.test, `The test, its plan or what it uses ${how} after the last green run (${moved.since}). Read that change against the case first; the test right → the product is next (npm run product:changes).`);
+  }
+  if (kind === "product") return undefined;
+  if (moved.product) {
+    const { ticket, commit, subject, repo, files, needle } = moved.product;
+    return at(
+      MOVED.product,
+      `${ticket ?? "A commit"} changed what ${stepOf(facts)} checks: ${repo} ${commit} "${subject}" (${files.join(", ")}), found by ${needle}. Read ${ticket ?? "the commit"}: the new behaviour is intended → refresh the feature's plan (the agent: heal); it is not → a bug (the agent writes it with the run's evidence).`,
+    );
+  }
+  if (kind === "check" && moved.searched) {
+    return at(
+      MOVED.nothingFound,
+      `Neither the test nor the product (${moved.sources.join(", ")}) changed what ${stepOf(facts)} checks since ${moved.since}. Repeat it by hand: the app shows what the run saw → a bug, or the stand runs another build than the product's source; it shows what the case expects → the stand's data at the run.`,
+    );
+  }
+  return undefined;
 }
 
 const bugElsewhere = ({ knownBug }: FailureFacts): string | undefined =>

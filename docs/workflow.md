@@ -98,6 +98,10 @@ The run summary's last line names the one it needs: `Next — tell the agent in 
 red tests: <spec>:<line> …` or `… triage the run <link>`. `npm run test:failed` only reproduces a failure
 before a change; every rerun after one is `npm run verify` of the touched tests.
 
+`npm run test:regression` first prints one line per app: what its `product source:` repos merged since the last
+green run (none kept → 7 days back), kept in `reports/product-since.json`; a full run, green, becomes the apps' last
+green run (`state/last-green.json`).
+
 ### Plan: `/plan`
 
 Tell the agent what to cover: a TMS folder or case link, a ticket, a confirmed bug, a requirements doc,
@@ -105,6 +109,8 @@ an API collection, or the feature in your own words. Owners are not asked: every
 planned. A limit in your words ("only API tests for …") keeps that owner's scenarios; the cases that need
 another wait as `Needs <owner>`, and the confirm offers to drop the limit. The agent then:
 
+- first looks at the product: `npm run product:changes -- <app>` names what was merged since the tests' last green
+  run (the map's `product source:` lines), then one run of the feature's existing tests — red → triage or a refresh first;
 - checks every candidate case on the live stand, noting the requests each action sends;
 - splits each case into **scenarios** — one obligation that fails on its own — and gives each scenario
   **one owner** (API, UI or E2E: where its failure would point) and a **route**: how its test proves the
@@ -131,8 +137,8 @@ The plan ends with a confirm in the chat, printed from the plan by `npm run plan
 and what it checks), **Will be changed or removed** (on a refresh) and **Not now**, with the reason for
 each case (§5). Then it asks "Write these <n> now?": **Yes, write them** · **Drop the limit and write
 <k> more** · **Add them to <feature> instead** · **Let me adjust the plan first** (the middle two appear
-only when they apply). Nothing is written before you answer. Before the confirm, `npm run case:texts -- <app>
---repo <product repo>` looks for each quoted text of the cases in the product's source: a text found nowhere is a
+only when they apply). Nothing is written before you answer. Before the confirm, `npm run case:texts -- <app>`
+(the map's `product source:`, or `--repo <product repo>`) looks for each quoted text of the cases in the product's source: a text found nowhere is a
 "case outdated" row.
 
 ### Implement: `/implement`
@@ -230,10 +236,12 @@ expected and received, what to check by hand, the next step.
   `Data:` line.
 - **The product changed** — no test edit. The next step is `/plan <plan path> — <what changed>`, with the
   finding as its evidence.
-- **Possible bug** — you retest the step by hand. **A bug you confirmed**, once a ticket exists, gets a row
-  in `specs/known-bugs.md` on your yes. The test keeps its code and turns grey at its step. A ticket is
-  filed only on your yes.
-- **Unstable** (passed on a retry) — confirmed with `--repeat-each 3`, then classified by cause. If the
+- **The test changed** — that change against the case first; **the product changed here** — its ticket
+  decides: intended → a plan refresh, not → a bug.
+- **No change found / not explained** — you retest the step by hand. **A bug you confirmed**, once a ticket
+  exists, gets a row in `specs/known-bugs.md` on your yes. The test keeps its code and turns grey at its
+  step. A ticket is filed only on your yes.
+- **Unstable** (passed on a retry or alone) — confirmed with `--repeat-each 3`, then classified by cause. If the
   cause cannot be fixed now, the test is quarantined with `@flaky` and a `// flaky: <cause> — <ticket>`
   line (Python `# flaky: …`), and runs only in `npm run test:flaky`.
 - **The same failure again and again** → the agent proposes the smallest change to a rule, a skill,
@@ -527,6 +535,34 @@ Already automated: 4 of 6
 Unblocked: none · still blocked: TC-409 — the map still has one account.
 ```
 
+### The run's summary
+
+Every run ends with it (terminal, `reports/run-summary.md`); how to read it: [Failure reporting](failure-reporting.md).
+
+```markdown
+# Run 21/10, 14:05 · shop (main a1b2c3d) · 9 min
+
+✅ 41 passed · ⏸ 1 waiting on people · ❗ 2 need attention
+Product since the last green run (2026-10-18): SHOP-12 cart · 1 without a ticket
+
+## ❗ Needs attention
+
+| Test | What happened | Likely why | What to do |
+|---|---|---|---|
+| TC-102 · Cart shows its total | check did not match — step "Pay" | the product changed here: SHOP-12 (web-shop) | read SHOP-12: intended → refresh feature plan …; not → a bug |
+| TC-104 · Cart keeps its items | first try: element not found | unstable — passed alone on a second try | heal it if it repeats |
+
+## ⏸ Waiting on people
+
+- TC-101 · Cart total includes delivery — SHOP-3 — waiting for the fix
+
+Details and what to check by hand: npm run allure:open
+Next — tell the agent in this test home: heal the red tests: tests/ui/shop/orders/cart/cart.ui.spec.ts:20
+```
+
+A home with no `product source:` (a public or static app) has no product line, and its checks read "not
+explained by the run"; all green is one line.
+
 ### The verify block
 
 What `npm run verify` prints and keeps in `test-results/verify.json`; the summary copies its numbers.
@@ -653,7 +689,7 @@ paths with your own.
 | 9 | `/implement specs/shop/account/addresses/addresses.md Layer: visual · the list with two addresses · Approve baseline: no` | A screenshot test of its own in `addresses-visual.ui.spec.ts` / `addresses_visual_ui_test.py`, masks for generated values; reports that the baseline needs your approval |
 | 10 | `/verify shop tests/ui/shop/account/addresses/addresses.ui.spec.ts` | `npm run verify -- shop <spec paths>`: the gate, each new or changed check proven able to fail, one run with `--retries=0`, the block; then the Allure report at a local address, the reviews, a summary with one next command. "Verify the addresses tests." works too |
 | 11 | `/review specs/shop/account/addresses/addresses.md #1 #2 — tests/ui/shop/account/addresses/addresses.ui.spec.ts` | In a **new chat**: one line per finding, or "none". Paste the report back into the chat that wrote the tests: each finding fixed and verified again, or answered with the check that holds it |
-| 12 | `/heal explain`, then `/heal` | Both read `reports/run-summary.md` — `/heal` takes the tests its "heal the red tests" line names. `explain` stops at each failure's verdict, cause, expected and received, and what to check by hand. `/heal` acts on the verdict: possible bug → you retest by hand; stand or data → its second pass decides, or the data is restored or the lookup changed; the product changed → `/plan <plan> — <what changed>`; test needs fixing → the smallest fix, re-checked live. The assertion never changes |
+| 12 | `/heal explain`, then `/heal` | Both read `reports/run-summary.md` — `/heal` takes the tests its "heal the red tests" line names. `explain` stops at each failure's verdict, cause, expected and received, and what to check by hand. `/heal` acts on the verdict: the test changed → that change first; the product changed here → its ticket; no change found or not explained → you retest by hand; stand or data → its second pass decides, or the data is restored or the lookup changed; the product changed → `/plan <plan> — <what changed>`; test needs fixing → the smallest fix, re-checked live. The assertion never changes |
 | 13 | `/triage` or `triage the run https://ci.example/jobs/123` | The last local run, or — for a CI link — the job's `reports/` folder you unpack here. Every failure sorted by its verdict; moved paths and labels fixed on evidence; a changed value refreshed only with a quoted source, else asked as "is this intended?" — one message to answer `1 yes, 2 no` |
 | 14 | `I retested it by hand — it is a bug, ticket SHOP-456. Add it to known bugs.` | Asks before it adds the row to `specs/known-bugs.md` and a line to the plan's change log. The test keeps its code and shows grey at its step until the ticket is fixed |
 | 15 | `/plan specs/shop/account/addresses/addresses.md — Street is now required` | A refresh: "Already automated" first, the `Blocked` lines re-checked, only the changed part checked again, the touched cases and tests updated, a `## Change log` line, asks before writing anything |

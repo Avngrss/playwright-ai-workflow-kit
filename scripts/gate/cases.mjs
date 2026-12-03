@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn, uncommitted } from "./context.mjs";
 import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
+import { lastLookDay, productSourcesOf } from "../agent/product-since.mjs";
 import { registered } from "./specs.mjs";
 
 /**
@@ -533,6 +534,29 @@ function checkScreenMap(_files, report) {
   }
 }
 
+/**
+ * The product looked at before new blocks are planned (the plan skill §2 "What changed in the product"): a plan being
+ * typed now with new ready blocks has state/product-changes/<app>.md (npm run product:changes) dated on or after its
+ * newest change-log day, or says why not in a `- Product source: none — <why>` line. Silent for an app with no
+ * `product source:` line and on CI: state/ is the writer's own, and a committed plan is never judged.
+ */
+function checkProductLooked(_files, report) {
+  if (process.env.CI) return;
+  const typing = uncommitted("specs")?.changed;
+  if (!typing?.size) return;
+  for (const { plan, file, app, fresh, newestChange } of plansInProgress()) {
+    if (!typing.has(file) || !productSourcesOf(ROOT, app).length) continue;
+    const ready = fresh.filter(({ status }) => /^ready/i.test(status ?? ""));
+    if (!ready.length || /^- Product source:\s*none\b/im.test(read(file))) continue;
+    const looked = lastLookDay(ROOT, app);
+    if (looked && (!newestChange || looked >= newestChange)) continue;
+    report.fail(
+      at(...plan.split("/")),
+      `${ready.length} new block(s) planned, but ${looked ? `the product was last looked at ${looked}, before this plan's change of ${newestChange}` : `state/product-changes/${app}.md is missing`} — look first: npm run product:changes -- ${app} (its merges since the tests' last green run), then one run of the feature's existing tests; no source readable here → a "- Product source: none — <why>" line in the plan`,
+    );
+  }
+}
+
 export const caseRules = [
   checkPlannedLocks,
   checkWholeCases,
@@ -540,6 +564,7 @@ export const caseRules = [
   checkBlockedSearched,
   checkPlanPlaceholders,
   checkScreenMap,
+  checkProductLooked,
   checkDraftedFromSource,
   checkAnswerSteps,
   checkExampleCorrections,

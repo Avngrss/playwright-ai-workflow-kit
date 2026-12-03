@@ -13,8 +13,8 @@ application tests — only the machinery around them.
   case's owner (API, UI or E2E), its checks, priority and reason — then waits for your yes.
 - **One scenario, one test.** No result is proven twice; the API covers what no screen shows.
 - **Checks that can fail.** `npm run verify` spoils each new expected value; the test must go red at that line.
-- **Failures that explain themselves.** Each red test opens with a verdict — possible bug, product changed, stand
-  or data, setting missing, test needs fixing — and what to check by hand.
+- **Failures that explain themselves.** Each red test opens with a verdict — the test changed, the product changed
+  here (from git, since the last green run), stand or data, test needs fixing — and what to check by hand.
 - **Guards the agent cannot skip.** A quality gate, and a stop check that sends the agent back when its work
   breaks the gate or a red run is left unhealed.
 - **Sign-in, test data and cleanup from one project map.** Secrets stay in `.env`, never in the chat or reports.

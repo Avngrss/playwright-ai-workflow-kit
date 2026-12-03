@@ -1,8 +1,8 @@
 # Failure reporting
 
 How to read a red run. Readable failures are built in, so there is nothing to configure. The code is
-`src/reporting/failure-cause.ts`, `product-change.ts`, `readable-error.ts` and `run-summary.ts`, behind the
-reporters in `playwright.config.ts` (Python: `failure_cause.py`, `product_change.py`, `readable_error.py`,
+`src/reporting/failure-cause.ts`, `product-change.ts`, `what-changed.ts`, `readable-error.ts` and `run-summary.ts`, behind the
+reporters in `playwright.config.ts` (Python: `failure_cause.py`, `product_change.py`, `what_changed.py`, `readable_error.py`,
 `run_summary.py` in the same folder, behind the kit's pytest plugin). The rules are in `agents/rules/code.md` (§Failures
 explain themselves, §The Allure report, §Flaky tests) and `plans.md` §Known bugs; the verify skill §8.1
 explains a failure, §8 heals one or two, §10 triages a red run.
@@ -13,56 +13,68 @@ At the end of every run, the summary is printed in the terminal and written to
 `reports/run-summary.md`. `reports/run-summary.json` holds the same summary as data, for the agent.
 
 ```text
-Run 23/10, 14:05 — 42 tests: 38 passed · 2 need a look · 1 known bug · 1 unstable
+Run 23/10, 14:05 · shop (main a1b2c3d) · 12 min
+
+✅ 38 passed · ⏸ 1 waiting on people · ❗ 3 need attention
+Product since the last green run (2026-10-20): SHOP-12 cart · SHOP-15 wishlist · 1 without a ticket
+
+❗ Needs attention
+| Test | What happened | Likely why | What to do |
+| TC-102 · Cart shows its total | check did not match — step "Pay" | the product changed here: SHOP-12 (web-shop) | read SHOP-12: intended → refresh feature plan …; not → a bug |
+| TC-201 · Wishlist removes an item | out of time — step "Remove" | the product probably changed: SHOP-15 (a dialog "Confirm removal" was open while it waited) | look at the dialog and the ticket, then refresh … |
+| TC-104 · Cart keeps its items | first try: check did not match | unstable — passed on a retry | heal it if it repeats |
+
+⏸ Waiting on people
+- TC-101 · Cart total includes delivery — SHOP-3 — waiting for the fix
 ```
 
-Under that line, every failure is listed in its verdict group, in the order below. Each one names
-its cause and step and says what to check by hand. Failures that miss the same locator (`element not
-found`) are one entry: the locator once, then its tests. Then come more lists:
+The header names the run, its apps (with the product's ref when test:regression looked at it) and its
+minutes; then one count line and, for a regression run, the product's merges since the last green run.
+**❗ Needs attention**: one row per test, most urgent first (the verdicts' order below); tests that miss
+the same locator are one row; a test that passed only on a retry or alone is listed, but no "heal" for it.
+"Merged nearby" (the plan's latest tickets first, then merges touching the test's area) is where to start
+looking, never the verdict — and none is named beside a failure the stand's data, a sign-in or a setting
+explains. **⏸ Waiting on people**: one line per known bug. All green, or the stand down → one line.
 
-- tests that passed only on a retry;
-- tests the stand alone failed that passed on their second pass (below): "Stand was slow — passed
-  alone on a second pass";
-- tests whose cleanup failed, which may have left data on the stand (`npm run data:sweep` sends the
-  undos the journal still holds, then removes `AQA`-marked leftovers);
-- `Plans to refresh: …` — the plans of the tests the product changed under.
+The last line names the one thing to tell the agent, by how many tests need a look (a known bug still
+failing at its step and a pass on a retry do not count): one or two → `Next — tell the agent in this test
+home: heal the red tests: <spec>:<line> …`; three or more → `… triage the run <link>` (on CI the job's
+page, on a machine `reports/run-summary.json`). The JSON holds the same choice as `nextPath`. A product
+or rule change you can name comes first: `/plan <plan> — <what changed>`.
 
-The last line names the one thing to tell the agent, by how many tests need a look (a test that
-passed only on a retry counts, a known bug still failing at its step does not): none → no line;
-one or two → `Next — tell the agent in this test home: heal the red tests: <spec>:<line> …`; three or
-more → `… triage the run <link>` (on CI the job's page, on a machine `reports/run-summary.json`). The
-JSON holds the same choice as `nextPath` (`heal`, `triage` or `null`). A product or rule change you can
-name comes first, whatever the line says: `/plan <plan> — <what changed>`.
-
-**The stand's second pass.** A run started through an npm script (`scripts/run-tests.mjs`) runs the
-tests it failed for the stand alone — `stand unavailable` or `out of time` — once more at the end,
-one at a time, without a retry, in the project each failed in. Passed now → listed as the stand was
-slow, and the run is not red for it; failed again → red, as the first pass said. Every such failure
-says which: `passed on its second pass`, `failed again on its second pass` (with the new cause when
-it differs) or `no second pass — <why>` — the sign-in smoke never runs again (a dead stand stops the
-run), `setting missing`, `stand data`, `sign-in or access`, `server error` and `cleanup` are never rerun, and a run
-started without npm (`npx playwright test`, `pytest`) gets none. Its traces and HTML report go to
-`test-results/second-pass/` and `playwright-report/second-pass/`, so the first pass's stay.
-`npm run test:failed` reruns only the last run's failures and the tests it left unrun (after their
-app's smoke); a test the second pass passed is no longer among them. It reproduces a failure before a
-change; the rerun after a change is `npm run verify` of the touched tests.
+**The second pass.** A run started through an npm script (`scripts/run-tests.mjs`) runs every red test a
+second try can tell apart once more at the end — the stand's (`stand unavailable`, `out of time`) and the
+checks' (`element not found`, `check / answer / request did not match`), the first 20 of them — one at a
+time, without a retry, in the project each failed in. Passed now → not red: the stand was slow, or
+**unstable — passed alone** (and it leaves `npm run test:failed`'s list); failed again → red, **failed
+twice**. The sign-in smoke never runs again (a dead stand stops the run); `setting missing`, `stand data`,
+`sign-in or access`, `server error`, `cleanup`, `test code` and a changed contract or text are never rerun;
+a run without npm gets none. Its traces and HTML report go to `test-results/second-pass/` and
+`playwright-report/second-pass/`.
 
 ## 2. The verdict comes first
 
-Every failure opens with two lines: the verdict, and `Cause: <cause>`.
+Every failure opens with two lines: the verdict, and `Cause: <cause>`. A cause gives its verdict; for a
+check, what moved under the test since its app's last green run overrides it — read from git, never
+guessed: the test's spec, plan or imports changed, or a product commit added or removed a text, test id or
+API path the failure names (test:regression with the map's `product source:` lines). Without a product
+source a check reads "Not explained by the run".
 
 | Verdict | Causes |
 |---|---|
 | **Known bug looks fixed — retest the ticket** | `known bug looks fixed`: a test listed in `specs/known-bugs.md` passed |
-| **Possible bug — retest by hand** | `check did not match` · `element not found` · `server error` (a 5xx, also one in the background; a mocked one is not) · `request did not match` (the page sent other data than the case expects) · `answer did not match` (the server answered the action with another status or other data) · `screenshot differs` |
-| **Not a bug — the product changed: refresh the plan** | `API changed`: a 404/405 on a path the app's contract (the Docs cell of its API row in `specs/project-map.md`) no longer lists — with the path most like it — or a field the tests read missing or retyped in the answer (its schema names it; `npm run api:types`, then `npm run typecheck` names every place) · `screen changed`: the page shows the expected text reworded (another case or spacing, a letter or two). Read only under a committed spec: a new or changed one cannot see the product change under it, so its failure keeps its usual verdict with the finding as a note |
-| **Not a bug — the stand or its data** | `setting missing` (an app's address empty: `<NAME> is not set in .env` — set it in `.env`, or as the CI's variable of that name; the run summary's last line says so, never "heal") · `stand data` · `stand unavailable` (no answer, 502–504) · `sign-in or access` (401/403, session ended) · `out of time` · `cleanup` |
-| **Not a bug — the test needs fixing** | `test code` (a TypeError or similar in the suite's own code; Python also AttributeError, KeyError) · `element not found` in a spec not committed yet — a new or changed test has not been green on the stand, so its locator is the first suspect (read from git; without git the failure reads as a possible bug) · `screenshot without a baseline` (look at the image; right → `/implement <plan> Layer: visual · Approve baseline: yes`) |
+| **The test changed since it last passed — check the test first** | a check, a wait or a product finding — and the test, its plan or an import changed since the last green run (committed or on this machine) |
+| **The product changed here — its ticket decides: a bug or intended** | a check or a wait — and a product commit touched what it names (the Allure result links its ticket) |
+| **No change found where it failed — a bug, or the stand's data or deploy** | a check whose texts, test ids or paths no commit touched since the last green run |
+| **Not explained by the run — the agent decides** | `check did not match` · `element not found` · `server error` (a 5xx, also one in the background; a mocked one is not) · `request did not match` · `answer did not match` · `screenshot differs` — with no look at the product |
+| **Not a bug — the product changed: refresh the plan** | `API changed`: a 404/405 on a path the app's contract no longer lists (with the path most like it), or a field the tests read missing or retyped (`npm run api:types`, then `npm run typecheck`) · `screen changed`: the page shows the expected text reworded, or the product's source no longer holds it and holds the shown one (the commit named). Only under a committed spec |
+| **Not a bug — the stand or its data** | `setting missing` (`<NAME> is not set in .env` — set it, or the CI's variable) · `stand data` · `stand unavailable` (no answer, 502–504) · `sign-in or access` (401/403, session ended) · `out of time` · `cleanup` |
+| **Not a bug — the test needs fixing** | `test code` (a TypeError or similar; Python also AttributeError, KeyError) · `element not found` in a spec not committed yet · `screenshot without a baseline` (right → `/implement <plan> Layer: visual · Approve baseline: yes`) |
 | **Known bug — waiting for the fix** | `known bug`: a test in `specs/known-bugs.md` still failing at its step |
 
-A verdict is a hint for where to look first, never the answer. Only a retest by hand decides
-whether something is a bug, and only a quoted source (a ticket, the product's code, a commit) makes a
-changed value intended — without one, triage asks you.
+A verdict is a hint for where to look first, never the answer: whether a change was intended, its ticket
+or another quoted source decides (a doc, the product's code, a commit) — without one, triage asks you. A
+regression run's Allure report also shows each app's ref and merges on its front page (Environment).
 
 ## 3. The rest of the failure
 
@@ -95,7 +107,7 @@ Playwright HTML report (`playwright-report/`).
   means a known bug still failing at its step (Allure calls it "Skipped").
 - **Retries:** a failed test is retried once locally and twice on CI. The sign-in smoke is never
   retried. A test that passes on the retry stays green but is marked **unstable**, and is listed in
-  the summary and in the Categories tab under "Unstable — passed on a retry". `npm run verify` runs
+  the summary's table and in the Categories tab under "Unstable — passed on a retry". `npm run verify` runs
   once with `--retries=0`, so a new or healed test must pass without a retry. Before that run, a check
   spoiled on purpose that fails at another line stops verify ("red elsewhere"), and its block says "the
   test does not reach its check — test-results/verify.log holds the error".

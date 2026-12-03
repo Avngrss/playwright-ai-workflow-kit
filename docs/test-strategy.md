@@ -116,7 +116,7 @@ src/data/datasets/<app>/<feature>.baseline.ts  a baseline period: a closed perio
 scripts/run-tests.mjs, auth.mjs                     running the tests (test:*, test:failed); the accounts (auth:check, auth:sign-in)
 scripts/gate/                                       the gate (qa:gate, qa:rules): check.mjs and its rules by topic
 scripts/agent/                                      what the kit's skills run: verify, plan:block, spec:draft, stand:find,
-                                                    plan:not-now, plan:log, case:texts, api:types, suite:coverage,
+                                                    plan:not-now, plan:log, case:texts, product:changes, api:types, suite:coverage,
                                                     env:prepare, app:add
 ```
 

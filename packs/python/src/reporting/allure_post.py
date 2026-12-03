@@ -8,7 +8,8 @@ allure-pytest's internals (allure-pytest is pinned to one minor in pyproject.tom
   step is grey, a pass on a retry is marked unstable (the Categories tab, scripts/report/report-categories.mjs);
 - every test gets its place in the tree and its severity (report_tree.py), its tags and its app as tags, its project
   as the `Project` parameter (the internal `aqa_project` parameter hidden) and as its parent suite, its describes as
-  its sub-suite, its cases' TMS links and a known bug's issue link, its cause as a label;
+  its sub-suite, its cases' TMS links, a known bug's issue link and the tickets of what moved under it or merged
+  near it (plugin.py), its cause as a label; a run that looked at the product gets `environment.properties`;
 - no tooling labels (host, thread, framework, language, package) and no fixture set-up / tear-down sections: what a
   test's own fixtures attached or stepped through goes to the test, the rest of a fixture is tooling. A fixture that
   failed with no step of its own showing it stays, as a failed `Setup` / `Cleanup` step of its tests.
@@ -20,6 +21,7 @@ dropped once the result is rewritten, so a later session of the same run (the sm
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -118,6 +120,8 @@ def _rewritten(result: dict[str, Any], shown: dict[str, Any] | None) -> dict[str
     links += [{"type": "tms", "url": url} for url in facts.get("links", [])]
     if shown.get("bugUrl"):
         links.append({"url": shown["bugUrl"], "name": shown.get("ticket"), "type": "issue"})
+    # The commit that changed what it checks and the merges near it, each its ticket (plugin.py _product_links).
+    links += [{**link, "type": "issue"} for link in shown.get("links") or []]
     result["links"] = links
     if shown.get("title"):
         result["name"] = shown["title"]
@@ -162,8 +166,36 @@ def _fold_fixtures(results: dict[str, tuple[Path, dict[str, Any]]], folder: Path
         result["steps"] = [*steps["befores"], *(result.get("steps") or []), *steps["afters"]]
 
 
-def rewrite_results(folder: Path, shown: dict[str, dict[str, Any]]) -> int:
-    """Every result of this session's tests (an `aqa-node` label) as the report shows it; returns how many."""
+def write_environment(folder: Path, product: dict[str, Any] | None) -> None:
+    """The product on the report's front page (Allure's Environment), as readable-allure.reporter.ts writes it: per app
+    its ref and the merges since the last green run, one short row per ticket. Only a run that looked at the product."""
+    from src.reporting.run_summary import area_of, merges_line, product_ref
+
+    apps = (product or {}).get("apps") or {}
+    if not apps:
+        return
+    several = len(apps) > 1
+
+    def key(words: str) -> str:
+        # Java properties: a space, a colon or an equals sign in a key is escaped; values keep theirs.
+        return re.sub(r"([ :=])", r"\\\1", words)
+
+    lines: list[str] = []
+    for app, merges in apps.items():
+        keyed, unkeyed = merges.get("keyed") or [], merges.get("unkeyed") or []
+        tickets = [key(app + " " + each["key"] if several else each["key"]) + "=" + (area_of(each.get("paths") or []) or "merged") for each in keyed]
+        count = f"{len(keyed)} tickets" + (f" + {len(unkeyed)}" if unkeyed else "") if keyed or unkeyed else "no changes"
+        lines.append(f"{key('Product' + (f' {app}' if several else ''))}={product_ref(merges)}")
+        lines.append(f"{key('Merged since' + (f' ({app})' if several else ''))}={merges['since']}{' (green)' if merges.get('sinceGreen') else ''} · {count}")
+        lines.extend([*tickets[:12], f"{key('More')}=+{len(tickets) - 12}: {merges_line(merges)}"] if len(tickets) > 12 else tickets)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "environment.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def rewrite_results(folder: Path, shown: dict[str, dict[str, Any]], product: dict[str, Any] | None = None) -> int:
+    """Every result of this session's tests (an `aqa-node` label) as the report shows it, and the product on the
+    report's front page (write_environment); returns how many results."""
+    write_environment(folder, product)
     if not folder.is_dir():
         return 0
     tries: dict[str, list[tuple[Path, dict[str, Any]]]] = {}

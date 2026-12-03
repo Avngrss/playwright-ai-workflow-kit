@@ -79,6 +79,12 @@ numbers on screen follow them, and the expected texts are formatted the same way
 (the shared display helpers in `src/assertions/shared/`): `timezone: <IANA zone>` and `locale: <BCP 47 tag>`, written when the
 app clearly serves one region. Without them **UTC** and **en-US** — the same on every machine and on CI.
 
+`product source: <repo> [<folder>] [<ref>]` — where the app's own source is: the repo relative to the test home, a
+folder in it (`.` = the whole repo) and the branch it is read at (default: its default branch, `origin/HEAD`) — never
+the working tree. One line per repo, the web app first, then its API and services. `npm run product:changes` and
+`npm run test:regression` read them for what was merged since the last green run; without them, or with the repo not
+on this machine, nothing is looked at and the agent decides.
+
 ```app-wide
 # dismiss: dialog "<text in the dialog>" by "<button>"
 # dismiss: "<text the banner shows>" by "<button>"
@@ -87,6 +93,8 @@ app clearly serves one region. Without them **UTC** and **en-US** — the same o
 # test id: data-test
 # timezone: Europe/Berlin
 # locale: de-DE
+# product source: ../web-shop src
+# product source: ../shop-api . origin/main
 ```
 
 ## Stand quirks
