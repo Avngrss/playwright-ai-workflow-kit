@@ -167,7 +167,8 @@ Planning input, never the set by itself (`api.md` §API collections):
 ### 4.5 Case blocks by command
 
 Each block is appended to `## Test cases` by `npm run plan:block` (`plans.md` §Plan body — its shape and the
-`--title` form; a new plan's other sections by hand), its `<…>` and choices yours to fill from the live check (§5).
+`--title` form; a new plan first by `--new`, its sections from the template), its `<…>` and choices yours to fill
+from the live check (§5).
 **From a TMS case or a confirmed bug**: save what the TMS or tracker tool returned as `state/sources/<id>.json` in
 the neutral shape of `scripts/agent/plan-draft.mjs`, then `npm run plan:block -- <plan> --case|--bug
 state/sources/<id>.json [--scenario S<k> --title "<what it proves>" [--take <n>[-<m>]]] [--owner …] [--why …]
@@ -236,8 +237,8 @@ stated)`, `GET /api/shops as manager (2 shops, none closed)`, `kept team offered
 
 ## 6. Rating, whole case, smoke
 
-Read the app's other plans (`specs/<app>/**`) first, then rate every candidate (`plans.md` §Rating); a case
-without `Why` is not written. A P3 case costs nothing more: its *Not now* reason is "P3, low value / low risk" —
+Read the app's other plans (`specs/<app>/**`) first, hold every candidate to the map's §Regression scope
+(`plans.md` §Regression scope), then rate what stays (`plans.md` §Rating); a case without `Why` is not written. A P3 case costs nothing more: its *Not now* reason is "P3, low value / low risk" —
 nothing searched, live-checked or drafted for it.
 
 ### Whole case
@@ -288,7 +289,8 @@ implement skill §5 and the verify skill §2, §3 per further role, §6.2 **Full
 answered; then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered`. A part
 of 8 ready scenarios or fewer (§1 step 9) needs none.
 
-`npm run plan:confirm -- <plan>` prints it; show it as `plans.md` §Confirm before any code says, its `<…>` filled.
+`npm run case:texts` first (`plans.md` §Confirm before any code, "case outdated"); then `npm run plan:confirm --
+<plan>` prints it; show it as that section says, its `<…>` filled.
 **A pass that only changes tests** — the rule's short form; *Not now* there only for a case entering or leaving it.
 A claim about another plan's test ("it will fail") only after running it: `npm run test:app -- <app> <layer> <its
 spec> -g "<its title>" --retries=0`. Its options, as printed:

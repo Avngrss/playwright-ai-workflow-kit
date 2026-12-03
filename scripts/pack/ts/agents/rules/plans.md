@@ -15,3 +15,6 @@ the bound client, `answerOf` + `expect` in the step
 
 <!-- pack:rule-name-example -->
 `totalsAddUp`
+
+<!-- pack:group-spec-file -->
+`tests/<layer>/<app>/<area>/<feature>/<feature>-<group>.<layer>.spec.ts`

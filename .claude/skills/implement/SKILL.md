@@ -38,6 +38,15 @@ What each route asks a test to check: `docs/Layer Routing Algorithm.md` §7.
 8. **Runs while writing are narrow** — a test being written is tried alone: `npm run test:app -- <app>
    <spec>:<line> --retries=0`; `npm run verify` comes once per part (a plan in parts: `plans.md` §A big source in
    parts), when every test of it is written.
+9. **The gate's rules before writing** — `npm run qa:rules -- spec` (and `page-object`, `code` for support code):
+   what `qa:gate` refuses and how it wants it, read once instead of learnt from refusals.
+10. **An element the screen map lacks is probed before its locator is written** — that one element: its role and
+    name, and the block holding it (the ancestor holding both a title and its content: a section, a card, a
+    dialog), added to the map; never a container found by guess (`locator("div").last()`) — the commonest red
+    first run.
+11. **An expected text is the screen's or the product source's**, as shown (capitals, punctuation, spacing) — the
+    case's wording only where it matches; a difference is a Manual case correction (`npm run plan:log -- <plan>
+    "<what changed>" --correction "…"`), never the test's guess.
 
 ## 2. Naming
 
@@ -45,7 +54,8 @@ Each test as `specs.md` §Titles, §Steps and §Tags say, from its plan block (`
 from the block (a TMS case `<case id> · <title>`, a scenario of a split case `<case id> · S<n> · <what it proves>`),
 the case's steps in its order, one scope tag `@regression` (`@smoke` only on the plan's smoke case) — no layer
 tag, no severity (the report reads it from the plan) — `tms(<id>)` from `caseLinks(<folder>)`, the plan's locks
-(registered in the map first, the setup skill §5), imports from `src/fixtures/<app>/test`. Report metadata beyond
+(registered in the map first, the setup skill §5; each lock its brief's `- Locks:` gives a case is on that case's
+tests or their describe before the first run — `qa:gate` refuses one missing), imports from `src/fixtures/<app>/test`. Report metadata beyond
 that as `code.md` §The Allure report says; never Allure code in a spec.
 
 ## 3. API

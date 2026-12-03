@@ -89,6 +89,14 @@ app clearly serves one region. Without them **UTC** and **en-US** — the same o
 # locale: de-DE
 ```
 
+## Stand quirks
+
+What the stand does that a test must know and no case says — a list kept from an earlier load, a choice stored
+once a session, a layout at a narrow width. Written here once, when a heal meets it (the verify skill §8.8), and
+read by every plan into its `Data:` or a step (`plans.md` §Read the map first). One line each:
+
+- <app> · <what the stand does> · <where> · <how the tests deal with it (the helper that does)>
+
 ## Playwright projects
 
 Built by the kit's runner settings from §Apps and services — nothing to write here:
@@ -112,6 +120,18 @@ Built by the kit's runner settings from §Apps and services — nothing to write
   out), tagged `@smoke` besides `@regression` (`plans.md` §Smoke). They run with `npm run test:smoke`
   and in the regression, in their own layer — a red one never stops the other tests. The list:
   `npm run test:smoke -- --list`.
+
+## Regression scope
+
+What the automated regression keeps — the plan skill holds every manual case to this list before planning it (a
+case outside it stays manual: *Not now* `Postponed` "not regression: …"). The team edits it: add what this
+product cannot afford to break (legal or payment texts, a public page's look), remove what it never needs. Never
+a TMS folder's name or one flat priority on every case — the risk decides (`plans.md` §Regression scope).
+
+- the feature's main path — a person can do what the feature is for
+- a figure people decide on shown wrong (a count, a sum, a price, a date)
+- data lost, overwritten or mixed between owners
+- access given to the wrong person, or taken from the right one
 
 ## Test cases (TMS)
 

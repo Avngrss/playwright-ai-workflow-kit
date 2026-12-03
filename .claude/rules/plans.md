@@ -30,6 +30,8 @@ a `blocked` case, not this gate.
   feature until filled, never variants that cannot run. A role with no account at all → `Blocked` after the
   search (§Searched before blocked); the account is the user's, asked once after the summary. Which
   registered role a pass covers is the user's call — ask only when genuinely ambiguous.
+- `## Stand quirks` — what the stand does that a test must know and no case says: each one the feature meets goes
+  into its plan's `Data:` or a step, never found again by a red run.
 
 ## Sources of truth
 
@@ -37,7 +39,7 @@ The coverage basis decides what **defines the set**; the other sources confirm, 
 
 | Basis | What enters the plan | `Why` of a case |
 |---|---|---|
-| `test-cases` (a TMS location given) | exactly those cases, as their scenarios (§TMS cases) | the case id |
+| `test-cases` (a TMS location given) | those cases, each held to the map's §Regression scope (§Regression scope), as their scenarios (§TMS cases) | the case id |
 | `requirements` (a ticket or doc) | every documented rule, AC and flow, plus the negative a rule's risk calls for (one per rule, not per field) | the rule (`AC-3`, "end ≥ start") |
 | `value-and-risk` (the feature in words) | what the rating makes P1/P2 | the scenario or the risk |
 
@@ -201,6 +203,21 @@ or request) → *Not now* `Covered by <that plan> #N`. More than ~8 API or ~6 UI
 usually means variants of one rule rated apart — fold them. A mutation whose contract documents an error gets
 a positive and a negative scenario. No schema-only scenario: an answer's schema rides on its call (`api.md`).
 
+## Regression scope — what the suite keeps
+
+**The regression keeps a risk, not a case list.** Every case, whatever the basis, is held to the map's
+`## Regression scope` (none there → its default: the feature's main path, a wrong figure people decide on, data lost
+or overwritten, access wrongly given or taken) and to what the suite proves already (`suite:coverage`, the app's
+plans):
+- in the scope, not proven yet → rated and planned as above;
+- outside it (a text, a label, an order, a look, a convenience, a rare state the scope does not name) → *Not now*
+  `Postponed` "not regression: <what it checks, ≤ 8 words>" — nothing searched or live-checked; the case stays manual;
+- proven already → *Not now* `Covered by …`.
+
+The rating orders what enters; the scope decides what enters at all — a text rated Major stays out of a scope that
+does not name it. Never a reason by itself: a TMS folder's name or one flat priority on every case. More than about
+5 cases of one story entering → one line under the confirm says why (§Confirm before any code).
+
 ## Smoke — one case per feature at most
 
 Smoke = the template's sign-in check + at most **one** test per feature: one of its own cases (never a
@@ -223,6 +240,8 @@ smoke, one line why.
   a new plan of TMS cases without the line fails); there `qa:gate` fails a new case block without `- Drafted
   from:` and `plan:block --tms` refuses a case. A priority word off the plan's scale
   stays the plan's choice until picked (`Priority: P1 | P2 | P3 (TMS: "High")`).
+- **A folder's name is no reason to automate** — a story's "Regression" folder lists what to recheck around that
+  story (often copies of cases the suite has); each case is held to §Regression scope like any other.
 - **Already automated**: a case linked by a test of another feature is *Not now* `Covered by <that spec>`,
   never written again (moving it here moves the existing test). A case whose title and steps match another
   id's is one case copied in the TMS: `Covered by <spec> — the same as <other id>`, and
@@ -233,7 +252,9 @@ smoke, one line why.
   is right** — `blocked` with the difference, `· searched: none (the user kept the case)` · (3) **the value is
   an example — test by the criterion** — `Data:` `case says "<value>" → <the criterion>`, the correction `data
   "<value>" → "<the criterion>"` (`qa:gate` fails such a block whose case the corrections do not name). Recommended: a drift with a source (a ticket, a commit) → 1; an illustration
-  → 3; the rest → 2; an unclear value → none; drifts of several kinds → one question per kind.
+  → 3; the rest → 2; an unclear value → none; drifts of several kinds → one question per kind. A correction the
+  user chose is written by `npm run plan:log -- <plan> "<what changed>" --cases <ids> --correction "<case id> step
+  <n> — <before> → <after>"` (with its change-log line).
 - A step no owner can automate (a person's eye, a captcha, a device) → *Not now* `Cannot be automated`. A
   documented rule or critical risk no case covers → *Not now* `Gap`; the user decides.
 - No step-by-step sync with the TMS; a changed expectation goes through the plan. **A suite's coverage** (on
@@ -258,7 +279,9 @@ A journey has a **journey plan of its own** — `specs/e2e/<app>/<area>/<journey
 `tests/e2e/<app>/<area>/<journey>.e2e.spec.ts`: the plan body's shape without `## Owners`, `## Scope` and the
 API and UI briefs — each block's `Level: E2E` names its owner, and its `## E2E brief` holds `Messages:` and
 `Locks:`. The feature plan a journey case came from keeps one *Not now* line `Covered by <that spec>`; a case
-moved out of a plan renumbers the cases after it, and every plan or map line naming its old place is updated.
+moved out of a plan renumbers the cases after it, and every plan or map line naming its old place is updated —
+`npm run plan:not-now -- <plan> <#> --status <status> --reason "<why>"` does both (a reference to the moved block
+itself is printed for you to reword).
 One app per test: a journey that must cross two apps is its case's *Not now* `Blocked`, naming both.
 
 ## Visual, cross-browser, responsive
@@ -285,8 +308,9 @@ Each line names the cases (`#9 @cross-browser — the date of birth field is an 
 ## Plan body
 
 `scripts/agent/suite-coverage.mjs` and `qa:gate` (`plans.mjs`, `cases.mjs`, `routes.mjs`) read the case blocks
-and *Not now* lines — keep the shape exactly. A new plan's sections are written by hand; **each case block by
-command** — `npm run plan:block -- <plan> --title "<title>" [--tms <id>] [--owner API|UI|E2E] [--why "<≤ 8
+and *Not now* lines — keep the shape exactly. A new plan starts as `npm run plan:block -- <plan> --new --title
+"<feature title>" [--ticket <id>] [--cases "<TMS> <links>"]` — this template's header and empty sections, its
+targets and roles from the map; **each case block by command** — `npm run plan:block -- <plan> --title "<title>" [--tms <id>] [--owner API|UI|E2E] [--why "<≤ 8
 words>"] [--role <slug>] [--tag <tag>…] [--rules "<source>"] [--steps "<step>" …]`, or drafted from a saved
 source with `--case | --bug state/sources/<id>.json` (§TMS cases, §Known bugs) — `--rules` when a route names a rule
 (`spec:draft` refuses a `check:` route without its `- Rules:` line); appended in this shape, its `<…>` and choices yours to fill
@@ -371,7 +395,17 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 Status words, exact: `ready to implement now` · `blocked` · `postponed` · `cannot be automated`; E2E cases are
 only `ready to implement now` or `blocked`. A *Not now* line keeps its TMS id and its first `since` date while
 the reason stays. "Covered by #N" (another case here proves the step) and "Covered by <spec path>" (another
-feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole.
+feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole. A block
+leaves for *Not now* by `npm run plan:not-now` (the blocks after it and every `#N` renumbered, the change log
+kept as written); a `## Change log` line is added by `npm run plan:log -- <plan> "<what changed>" [--cases <ids>]`.
+
+## One spec file — about 15 tests
+
+A feature planned for more than about 15 tests is split into one spec per group of what they prove together (one
+screen's main actions, a list and its counts, access, failures): `tests/<layer>/<app>/<area>/<feature>/<feature>-<group>.<layer>.spec.ts` beside each other in the
+feature's folder, each with its own fixtures' needs — a run, the gate and a review then read the group they touch.
+The plan's `## Test cases` says which file each block goes to (`spec:draft` drafts into the feature's own file:
+the test moves to its group's file before its steps are written).
 
 ## A big source in parts
 
@@ -415,6 +449,14 @@ plan's: fix the plan, print it again — never edit the table. Added by hand:
   counted in the question's `<n>`. **A pass that only changes tests** shows the plan line and this table alone.
 - findings outside this plan (a possible bug, a screen oddity, the UI brief's missing test ids when their locator
   is fragile — a finding for the developers) — a word about another plan's test only after running it with `--retries=0`.
+- **case outdated: <text>** — first, `npm run case:texts -- <app> --repo <the product repo of its screens> [--path
+  <its web app folder>] --feature <slug>` looks for each quoted text of the planned cases at the product's default
+  branch. A text found nowhere: the case is likely older than the product — its source read, and when it says so a
+  `## Manual case corrections` line before any test; a text the case quotes from data (a name, an amount) is
+  missing by nature.
+
+`plan:confirm` itself prints the *Not now* cases kept out as "not regression" as one group row, and — more than 5
+cases entering — the line "<n> cases enter — <why each risk is in the scope>" for you to fill (§Regression scope).
 
 **A plan of more than 8 ready scenarios is reviewed first** — the writer of a big plan does not see its own gaps:
 `/review <plan>` in a new chat (Claude Code: the reviewer subagent), each finding checked against the plan, the
