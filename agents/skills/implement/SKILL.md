@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Write the tests of a plan's ready cases — one test per scenario in its owner's folder, each started from npm run spec:draft and checking what its Route names — API (bound clients, answer types from npm run api:types and a schema of the fields read, statuses and fields from the contract, data cleaned up), UI (Page Objects and components from the live app, the action's answer through answerTo, messages and toasts, locks, the smoke tag), an E2E journey (one journey across pages or roles) and visual checkpoints as a layer of their own (Layer: visual — add or check a visual checkpoint, screenshot test, Approve baseline yes/no) — skipping scenarios already automated. Also the support pieces: add a page object, decide "is this a component" (discover UI components), create an API client, add a fixture, create a test data builder, generator or dataset, and add Allure metadata (a TMS case link, an extra attachment; severity comes from the plan). Use after the plan's confirm ("Yes, write them") or when asked to implement the cases of an existing plan.
+description: Write the tests of a plan's ready cases — one test per scenario in its owner's folder, each started from npm run spec:draft and checking what its Route names — API (bound clients, answer types from npm run api:types and a schema of the fields read, statuses and fields from the contract, data cleaned up), UI (Page Objects and components from the live app, the action's answer through {{pack:answer-to}}, messages and toasts, locks, the smoke tag), an E2E journey (one journey across pages or roles) and visual checkpoints as a layer of their own (Layer: visual — add or check a visual checkpoint, screenshot test, Approve baseline yes/no) — skipping scenarios already automated. Also the support pieces: add a page object, decide "is this a component" (discover UI components), create an API client, add a fixture, create a test data builder, generator or dataset, and add Allure metadata (a TMS case link, an extra attachment; severity comes from the plan). Use after the plan's confirm ("Yes, write them") or when asked to implement the cases of an existing plan.
 ---
 
 # Implement
@@ -43,8 +43,8 @@ What each route asks a test to check: `docs/Layer Routing Algorithm.md` §7.
 Each test as `specs.md` §Titles, §Steps and §Tags say, from its plan block (`spec:draft` writes it so): the title
 from the block (a TMS case `<case id> · <title>`, a scenario of a split case `<case id> · S<n> · <what it proves>`),
 the case's steps in its order, one scope tag `@regression` (`@smoke` only on the plan's smoke case) — no layer
-tag, no severity (the report reads it from the plan) — `tms(<id>)` from `caseLinks(<folder>)`, the plan's locks
-(registered in the map first, the setup skill §5), imports from `src/fixtures/<app>/test`. Report metadata beyond
+tag, no severity (the report reads it from the plan) — `tms(<id>)` from {{pack:case-links-call}}, the plan's locks
+(registered in the map first, the setup skill §5), imports from {{pack:app-test-import}}. Report metadata beyond
 that as `code.md` §The Allure report says; never Allure code in a spec.
 
 {{pack:api}}

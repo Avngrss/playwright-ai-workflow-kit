@@ -143,7 +143,7 @@ export function sessionsOf({ selection, locations = [], projects = [], workers, 
 
 // ── The interpreter: the test home's .venv ────────────────────────────────────────────────────────────
 const VENV = path.join(ROOT, ".venv");
-const venvPython = () => process.env.AQA_PYTHON || (process.platform === "win32" ? path.join(VENV, "Scripts", "python.exe") : path.join(VENV, "bin", "python"));
+export const venvPython = () => process.env.AQA_PYTHON || (process.platform === "win32" ? path.join(VENV, "Scripts", "python.exe") : path.join(VENV, "bin", "python"));
 const PYTHON_ENV = { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" };
 
 /** The one line that says how to get Python, by OS. */

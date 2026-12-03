@@ -4,7 +4,8 @@
  * `with step("…"):`). The test list is read from the source alone — Python's own ast (python/read_source.py, one
  * call for every file), no runner, no import — so it works on a spec that does not parse and on any git revision
  * (`sources`). Runs go through pytest with the kit's plugin (python/run.mjs, src/reporting/plugin.py); the gate's own
- * rules (python/gate/) judge the facts the same reader gives; the hooks are not filled in yet: each says so.
+ * rules (python/gate/) judge the facts the same reader gives; the hooks (python/hooks.mjs) write spec:draft, app:add and
+ * api:types as Python.
  *
  * In the kit this file is packs/python/scripts/pack/python.mjs; in a Python test home, scripts/pack/python.mjs.
  */
@@ -13,6 +14,7 @@ import path from "node:path";
 import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
 import { gateRules, sourceTexts } from "./python/gate/index.mjs";
+import { addApp, apiTypes, draftSpec } from "./python/hooks.mjs";
 import { pythonCommand, readFacts } from "./python/reader.mjs";
 import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, standFind, typecheck } from "./python/run.mjs";
 
@@ -26,12 +28,6 @@ const posix = (file) => file.replace(/\\/g, "/");
 const fromRoot = (file) => posix(path.relative(ROOT, path.resolve(ROOT, file)));
 const SPEC = /_test\.py$/;
 const LAYERS = new Set(["api", "ui", "e2e", "smoke"]);
-
-// "list tests (how it will)" → "the Python pack does not list tests yet (how it will) — …".
-const notYet = (what) => () => {
-  const [verb, how] = what.split(/ (?=\()/);
-  throw new Error(`the Python pack does not ${verb} yet${how ? ` ${how}` : ""} — scripts/pack/python.mjs fills it in in a later part`);
-};
 
 /**
  * Where specs and support code live (scripts/pack/contracts.md §The gate): a layer's file suffix, the one smoke file,
@@ -209,7 +205,7 @@ export const helpRows = {
   "browsers:install · browsers:install:all": {
     what: `the browser the tests need · every browser (python -m playwright install, in .venv)${pythonCommand() ? "" : ` — ${installPythonLine()}`}`,
   },
-  "api:types": { what: "not in the Python pack yet" },
+  "api:types": { what: "the app's answer models (pydantic) from its contract → src/api/clients/<app>/contract.py (datamodel-code-generator)" },
 };
 
 /** The pack's source files by kind, for its gate rules (python/files.mjs). */
@@ -233,7 +229,7 @@ export default {
   typecheck,
   dataSweep,
   standFind,
-  draftSpec: notYet("draft a test skeleton"),
-  addApp: notYet("add an app's fixtures"),
-  apiTypes: { fileOf: (app) => `src/api/clients/${app}/contract.py`, prepare: async () => "the Python pack does not write API types yet", write: notYet("write API types") },
+  draftSpec,
+  addApp,
+  apiTypes,
 };

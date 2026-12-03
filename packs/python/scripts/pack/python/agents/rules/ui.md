@@ -39,7 +39,7 @@ a read (the gate warns).
 | `expect`, `assert`, `with step(…)`, fixtures, screenshots, test-runner logic, reporting metadata | the spec |
 | test data (builders, generators, defaults, random values), API setup, `os.environ` | `src/data/`, fixtures |
 | cross-page flows, another route's locators | the spec, each page through its own Page Object |
-| listening to the network (`expect_response`, `on("request")`, `capture_requests`) | the spec: the action's answer through `answer_to` / `answers_to`, the Page Object method handed to it; sent requests through `capture_requests`; answer paths with their method and schema in the app's client, other request patterns in `src/setup/<app>/` |
+| listening to the network (`expect_response`, `on("request")`, `capture_requests`) | the spec: the action's answer through `answer_to` / `answers_to`, the Page Object method handed to it; sent requests through `capture_requests`; answer paths with their method and schema in the app's client (`answer_path("POST", …)`), other request patterns in `src/setup/<app>/` |
 | mocking a response (`page.route`) | the spec, under `# mocked:` |
 | preparing the browser (`add_init_script`, storage, cookies, `page.evaluate`) | `src/setup/<app>/`; an `open…()` may call it |
 | turning shown text into data or back (dates, money) | the app's display helper `src/assertions/<app>/display.py` |
@@ -51,7 +51,7 @@ a read (the gate warns).
   the case takes as truth**: the spec takes that one through `answer_to` (`specs.md` §A UI test reads as its
   case) — the method acts, may wait for its own screen, and never returns or checks that answer.
 - **No state**: every field set once, in `__init__`; no stored answer, counter or flag.
-- A spec never reaches past the Page Object (`orders_page.page.get_by_role(…)`); a spec that needs the browser
+- `self.page` is the Page Object's own: a spec never reaches past the Page Object (`orders_page.page.get_by_role(…)`); a spec that needs the browser
   itself takes the `page` fixture.
 - **Method design**: explicit, user intent, only what current tests use — no
   `perform_advanced_sorting_workflow_with_validation()`, no `sort_by_rating()` "for later", never an action and a
@@ -166,11 +166,14 @@ a dialog — never the whole page) → CSS as a last resort.
   not add up"` (`code.md` §Checks in the step). A rule never sends a request, calls a Page Object, changes data
   or hides a step.
 - After a navigation the destination is checked through its own Page Object, never the page it came from.
-- **What the app says after an action**: `expect(toast_with(page, "<exact text>"), 'Message "<exact text>"').to_be_visible()`
-  (`src/assertions/shared/toast.py`) on the next line after the action, then what the action left; the message
-  alone never passes the case.
+- **What the app says after an action** (a toast, snackbar or alert after a save, delete or send — the plan's
+  `expect` and UI brief `Messages:`): `expect(toast_with(page, "<exact text>"), 'Message "<exact text>"').to_be_visible()`
+  (`src/assertions/shared/toast.py`) on the next line after the action — it closes itself within seconds — and
+  then what the action left (the row, the changed value); the message alone never passes the case. Never close
+  it, wait it out or check that it disappears; a failed UI test's report quotes every message the app showed.
 - **Visual masks**: a Page Object exposes `self.visual_mask_targets = [self.email_input, self.phone_input]` for the
-  plan-backed fields only; the spec passes them as `mask=` (`specs.md` §Visual checkpoints).
+  plan-backed fields only; the spec passes them as `mask=`; a reusable mask helper lives in
+  `src/assertions/<app>/` (`specs.md` §Visual checkpoints).
 
 ## Ownership decisions and refactoring
 

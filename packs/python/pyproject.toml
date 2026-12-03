@@ -23,6 +23,8 @@ dev = [
   "babel>=2.14",
   # The IANA time zones (the app's `timezone:`): Windows has no system database.
   "tzdata>=2024.1",
+  # npm run api:types: the app's answer models from its contract. One minor: its output and flags change between them.
+  "datamodel-code-generator>=0.107,<0.108",
 ]
 
 [tool.pytest.ini_options]

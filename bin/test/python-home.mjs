@@ -15,12 +15,12 @@ export const PACK = path.join(KIT, "packs", "python");
 const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
 const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
 // The plugin's and the support code's own: Playwright (no browser needed but for the local sign-in app), pydantic,
-// Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown).
-const PACKAGES = ["pytest", "pytest-rerunfailures", "playwright>=1.64,<1.65", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1"];
+// Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown), datamodel-code-generator (api:types).
+const PACKAGES = ["pytest", "pytest-rerunfailures", "playwright>=1.64,<1.65", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
 
 /** The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. */
 export function pytestVenv(python) {
-  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures, playwright, pydantic, PIL, pixelmatch, babel, tzdata"], { stdio: "ignore" }).status === 0;
+  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator"], { stdio: "ignore" }).status === 0;
   if (ready()) return { python: venvPython };
   const [command, ...args] = python;
   if (!fs.existsSync(venvPython)) {

@@ -168,8 +168,7 @@ test account.
 | 7 | the team gives a test client | `token` with its secret, or `client_credentials` (no user — no per-role tests) | client id (chat is fine), secret (`.env`, by the user) | the identity provider only |
 | 8 | none fits | `custom` (§3.6) | — | — |
 
-**The one trial (row 2)** — after "ready", write the block with the app's client id and run once: `npx playwright
-test --project=smoke:<app> --no-deps -g "data requests"`. Passed → keep it. `unauthorized_client` /
+**The one trial (row 2)** — after "ready", write the block with the app's client id and run once: {{pack:smoke-trial}}. Passed → keep it. `unauthorized_client` /
 `unsupported_grant_type` → this client may not sign in this way; nothing is paused — go to rows 3–5; never guess
 another client id. `invalid_grant` → wrong login or password; the account pauses as in §3.7.
 
@@ -193,7 +192,7 @@ Another app is added to a map that has a block (§2 sends you here after its row
    by looks — one company's sign-in pages look alike yet keep separate accounts and lockout counters; the same domain
    suffix with another host is another service.
 2. **The same sign-in** → nothing is asked; the new block says `sign-in like: <app>` and writes only what differs
-   (§4). One trial with the borrowed account: `npx playwright test --project=smoke:<app> -g "web app"`.
+   (§4). One trial with the borrowed account: {{pack:smoke-trial-borrowed}}.
    - Passed → §3.3 step 3 (its API and Swagger), then the whole smoke (§3.7).
    - Refused (the page says the account has no access, or `invalid_grant` / 403) → nothing more is tried. The block
      gets its own account lines (`login: ${BETA_LOGIN}`, `password: ${BETA_PASSWORD}`; with `api: token` also the
@@ -218,7 +217,7 @@ Another account a case needs (a role, a user without some right) — only on the
    `password <role>: ${<APP>_<ROLE>_PASSWORD}` — nothing of the first account renamed.
 3. The user fills them (an account signed in with by hand) and replies ready (values sent in chat: §1); then `npm run
    auth:check -- <app>:<role>` and `npm run auth:sign-in -- <app> <role>` (the account really signs in; the smoke
-   checks only the first one). Tests use `test.use({ role: "<role>" })`.
+   checks only the first one). Tests use {{pack:use-role}}.
 
 **Done** — the map holds the block, the API row and its Docs; `.env.example` lists the names, GitHub's workflow too
 (`env:prepare` adds them; the summary passes on its line on what to create). One closing line:
@@ -228,7 +227,7 @@ what asked for it (§2, the plan skill), or the next command `/plan`.
 ## 4. The ```auth block and its API modes
 
 One block per app in §Auth, starting `platform: <app>` (a block without it serves a one-app map only), read by
-`src/setup/auth/auth-config.ts`; `.env` **names** (`${NAME}`), never values; no block = login not set up. What the
+{{pack:auth-config-file}}; `.env` **names** (`${NAME}`), never values; no block = login not set up. What the
 template then guarantees: `data-and-fixtures.md` §Sign-in setup.
 
 ```auth
@@ -257,7 +256,7 @@ session check: ${API_BASE_URL}/me
   depend on the UI login, once per run) · `session-cookies` · `login-request` (the app's own sign-in request, no
   browser; `login url:`, `login body:`, `login format:`, `session from:` `cookie` — the default — or `json <field>`, a
   token in the answer) · `key` (`key header:`, `key:`) ·
-  `basic` · `custom` (`project.ts`, §3.6) · `none`. `ui: none` + `api: none` = a public app.
+  `basic` · `custom` ({{pack:project-file}}, §3.6) · `none`. `ui: none` + `api: none` = a public app.
 - **Optional**: `session check: <url>` (a cheap "who am I") · `session max age: <minutes>` · `members only: <url>` (an
   app open to visitors: a page that sends a visitor to sign in — the sign-in smoke opens it, §3.3 step 1) · `tenants:
   GET <path> → <id>, <name>` (`00-project-map.md` §Apps — how the app lists an account's tenants, the two being
@@ -273,7 +272,7 @@ session check: ${API_BASE_URL}/me
 
 ## 5. The map, section by section
 
-`specs/project-map.md` is read by `playwright.config.ts`, the sign-in code, `qa:gate`, `env:prepare`,
+`specs/project-map.md` is read by {{pack:runner-config}}, the sign-in code, `qa:gate`, `env:prepare`,
 `suite:coverage` and every skill; how it is edited — only the section that changes, names never values, new `.env`
 names by `env:prepare -- --note "<what it is>" <NAMES>` after the edit, then the checks: `00-project-map.md`. Each
 section is filled when it becomes known, never in advance:
@@ -283,12 +282,12 @@ section is filled when it becomes known, never in advance:
 | Apps and services | one row per web app / API: `Platform` (the app's slug), Name, Kind, Env URL name, Docs (Swagger/OpenAPI), Notes | §2; the API row's Docs when the contract is found (§3.3); never an API URL derived from a UI URL |
 | Auth | one ```auth block per app (§4) | sign-in set up (§3); after a change `npm run auth:check` |
 | External systems | `App · System · What the app takes from it · The tests' access · Facts given by the engineer` | a plan first meets a fact another system owns (the plan skill); access `none`, `read-only — <ENV name>` or `through the app only` |
-| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7) (format: `src/setup/app-wide.ts`) |
+| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7) (format: {{pack:app-wide-file}}) |
 | Test cases (TMS) | `- tms: <name>`, `- case link <app>: <one case URL with {id}, and {folder} when the TMS needs it>`, `- id format:` | the first case link of that app is pasted (ids → `{id}`, folders → `{folder}`); never guessed, never another app's |
 | Tracker queue | `- query:` in the tracker's own query language | only the user's own open tickets; empty disables it |
 | Allowed tags | the tag registry: tag, kind, apply when | before any spec uses the tag (`specs.md` §Tags and annotations) |
 | Shared state (test locks) | `Lock · The shared state it protects · Stand item` | before a test declares the lock (`specs.md` §Isolation and shared state) |
-| Playwright projects, Smoke | explanations only | built by `playwright.config.ts` from §Apps and services — nothing to write |
+| Playwright projects, Smoke | explanations only | built by {{pack:runner-config}} from §Apps and services — nothing to write |
 
 **Report** the section(s) changed, the lines added or changed, and the check that passed.
 

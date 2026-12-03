@@ -16,7 +16,7 @@ alwaysApply: true
   empty entries the user fills (`-- --note "Test account" SHOP_LOGIN SHOP_PASSWORD`), names reported
   filled/empty and mirrored into `.env.example` (only URLs keep values); it refuses while git would commit
   `.env`. `npm run auth:check [-- <roles>]` names empty login entries → tell the user the exact names, wait.
-- {{pack:settings}}: no `process.env`, hardcoded URL, credential, token, tenant or user id in test code.
+- {{pack:settings}}: no {{pack:env-read}}, hardcoded URL, credential, token, tenant or user id in test code.
 - Sessions live only in `state/`; never commit `state/`, `.env` or session files, never upload them in a test.
 - **A refused sign-in is never retried with the same values** — repeated wrong passwords lock accounts. The
   template records it (`state/*.failed.json`, a hash, never the values) and stops; the user fixes `.env`.

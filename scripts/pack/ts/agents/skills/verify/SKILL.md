@@ -27,3 +27,34 @@ screen-map entry (`live-app.md` §The screen map), an E2E journey staying visibl
 ### 8.7 The smallest fix
 
 Only what `code.md` §Healing allows, nothing it forbids; never `test.fail` (§8.3 instead).
+
+<!-- pack:can-fail -->
+**Can fail** — one `--can-fail` per test whose check this run wrote or changed (when: `02-guardrails.md` §Never
+fitted to the product; a locator-only fix needs none — the light review checks its scope). Spoil the expected value
+inside the test's own assertion: in UI or E2E the screen's (the data `shown<Block>` is built from —
+`shownAddresses({ ...address, city: "Nowhere" })` — the expected text or state), in API the answer's (a `has:`
+value, the error code); never the data the test makes or sends nor a helper it calls first; a text → another word,
+not the same one recased; a stand-data rule (`check:`) → a copy of the answer one figure off (`totalsAddUp({
+...answer, total: answer.total + 1 })`). Passed whole, `--can-fail <spec>:<line>=<the whole line as spoiled>`;
+verify puts every line back, each file's hash proven, before the run.
+
+<!-- pack:type-checker -->
+`tsc`
+
+<!-- pack:raw-runner -->
+`npx playwright test`
+
+<!-- pack:runner-config -->
+`playwright.config.ts`
+
+<!-- pack:use-member -->
+`test.use({ role: "member" })`
+
+<!-- pack:report-spec-line -->
+report.ui.spec.ts:58
+
+<!-- pack:report-rule-name -->
+`totalsAddUp`
+
+<!-- pack:expect-stand-data -->
+`expectStandData`
