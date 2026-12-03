@@ -1,0 +1,113 @@
+.claude/rules/plans.md
+  s_5a14ef979817d5::t_b718f2365cb7ad 33-34,42,206-220,243-244,255-257,282-284,311-313,398-408,452-459
+.claude/skills/implement/SKILL.md
+  s_5a14ef979817d5::t_5cabff446871eb 41-49,57-58
+.claude/skills/plan/SKILL.md
+  s_5a14ef979817d5::t_5a4da80ad5ede0 170-171,240-241,292-293
+.claude/skills/verify/SKILL.md
+  s_5a14ef979817d5::t_7df8fabcca87ae 284-288
+.cursor/rules/plans.mdc
+  s_5a14ef979817d5::t_3eb7895fcaa24b 2,34-35,43,207-221,244-245,256-258,283-285,312-314,399-409,453-460
+bin/test/plan-tools.test.mjs
+  s_74fe921a5745b2::t_446fa18044a8c6 1-209
+docs/test-strategy.md
+  s_d22d32a80340a3::t_cefba2fbe89294 117,119-120
+package.json
+  s_1c1eee43656932::t_55b4466a92017f 46-48,64
+packs/python/scripts/pack/python.mjs
+  s_d22d32a80340a3::t_dc98afbc8c9998 17,223
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_05e06cfbdf00ea 70
+scripts/pack/ts.mjs
+  s_d22d32a80340a3::t_dde0ed4ce654f3 15,244
+agents/rules/plans.md
+  s_74fe921a5745b2::t_f3bd3db93bfe51 2,33-34,42,205-219,242-243,254-256,281-283,310-312,397-407,451-458
+agents/skills/implement/SKILL.md
+  s_74fe921a5745b2::t_9a8ff5195e3328 40-48,56-57
+agents/skills/plan/SKILL.md
+  s_74fe921a5745b2::t_b06b6bb945bd96 169-170,239-240,291-292
+agents/skills/verify/SKILL.md
+  s_74fe921a5745b2::t_d8bdbf52a8ea8f 254-258
+bin/test/fixtures/drift/gate-plans.json
+  s_74fe921a5745b2::t_ef363ce490b4a8 1-193
+bin/test/rules-said.test.mjs
+  s_74fe921a5745b2::t_1a05df44f7c428 1-78
+docs/workflow.md
+  s_74fe921a5745b2::t_0c25624551c90b 109-115,127-129,136-137
+packs/python/scripts/pack/python/agents/rules/plans.md
+  s_74fe921a5745b2::t_cff3ea70297847 18-20
+packs/python/scripts/pack/python/agents/skills/implement/SKILL.md
+  s_74fe921a5745b2::t_6e6d53b8403a41 140-142
+packs/python/scripts/pack/python/gate/patterns.mjs
+  s_74fe921a5745b2::t_e8256b62d07b57 155-169
+packs/python/scripts/pack/python/gate/said.mjs
+  s_74fe921a5745b2::t_cd71c928716143 1-62
+scripts/agent/case-texts.mjs
+  s_74fe921a5745b2::t_8ee7fda012800a 1-98
+scripts/agent/help.mjs
+  s_74fe921a5745b2::t_81d227fc6e6b0e 29,34-38
+scripts/agent/plan-block.mjs
+  s_74fe921a5745b2::t_fc652dfd4109ae 27-41,70,179,223-369,371
+scripts/agent/plan-confirm.mjs
+  s_74fe921a5745b2::t_29835f918029d2 110-112,142-148,151-156
+scripts/agent/plan-tools.mjs
+  s_74fe921a5745b2::t_5b3604a778c27c 1-234
+scripts/gate/cases.mjs
+  s_74fe921a5745b2::t_35443b1643ec4a 3,5,459-535,537,542
+scripts/gate/check.mjs
+  s_74fe921a5745b2::t_c91043e6a47ac9 20-23,29-31,34-47,59
+scripts/gate/rules.mjs
+  s_74fe921a5745b2::t_eaa2c325e174bd 1-17
+scripts/gate/said.mjs
+  s_74fe921a5745b2::t_262e8590be8cb2 1-71
+scripts/pack/ts/agents/rules/plans.md
+  s_74fe921a5745b2::t_4b12733f40f4f8 18-20
+scripts/pack/ts/agents/skills/implement/SKILL.md
+  s_74fe921a5745b2::t_2f1e9f82ba35a9 137-139
+scripts/pack/ts/gate/patterns.mjs
+  s_74fe921a5745b2::t_1b1a6182d834c1 98-112
+scripts/pack/ts/gate/said.mjs
+  s_74fe921a5745b2::t_744cdf85bb022e 1-58
+specs/project-map.md
+  s_74fe921a5745b2::t_c078283409321d 92-99,124-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d93bbaee322abe12a35a0038dc0b4cfa40378b96",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_5a14ef979817d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6586234-08a2-446c-b9e2-f5c8a7f3a2b1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_74fe921a5745b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18804424-ec36-4120-80ae-31b297d026d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
