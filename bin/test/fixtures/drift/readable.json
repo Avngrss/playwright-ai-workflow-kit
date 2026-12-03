@@ -93,8 +93,8 @@
     },
     {
       "name": "a sign-in redirect and a token are masked",
-      "ts": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyIn0.c2lnbmF0dXJlLWhlcmU",
-      "python": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyIn0.c2lnbmF0dXJlLWhlcmU",
+      "ts": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and {{made-up-jwt}}",
+      "python": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and {{made-up-jwt}}",
       "readable": "The page's request /api/orders answered 401 after https://shop.test/callback?code=***&state=*** — Authorization: Bearer [token] and [token]"
     },
     {

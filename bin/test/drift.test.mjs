@@ -16,7 +16,12 @@ import { pathToFileURL } from "node:url";
 import { KIT, PACK, pythonHome, pytestVenv } from "./python-home.mjs";
 
 const FIXTURES = path.join(KIT, "bin", "test", "fixtures", "drift");
-const readable = JSON.parse(fs.readFileSync(path.join(FIXTURES, "readable.json"), "utf8")).cases;
+// A made-up session token ({"alg":"HS256"}.{"sub":"manager"}.signature-here), built at run time: the case files hold
+// only {{made-up-jwt}}, so no token-shaped string sits in the repository for secret scanners.
+const b64 = (text) => Buffer.from(text).toString("base64url");
+export const MADE_UP_JWT = [b64(JSON.stringify({ alg: "HS256" })), b64(JSON.stringify({ sub: "manager" })), b64("signature-here")].join(".");
+const withToken = (text) => text.replaceAll("{{made-up-jwt}}", MADE_UP_JWT);
+const readable = JSON.parse(withToken(fs.readFileSync(path.join(FIXTURES, "readable.json"), "utf8"))).cases;
 const causes = JSON.parse(fs.readFileSync(path.join(FIXTURES, "causes.json"), "utf8")).cases;
 const vocabulary = JSON.parse(fs.readFileSync(path.join(KIT, "scripts", "report", "causes.json"), "utf8"));
 const verdictOf = (label) => vocabulary.causes.find((cause) => cause.label === label)?.verdict;

@@ -1,3 +1,6 @@
 # False positives of the secret scan in the kit's own history (the kit's repository only; never copied to a project).
 # A made-up token ({"alg":"HS256"}.{"sub":"manager@shop"}.signature-here) in the masking test; the test now builds it at run time.
 b6470ea7a94ccb4fec7a2d105a6c20b3e2b58d78:bin/test/python/report_units_test.py:jwt:16
+# The same kind of made-up token ({"alg":"HS256"}.{"sub":"manager"}.signature-here) in the drift guard's cases; now {{made-up-jwt}}.
+5a0e4283bcfec858eb09a1651ed0b0fd775f2007:bin/test/fixtures/drift/readable.json:jwt:96
+5a0e4283bcfec858eb09a1651ed0b0fd775f2007:bin/test/fixtures/drift/readable.json:jwt:97
