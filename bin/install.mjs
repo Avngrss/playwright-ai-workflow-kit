@@ -9,8 +9,8 @@
  *   <git URL>         clone that repository here first, then the kit into its --dir (qa by default)
  *   --dir <folder>    the folder inside a cloned repository
  *   --agent <list>    claude, cursor, copilot, several (claude,copilot) or all
- *   --language <ts|python>   the tests' language — TypeScript (the default) or Python (its pack: packs/python/,
- *                     filled in by parts); recorded as package.json kit.language
+ *   --language <ts|python>   the tests' language — TypeScript (the default) or Python (its pack: packs/python/;
+ *                     needs Python 3.11+, npm install builds .venv); recorded as package.json kit.language
  *   --ci <name>       github, gitlab or none — the default from the repository's remote (none without one); written
  *                     at the repository's root with the paths to the kit's folder, never over a file that is there
  *   --yes             no questions — the defaults for what is not given (also when there is no terminal to ask in)
@@ -236,11 +236,11 @@ async function main(argv) {
   if (call.install) {
     // Another language's package.json lost the TypeScript packages its lock still names: npm install writes the lock again.
     const install = language === "ts" ? "ci" : "install";
-    say(`Installing (npm ${install}${language === "ts" ? ", then Chromium" : ""}) …`);
+    say(`Installing (npm ${install}, then ${language === "ts" ? "" : "the tests' .venv and "}Chromium) …`);
     if (npm([install], target).status !== 0) stop(`npm ${install} failed in ${place} — run it there yourself, then npm run env:prepare`);
     say(`✓ npm ${install}`);
     if (npm(["run", "env:prepare"], target).status !== 0) stop(`npm run env:prepare failed in ${place}`);
-  } else say(`- not installed (--no-install): in ${place} run npm ci, then npm run env:prepare`);
+  } else say(`- not installed (--no-install): in ${place} run npm ${language === "ts" ? "ci" : "install"}, then npm run env:prepare`);
 
   say(`\nDone. Next, in ${place}:`);
   agents.forEach((id, index) => say(`  ${index + 1}. ${OPEN[id]}`));

@@ -1,6 +1,6 @@
 # Playwright AI Workflow Kit
 
-A Playwright + TypeScript test project you build with an AI agent. The agent plans tests from your cases, writes
+A Playwright test project — in TypeScript or Python — you build with an AI agent. The agent plans tests from your cases, writes
 them and proves they work; the kit's rules, scripts and checks keep its work reviewable. It ships with no
 application tests — only the machinery around them.
 
@@ -58,6 +58,18 @@ Then:
 Each step, what the installer may say, the TMS through MCP: [Getting started](docs/getting-started.md). The kit's
 newest version later: `npx github:Avngrss/playwright-ai-workflow-kit --update` in the same folder.
 
+## Test language
+
+| | TypeScript (default) | Python |
+|---|---|---|
+| Choose | the installer asks; `--language ts` | `--language python`, or `npm run kit:use -- python` before the first test |
+| Runs on | Playwright Test | pytest with pytest-playwright and the kit's plugin |
+| Needs | Node 22+ | Node 22+ and Python 3.11+ — `npm install` builds the tests' `.venv` |
+| Type check in `qa:gate` | `tsc` | pyright |
+
+The map, the plans, the agents' rules, the npm scripts, the gate and the report are the same; the tests, Page
+Objects and fixtures are written in the chosen language. The Python pack: [`packs/`](packs/README.md).
+
 ## Where everything is
 
 | Path | What | Who edits it |
@@ -68,12 +80,12 @@ newest version later: `npx github:Avngrss/playwright-ai-workflow-kit --update` i
 | `specs/<app>/<area>/<feature>/<feature>.md` | a feature's plan; an E2E journey's: `specs/e2e/<app>/<area>/` | the agent (`/plan`), you confirm |
 | `tests/<api\|ui\|e2e>/<app>/…` | the tests; `tests/smoke/` holds the sign-in smoke | the agent (`/implement`) |
 | `src/pages/<app>/`, `src/api/clients/<app>/`, `src/data/…/<app>/`, `src/fixtures/<app>/` | the app's Page Objects, API clients, test data, fixtures | the agent |
-| `src/setup/`, `src/reporting/`, `src/fixtures/*.ts`, `scripts/` | the kit's own machinery: sign-in, report, gate, verify | only on your request |
+| `src/setup/`, `src/reporting/`, `src/fixtures/` (the shared files), `scripts/` | the kit's own machinery: sign-in, report, gate, verify | only on your request |
 | `.env` (`.env.example` lists the names) | addresses and test accounts — git-ignored | you, with `npm run env:prepare` |
 | `state/` | saved sign-in sessions — git-ignored | the tests |
 | `reports/`, `test-results/` | the last run: `run-summary.md`, `test-result.md`, the Allure report | the runs |
 | `docs/` | this documentation | — |
-| `bin/`, `ci/gitlab/` | the installer and its tests; GitLab's CI template | — |
+| `bin/`, `ci/gitlab/`, `packs/` | the installer and its tests; GitLab's CI template; the Python pack — the kit's own, never in a test home | — |
 
 ## How it works
 
@@ -124,19 +136,19 @@ A run's summary ends with the command it needs next. Which command when: [Workfl
 |---|---|
 | `npm run verify -- <app> <spec>` | the gate, each new check proven able to fail, one run, one block of results |
 | `npm test` · `npm run test:app -- <app>` | every test · one app's |
-| `npm run qa:gate` | the conventions, then `tsc` — before every commit |
+| `npm run qa:gate` | the conventions, then the type check — before every commit |
 | `npm run allure:open` | the report |
 | `npm run env:prepare` | `.env` names and addresses — you type the secrets |
 | `npm run agents:use -- <ai>` | which AI this folder works with |
-| `npm run kit:use -- python` | the tests' language (TypeScript by default; `packs/python/` is a skeleton for now) — before the first test |
+| `npm run kit:use -- python` | the tests' language (TypeScript by default) — before the first test |
 
 Every script: `npm run help`.
 
 ## CI
 
 The installer writes GitHub's or GitLab's workflow: the gate, a secret scan, then smoke, regression, visual,
-cross-browser and responsive jobs with the report; on GitHub the tests run in the Playwright image, so no browser
-is downloaded. Before the first green run, CI needs the map's `.env` names as variables and secrets:
+cross-browser and responsive jobs with the report; on GitHub the TypeScript tests run in the Playwright image, so
+no browser is downloaded (a Python home: Python beside Node, its browsers installed by the pack, `.venv` cached). Before the first green run, CI needs the map's `.env` names as variables and secrets:
 [Getting started §6](docs/getting-started.md#6-ci).
 
 ## Documentation

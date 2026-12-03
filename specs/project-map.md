@@ -67,16 +67,16 @@ tests can neither read nor make"). Not a list to fill in advance.
 
 What the app does on its own on any page — overlays that pop up (a promotion pop-up, a cookie banner,
 "what's new", "session expired"), the sign that a page has finished loading, and the attribute it marks
-its elements for tests with (`test id:`, only when it is not `data-testid`; `getByTestId` reads it). The
-kit's skills record them here when they meet them; `src/setup/app-wide.ts` closes the overlays on every page
-and Page Objects wait for `appReady(page)` after navigating. Specs and Page Objects never handle them.
+its elements for tests with (`test id:`, only when it is not `data-testid`; the test-id locator reads it). The
+kit's skills record them here when they meet them; the kit's app-wide setup (`src/setup/`) closes the overlays on
+every page and Page Objects wait for the ready sign after navigating. Specs and Page Objects never handle them.
 Never a toast here: a toast after an action is the app's answer to it — tests check it
-(`toastWith`), and a line here would close it before they could. One block per app, starting with
+(the shared toast check), and a line here would close it before they could. One block per app, starting with
 `platform: <app>`.
 
 Two optional lines set the time zone and language the app's browser runs in — dates, weeks, months and
 numbers on screen follow them, and the expected texts are formatted the same way
-(`src/assertions/shared/display.ts`): `timezone: <IANA zone>` and `locale: <BCP 47 tag>`, written when the
+(the shared display helpers in `src/assertions/shared/`): `timezone: <IANA zone>` and `locale: <BCP 47 tag>`, written when the
 app clearly serves one region. Without them **UTC** and **en-US** — the same on every machine and on CI.
 
 ```app-wide
@@ -91,7 +91,7 @@ app clearly serves one region. Without them **UTC** and **en-US** — the same o
 
 ## Playwright projects
 
-Built by `playwright.config.ts` from §Apps and services — nothing to write here:
+Built by the kit's runner settings from §Apps and services — nothing to write here:
 
 - per app, from the first app on: `smoke:<app>` (runs first; the app's others depend on it),
   `api:<app>`, `ui:<app>`, `e2e:<app>`, each taking only `tests/<layer>/<app>/` and waiting only for
@@ -103,7 +103,7 @@ Built by `playwright.config.ts` from §Apps and services — nothing to write he
 
 "Is the stand alive, and does each feature work at all?" — two parts, never stretched by roles:
 
-- **Sign-in** — the template's `tests/smoke/sign-in.smoke.spec.ts` (never edited; skipped until
+- **Sign-in** — the template's sign-in smoke in `tests/smoke/` (never edited; skipped until
   login is set up), per app: the first account signs in to the web app, the API accepts its
   session, a signed-out visitor is sent to sign in (an app open to visitors: on its `members only:`
   page). A public app (`ui: none` + `api: none`): one test, "The web app opens". Every other test of
@@ -111,13 +111,13 @@ Built by `playwright.config.ts` from §Apps and services — nothing to write he
 - **Features** — at most one test per feature, under the app's first account (a public app: signed
   out), tagged `@smoke` besides `@regression` (`plans.md` §Smoke). They run with `npm run test:smoke`
   and in the regression, in their own layer — a red one never stops the other tests. The list:
-  `npx playwright test --list --grep @smoke`.
+  `npm run test:smoke -- --list`.
 
 ## Test cases (TMS)
 
 Where the manual test cases live, so a test written from a case links back to it. TMS-neutral:
-each test carries the **full URL** of its case — `annotation: tms(<case id>)`, one per case when cases
-were merged, with `const tms = caseLinks(<folder>)` once per spec (the app's `test.ts`) — and the report
+each test carries the **full URL** of its case — `tms(<case id>)` in its annotation, one per case when cases
+were merged, with `tms` made once per spec from the case folder (the app's case links) — and the report
 shows it as a link. The URL is built from the app's template below (`{folder}`, `{id}`), never spelled
 in a spec.
 **Filled by the kit's skills, not by hand:** `tms` and an app's `case link` — from the first case

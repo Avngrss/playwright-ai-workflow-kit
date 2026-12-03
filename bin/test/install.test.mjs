@@ -120,6 +120,23 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.match(typecheck.stderr, /pyright is not installed — npm install/);
 });
 
+test("kit:use -- python in a TypeScript home with no tests of its own: the Python pack in, the TypeScript one out, a changed file kept", (t) => {
+  const dir = tempFolder(t);
+  assert.equal(install(dir, ".", "--agent", "cursor", "--ci", "none").status, 0);
+  fs.appendFileSync(path.join(dir, "src", "setup", "platforms.ts"), "\n// ours\n");
+  const use = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), "python", "--from", KIT], { cwd: dir, encoding: "utf8" });
+  assert.equal(use.status, 0, use.stderr || use.stdout);
+  assert.match(use.stdout, /this test home is python now/);
+  assert.match(use.stdout, /! src\/setup\/platforms\.ts — yours, changed: left as it is/);
+  assert.match(use.stdout, /Next: npm install/);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  assert.deepEqual([pkg.kit.language, pkg.devDependencies["@playwright/test"], Boolean(pkg.devDependencies.pyright)], ["python", undefined, true]);
+  assert.ok(!fs.existsSync(path.join(dir, "playwright.config.ts")) && fs.existsSync(path.join(dir, "conftest.py")));
+  assert.ok(fs.readFileSync(path.join(dir, ".cursor", "rules", "specs.mdc"), "utf8").includes("_test.py"), "the agents' copies in Python words");
+  const again = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), "python", "--from", KIT], { cwd: dir, encoding: "utf8" });
+  assert.match(again.stdout, /python already — nothing to do/);
+});
+
 test("kit:use refuses in a test home that has tests of its own", (t) => {
   const dir = tempFolder(t);
   assert.equal(install(dir, ".", "--agent", "claude", "--ci", "none").status, 0);

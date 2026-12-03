@@ -27,9 +27,10 @@ test("a selection reads as the plugin's projects, tags and exclusions the npm sc
 });
 
 test("the person's Playwright options are said in pytest's words; the rest pass as typed", () => {
-  const typed = translateExtra(["--retries=0", "-j", "2", "-g", "menu", "--grep-invert=@wip", "--project=ui:shop", "tests/ui/shop/a/b/b_ui_test.py:12", "--headed", "-x", "--no-deps"]);
+  const typed = translateExtra(["--retries=0", "-j", "2", "-g", "menu", "--grep-invert=@wip", "--project=ui:shop", "tests/ui/shop/a/b/b_ui_test.py:12", "--headed", "-x", "--no-deps", "--repeat-each", "3"]);
   assert.deepEqual([typed.retries, typed.workers, typed.noDeps, typed.locations], [0, "2", true, ["tests/ui/shop/a/b/b_ui_test.py:12"]]);
-  assert.deepEqual(typed.args, ["--aqa-tags=menu", "--aqa-exclude=@wip", "--aqa-project=ui:shop", "--headed", "-x"]);
+  assert.deepEqual(typed.args, ["--aqa-tags=menu", "--aqa-exclude=@wip", "--aqa-project=ui:shop", "--headed", "-x", "--count=3"]);
+  assert.deepEqual(translateExtra(["--repeat-each=5"]).args, ["--count=5"]);
 });
 
 test("a run touching more than the smoke is two sessions: the apps' sign-in smoke, then the rest without it", () => {
@@ -151,4 +152,23 @@ test("a pytest session writes the run summary the contract names: results[] for 
   assert.match(markdown, /## Possible bug — retest by hand \(1\)\n- \*\*A cart counts its items\*\* — check did not match — step "Add two items and verify the count"/);
   assert.match(markdown, /## Unstable — passed on a retry \(1\)\n- \*\*A cart keeps its items\*\* — first try: check did not match/);
   assert.match(markdown, /\*\*Next — tell the agent in this test home: triage the run reports\/run-summary\.json\*\*\n$/);
+});
+
+test("--repeat-each N runs the test N times in one session, each a row of the run summary (pytest-repeat)", { timeout: 600_000 }, (t) => {
+  const python = pythonCommand(PACK);
+  if (!python) return t.skip("no Python on this machine (set AQA_PYTHON)");
+  const venv = pytestVenv(python);
+  if (!venv.python) return t.skip(venv.why);
+  const dir = pythonHome("kit-python-repeat-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const spec = "tests/ui/shop/orders/cart/cart_ui_test.py";
+  fs.mkdirSync(path.join(dir, path.dirname(spec)), { recursive: true });
+  fs.writeFileSync(path.join(dir, spec), 'from src.fixtures.test import step, test\n\n\n@test("A cart shows its total", tag="@regression")\ndef test_total():\n    with step("Open the cart"):\n        assert 1 + 1 == 2, "The sum"\n');
+  const typed = translateExtra([`${spec}:4`, "--repeat-each", "3", "--retries=0"]);
+  const args = [`--aqa-retries=${typed.retries}`, ...typed.locations.map((at) => at.replace(/:\d+$/, "")), ...typed.locations.map((at) => `--aqa-at=${at}`), ...typed.args, "-q"];
+  const done = spawnSync(venv.python, ["-m", "pytest", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1", AQA_RUN_ID: "", AQA_SECOND_PASS: "" } });
+  assert.equal(done.status, 0, `${done.stdout}\n${done.stderr}`);
+  const { results } = JSON.parse(fs.readFileSync(path.join(dir, "reports", "run-summary.json"), "utf8"));
+  assert.deepEqual(results.map(({ title, status, line }) => [title, status, line]), Array(3).fill(["A cart shows its total", "passed", 4]));
+  assert.equal(new Set(results.map(({ id }) => id)).size, 3, "each repeat its own row");
 });

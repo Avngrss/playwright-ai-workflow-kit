@@ -1,7 +1,7 @@
 name: Kit Tests
 
-# The kit's own tests (npm run kit:test — bin/test/): the installer and, later, its update. This workflow stays in
-# the kit's repository; a project gets playwright.yml from the installer, never this file.
+# The kit's own tests (npm run kit:test — bin/test/): the installer, its update, the core and both language packs.
+# This workflow stays in the kit's repository; a project gets playwright.yml from the installer, never this file.
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
   kit:
     name: Kit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,9 +23,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The Python pack's tests (bin/test/python-*.test.mjs) build a venv of their own and run pytest; without a
+      # Python they would skip.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - name: Install dependencies
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      # Chromium for the Python pack's sign-in app test (bin/test/python/sign_in_app_test.py): its Playwright is the
+      # Node one's minor, so the same build.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
       - name: Run the kit's tests
         run: npm run kit:test

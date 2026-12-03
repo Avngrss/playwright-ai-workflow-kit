@@ -4,7 +4,7 @@ From install to the first plan. The everyday path after that: [Workflow](workflo
 
 ## Before you start
 
-- Node 22+ and git.
+- Node 22+ and git; for tests in Python also Python 3.11+.
 - Claude Code, Cursor or GitHub Copilot (VS Code or Copilot CLI).
 - A test environment of the app (dev or QA) and a **test account** for it — not your own; sign in with it by hand
   once first.
@@ -15,11 +15,14 @@ From install to the first plan. The everyday path after that: [Workflow](workflo
 In your project's folder:
 
 ```bash
-npx github:Avngrss/playwright-ai-workflow-kit
+npx github:Avngrss/playwright-ai-workflow-kit                     # tests in TypeScript
+npx github:Avngrss/playwright-ai-workflow-kit --language python   # tests in Python (pytest)
 ```
 
-It asks where (`qa` by default), which AI and which CI, copies the kit, writes the CI, runs `npm ci` (Chromium
-too) and creates `.env`. `--help` lists the flags (`--agent`, `--ci`, `--language ts|python`, `--yes` …). When it stops, nothing was written:
+It asks where (`qa` by default), which AI, which CI and — without `--language` — which language, copies the kit,
+writes the CI, runs `npm ci` (Chromium too; Python: `npm install`, which also builds the tests' `.venv`) and creates
+`.env`. `--help` lists the flags (`--agent`, `--ci`, `--language ts|python`, `--yes` …). When it stops, nothing was
+written:
 
 | It says | Do |
 |---|---|
@@ -27,9 +30,11 @@ too) and creates `.env`. `--help` lists the flags (`--agent`, `--ci`, `--languag
 | `could not fetch the kit` | check the network or proxy for github.com, then run it again |
 | `npm ci failed` | the kit is copied: run `npm ci` and `npm run env:prepare` in its folder |
 | `.gitlab-ci.yml is there already — add to it:` | paste the printed `include:` lines into it |
+| `Python 3.11+ not found` | install it as the line says, then `npm install` in the kit's folder |
 
 A repository made with **Use this template** instead: `npm install`, `npm run env:prepare`,
-`npm run agents:use -- claude` (or `cursor`, `copilot`, several).
+`npm run agents:use -- claude` (or `cursor`, `copilot`, several); for Python, before the first test,
+`npm run kit:use -- python`, then `npm install`.
 
 The browser: `npm ci` installs the Chromium of this Playwright version once, into Playwright's usual folder; a
 later `npm ci` with the same Playwright finds it and downloads nothing.
@@ -76,7 +81,7 @@ sign-in is reported with what the team must provide. Details: [Sign-in](auth-str
 ## 4. Check
 
 ```bash
-npm run qa:gate      # the conventions, then tsc
+npm run qa:gate      # the conventions, then the type check (tsc or pyright)
 npm run test:smoke   # the app opens and its first account signs in
 ```
 

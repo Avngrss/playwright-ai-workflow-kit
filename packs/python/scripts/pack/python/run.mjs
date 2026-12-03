@@ -60,7 +60,8 @@ const valueOf = (args, at, name) => (args[at].includes("=") ? args[at].slice(nam
 
 /**
  * The person's own options, as typed for Playwright, in pytest's words: `--retries`, `--workers` / `-j`, `--grep` / `-g`,
- * `--grep-invert`, `--project`, `--list`, `--update-snapshots` / `-u`, `<spec>:<line>`; `--no-deps` drops the smoke's first session. The rest
+ * `--grep-invert`, `--project`, `--list`, `--update-snapshots` / `-u`, `--repeat-each` (pytest-repeat's `--count`), `<spec>:<line>`;
+ * `--no-deps` drops the smoke's first session. The rest
  * (pytest's own: `-x`, `--headed`, `-k`, a spec path) pass as they are.
  */
 export function translateExtra(extra = []) {
@@ -80,6 +81,7 @@ export function translateExtra(extra = []) {
     else if (arg === "-g") out.args.push(`--aqa-tags=${value("-g")}`);
     else if (takes("--grep-invert")) out.args.push(`--aqa-exclude=${value("--grep-invert")}`);
     else if (takes("--project")) out.args.push(`--aqa-project=${value("--project")}`);
+    else if (takes("--repeat-each")) out.args.push(`--count=${value("--repeat-each")}`);
     else if (arg === "--no-deps") out.noDeps = true;
     else if (arg === "--list") out.list = true;
     // Playwright's bare flag means "changed"; said with its value, so pytest never reads the next argument as one.

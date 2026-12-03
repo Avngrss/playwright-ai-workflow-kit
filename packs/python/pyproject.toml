@@ -16,6 +16,8 @@ dev = [
   "allure-pytest>=2.16,<2.17",
   "pytest-xdist>=3.6",
   "pytest-rerunfailures>=15.0",
+  # `--repeat-each N` (a suspected flaky test confirmed before its fix): the run says it as pytest-repeat's --count.
+  "pytest-repeat>=0.9.3",
   "pydantic>=2.9",
   # The visual checkpoint (src/reporting/visual.py) and the dates and numbers "as shown" (src/assertions/shared/display.py).
   "Pillow>=10.4",
