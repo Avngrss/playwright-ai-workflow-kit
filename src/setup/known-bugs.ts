@@ -46,6 +46,13 @@ export function knownBugs(): KnownBug[] {
   }));
 }
 
+/** A ticket's address from the file's `ticket link:` line (`https://tracker.example/issue/{id}`); none without one or a tracker. */
+export function ticketUrl(ticket: string): string | undefined {
+  if (!fs.existsSync(KNOWN_BUGS_FILE)) return undefined;
+  const link = /^- ticket link:\s*(\S+)/m.exec(fs.readFileSync(KNOWN_BUGS_FILE, "utf8"))?.[1];
+  return link?.includes("{id}") ? link.replace("{id}", ticket) : undefined;
+}
+
 /** The known bug a test is marked with — its row names the test (its title or its case id) and its layer. */
 export function knownBugOf(title: string, layer: string): KnownBug | undefined {
   return knownBugs().find((bug) => bug.layer === layer && (title === bug.test || title.startsWith(`${bug.test} · `)));

@@ -5,13 +5,29 @@ import { pathToFileURL } from "node:url";
 import AllureReporter from "allure-playwright";
 import type { FullConfig, Suite, TestCase, TestError, TestResult, TestStep } from "@playwright/test/reporter";
 import { safeLogger } from "../logging/safe-logger.helper";
-import type { KnownBug } from "../setup/known-bugs";
+import { ticketUrl, type KnownBug } from "../setup/known-bugs";
 import { defaultPlatform } from "../setup/platforms";
 import { explainFailure, type Explained } from "./failure-cause";
-import { contractFinding, planOf, screenFinding, type ContractFinding, type ScreenFinding } from "./product-change";
+import { contractFinding, openDialog, planOf, rewordedInProduct, screenFinding, type ContractFinding, type ScreenFinding } from "./product-change";
 import { headline, maskSecrets, missedLocator, readableMessage, readableTrace } from "./readable-error";
 import { reportLabels } from "./report-tree";
-import { afterSecondPass, resultFacts, runSummary, summaryResults, type ResultFacts, type RunEntry, type SummaryData, type SummaryError, type SummaryResult } from "./run-summary";
+import {
+  afterSecondPass,
+  areaOf,
+  holdToProduct,
+  mergesLine,
+  productRef,
+  resultFacts,
+  runSummary,
+  summaryResults,
+  type ProductSince,
+  type ResultFacts,
+  type RunEntry,
+  type SummaryData,
+  type SummaryError,
+  type SummaryResult,
+} from "./run-summary";
+import { whatChangedOf, type WhatChanged } from "./what-changed";
 
 /** What the test's run left about its failure (pages.fixture.ts) and what the test says about itself. */
 interface Context {
@@ -28,6 +44,8 @@ interface Context {
   /** What the product's own contract and page say about the failure (product-change.ts). */
   contract?: ContractFinding;
   screen?: ScreenFinding;
+  /** What moved under the test since its app's last green run — a run that looked at the product only (what-changed.ts). */
+  changed?: WhatChanged;
 }
 
 /** The test list's part the reporter reads (scripts/pack/contracts.md §Test list). */
@@ -81,6 +99,7 @@ function readable(error: TestError, context: Context): { error: TestError; expla
     unproven: context.unproven,
     contract: context.contract,
     screen: context.screen,
+    changed: context.changed,
   });
   const checkByHand = explained.cause === "stand data" && ownCheck ? ownCheck : explained.checkByHand;
   const cause = explained.cause.startsWith("known bug") && bug ? `${explained.cause} ${bug.ticket}` : explained.cause;
@@ -101,7 +120,28 @@ function readable(error: TestError, context: Context): { error: TestError; expla
 async function productChange(error: TestError, app: string, result: TestResult): Promise<Pick<Context, "contract" | "screen">> {
   const message = readableMessage(error.message ?? "");
   const errorContext = result.attachments.find(({ name }) => name === "error-context")?.path;
-  return { contract: await contractFinding(app, message), screen: screenFinding(message, errorContext) };
+  return { contract: await contractFinding(app, message), screen: screenFinding(message, errorContext) ?? rewordedInProduct(message, app) };
+}
+
+/** reports/product-since.json as AQA_PRODUCT_SINCE names it — only a run that looked at the product (test:regression). */
+function productSince(): ProductSince | undefined {
+  const file = process.env.AQA_PRODUCT_SINCE;
+  try {
+    return file ? (JSON.parse(fs.readFileSync(file, "utf8")) as ProductSince) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The line a failure's report gets under its cause from the product's merges: a dialog seen while waiting, the merges near it, or none there. */
+function productLine(near: ReturnType<typeof holdToProduct>, since?: string): string | undefined {
+  if (near.productChange) {
+    const tickets = near.productChange.tickets.length ? `: ${near.productChange.tickets.join(", ")}` : "";
+    return `The product probably changed${tickets} — a dialog${near.productChange.dialog ? ` "${near.productChange.dialog}"` : ""} was open while the test waited.`;
+  }
+  if (near.mergedNearby) return `Merged nearby since ${since ?? "the last green run"}: ${near.mergedNearby.join(", ")} — where to start looking, not the verdict.`;
+  if (near.productQuiet && since) return `Nothing merged near this test since ${since}.`;
+  return undefined;
 }
 
 /** The innermost test step that failed, as titled. */
@@ -157,7 +197,7 @@ interface Shown {
   status?: "failed" | "skipped";
   cause?: string;
   flaky?: boolean;
-  link?: { url: string; name: string };
+  links?: Array<{ url: string; name: string }>;
 }
 
 /**
@@ -223,7 +263,7 @@ export default class ReadableAllureReporter extends AllureReporter {
         if (shown.cause) result.labels.push({ name: "cause", value: shown.cause });
         if (shown.status) result.status = shown.status;
         if (shown.flaky) result.statusDetails = { ...result.statusDetails, flaky: true };
-        if (shown.link) result.links = [...(result.links ?? []), { ...shown.link, type: "issue" }];
+        if (shown.links?.length) result.links = [...(result.links ?? []), ...shown.links.map((link) => ({ ...link, type: "issue" }))];
         if (result.steps) {
           result.attachments ??= [];
           result.steps = withoutHookWrappers(result.steps, result.attachments);
@@ -280,9 +320,15 @@ export default class ReadableAllureReporter extends AllureReporter {
           ? { ...first, message: [first, ...rest].map((each) => readableMessage(each.message ?? "")).join("\n\n") }
           : first;
     const platform = (test.parent.project()?.metadata as { platform?: string } | undefined)?.platform;
-    const changed = error && !passed ? await productChange(error, platform ?? defaultPlatform(), result) : {};
+    const app = platform ?? defaultPlatform();
+    const plan = planOf(test.location.file, this.home);
+    const changed = error && !passed ? await productChange(error, app, result) : {};
+    // What moved under it since the last green run — searched by what the failure names (its readable text, the locator it waited for).
+    const raw = result.errors.map((each) => each.message ?? "").join("\n");
+    const moved = error && !passed ? await whatChangedOf({ home: this.home, app, file: test.location.file, plan, readable: readableMessage(error.message ?? ""), raw }) : undefined;
     const context: Context = {
       ...changed,
+      changed: moved,
       pageAtFailure: note("page-at-failure"),
       background: note("background-errors"),
       newTab: note("new-tab"),
@@ -295,11 +341,29 @@ export default class ReadableAllureReporter extends AllureReporter {
       unproven: Boolean(error && !passed) && uncommittedFiles().has(fileKey(test.location.file)),
     };
     const failure = error && (!passed || knownBug) ? readable(error, context) : undefined;
+    const links: Array<{ url: string; name: string }> = knownBug?.url ? [{ url: knownBug.url, name: knownBug.ticket }] : [];
     if (failure) {
       const { explained, checkByHand } = failure;
       // The locator an "element not found" missed — the run summary names it once for every test that missed it.
       const locator = explained.cause === "element not found" ? missedLocator(result.errors.map((each) => each.message ?? "").join("\n")) : undefined;
-      this.failures.set(test.id, { explained, checkByHand, step: context.step, ticket: knownBug?.ticket, plan: planOf(test.location.file, this.home), locator });
+      const errorContext = result.attachments.find(({ name }) => name === "error-context")?.path;
+      const entry = { explained, checkByHand, step: context.step, ticket: knownBug?.ticket, plan, locator, app, dialog: passed ? undefined : openDialog(errorContext), changed: moved };
+      this.failures.set(test.id, entry);
+      // The commit that changed what it checks, linked to its ticket (the tracker's address from specs/known-bugs.md).
+      const changedBy = moved?.product?.ticket;
+      const changedUrl = changedBy ? ticketUrl(changedBy) : undefined;
+      if (changedBy && changedUrl) links.push({ url: changedUrl, name: `${changedBy} — changed what it checks` });
+      // Without a change found under it (the test or the product where it failed): the product's merges near it, under its cause — context, each a link.
+      const product = passed || moved?.product || moved?.test ? undefined : this.product();
+      if (product) {
+        const near = holdToProduct({ ...entry, outcome: "unexpected", cause: explained.cause, file: test.location.file }, product.apps, this.home);
+        const line = productLine(near, product.apps[app]?.since);
+        if (line) failure.error = { ...failure.error, message: (failure.error.message ?? "").replace(/^(.*\nCause: [^\n]*)/, `$1\n${line}`) };
+        for (const ticket of near.productChange?.tickets ?? near.mergedNearby ?? []) {
+          const url = ticketUrl(ticket);
+          if (url) links.push({ url, name: `${ticket} — merged nearby` });
+        }
+      }
     }
     if (note("cleanup-failed")) this.leftovers.add(test.id);
     // A pass on a retry keeps the earlier try's cause: last-results must still show the test failed (flaky stays visible).
@@ -314,7 +378,7 @@ export default class ReadableAllureReporter extends AllureReporter {
         status: failure ? (failure.explained.cause === "known bug" ? "skipped" : "failed") : undefined,
         cause: failure?.explained.cause,
         flaky: passed && result.retry > 0 && !knownBug,
-        link: knownBug?.url ? { url: knownBug.url, name: knownBug.ticket } : undefined,
+        links,
       });
     }
     const errors = failure ? [failure.error] : [];
@@ -328,11 +392,45 @@ export default class ReadableAllureReporter extends AllureReporter {
    */
   private summaryOf(entries: RunEntry[]) {
     const firstPass = process.env.AQA_SECOND_PASS;
+    const product = this.product();
     if (firstPass && fs.existsSync(firstPass)) {
       const first = JSON.parse(fs.readFileSync(firstPass, "utf8")) as SummaryData & { results?: SummaryResult[]; errors?: SummaryError[] };
-      return { ...afterSecondPass(first, entries, this.home), firstResults: first.results ?? [], firstErrors: first.errors ?? [] };
+      return { ...afterSecondPass(first, entries, this.home, product), firstResults: first.results ?? [], firstErrors: first.errors ?? [] };
     }
-    return { ...runSummary(entries, this.startedAt, { home: this.home, runner: !!process.env.AQA_RUNNER }), firstResults: [], firstErrors: [] };
+    return { ...runSummary(entries, this.startedAt, { home: this.home, runner: !!process.env.AQA_RUNNER, product }), firstResults: [], firstErrors: [] };
+  }
+
+  private productRead = false;
+  private productCache?: ProductSince;
+
+  /** The product's merges this run looked at (AQA_PRODUCT_SINCE) — read once. */
+  private product(): ProductSince | undefined {
+    if (!this.productRead) [this.productCache, this.productRead] = [productSince(), true];
+    return this.productCache;
+  }
+
+  /**
+   * The product on the report's front page (Allure's Environment): per app its ref and the merges since the last green
+   * run — one short row per ticket. Only a run that looked at the product (test:regression).
+   */
+  private writeEnvironment(): void {
+    const apps = this.product()?.apps;
+    if (!apps || !Object.keys(apps).length) return;
+    const several = Object.keys(apps).length > 1;
+    // Java properties: a space, a colon or an equals sign in a key is escaped; values keep theirs.
+    const key = (words: string) => words.replace(/([ :=])/g, "\\$1");
+    const lines = Object.entries(apps).flatMap(([app, merges]) => {
+      const tickets = merges.keyed.map(({ key: ticket, paths }) => `${key(several ? `${app} ${ticket}` : ticket)}=${areaOf(paths) || "merged"}`);
+      const count = merges.keyed.length + merges.unkeyed.length ? `${merges.keyed.length} tickets${merges.unkeyed.length ? ` + ${merges.unkeyed.length}` : ""}` : "no changes";
+      return [
+        `${key(`Product${several ? ` ${app}` : ""}`)}=${productRef(merges)}`,
+        `${key(`Merged since${several ? ` (${app})` : ""}`)}=${merges.since}${merges.sinceGreen ? " (green)" : ""} · ${count}`,
+        ...(tickets.length > 12 ? [...tickets.slice(0, 12), `${key("More")}=+${tickets.length - 12}: ${mergesLine(merges)}`] : tickets),
+      ];
+    });
+    const results = path.join(this.home, "reports", "allure", "results");
+    fs.mkdirSync(results, { recursive: true });
+    fs.writeFileSync(path.join(results, "environment.properties"), `${lines.join("\n")}\n`);
   }
 
   /**
@@ -365,13 +463,14 @@ export default class ReadableAllureReporter extends AllureReporter {
       ...(this.failures.get(test.id) ?? {}),
     }));
     const summary = this.summaryOf(entries);
+    this.writeEnvironment();
     const facts = [...this.facts.values()];
     const results = summaryResults(facts, await this.endLines(facts), summary.firstResults);
     const reports = path.join(this.home, "reports");
     fs.mkdirSync(reports, { recursive: true });
     fs.writeFileSync(path.join(reports, "run-summary.md"), maskSecrets(summary.markdown));
     fs.writeFileSync(path.join(reports, "run-summary.json"), maskSecrets(JSON.stringify({ version: 1, ...summary.data, results, errors: [...summary.firstErrors, ...this.outside] }, null, 2)));
-    if (summary.data.tests.length || summary.data.slow.length || summary.data.leftovers.length) safeLogger.info(summary.text);
+    if (entries.length) safeLogger.info(summary.text);
 
     // A test marked with a known bug counts its failure as expected — when something else failed it,
     // the run still fails: Playwright lets a reporter's onEnd set the run's status.

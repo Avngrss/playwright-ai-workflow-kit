@@ -54,7 +54,40 @@ After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows th
 that does not load runs no test, so its tests have no `results[]` row. The summary is still written, and `errors[]` names
 the spec. verify reads a spoil whose test has no row and whose spec is named here as "not run — the spoiled spec does not load".
 
-`scripts/report/causes.json` is core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`) and a `verdict`. The verdicts are listed in report order. A pack maps its own error text to these causes and never adds a cause of its own.
+Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `sameLocator[]`, `next` · `nextPath`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `startedAt` · `finishedAt` | ISO time | the run's start and end (the header's minutes) |
+| `product` | `apps` of product-since.json, or absent | what the run looked at (test:regression): the header's ref and the merges line |
+| `tests[]` | | every test that failed or passed only on a retry or alone (`outcome` `flaky`) |
+| `tests[].app` · `plan` · `project` | string | its app, the plan it implements, the project it ran in |
+| `tests[].changed` | `moved` of §What moved, or absent | what moved under it — the source of its verdict |
+| `tests[].dialog` | string, or absent | a dialog open at the failure (its name, `""` unnamed) |
+| `tests[].mergedNearby` · `productQuiet` | string[] · boolean | merges near it (its plan's latest tickets first, then its area's words, three at most) — context, never a verdict; none for a cause with its own reason (the stand's data, a sign-in, a setting, a cleanup, the test's code, a known bug) · merges read, none near it |
+| `tests[].productChange` | `{ tickets, how: "dialog", dialog }` | it waited while a dialog was open: the product probably changed |
+| `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
+
+`counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats.
+
+## Verdicts: `scripts/report/causes.json`
+
+Core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`), its default `verdict` and,
+optionally, `moved`, `secondPass`, `notTheCheck`. The verdicts are listed in report order. A pack maps its own error text
+to these causes and never adds a cause of its own. The verdict is the cause's, unless what moved under the test (§What
+moved — a run that looked at the product) overrides it, by the cause's `moved`:
+
+| `moved` | the test changed | the product changed where it failed | searched, no change found |
+|---|---|---|---|
+| `check` (an element, a check, an answer, a request, a 5xx, a screenshot) | `movedVerdicts.test` | `movedVerdicts.product` | `movedVerdicts.nothingFound` |
+| `wait` (stand unavailable, out of time) | `movedVerdicts.test` | `movedVerdicts.product` | the cause's own |
+| `product` (API changed, screen changed) | `movedVerdicts.test` | the cause's own | the cause's own |
+| none | the cause's own | the cause's own | the cause's own |
+
+No look at the product (no `product source:` line, a run not through test:regression, nothing searchable) keeps the
+cause's own verdict: a check reads "Not explained by the run — the agent decides". A new or changed spec (not committed)
+missing an element reads "Not a bug — the test needs fixing" first. `secondPass` causes run again at the end alone
+(§Runs), at most `secondPassMax` tests.
 
 ## Product since: `reports/product-since.json`
 
@@ -76,17 +109,24 @@ read is left out; no app read → no file.
 
 What moved under a red test since its app's last green run, for the pack's reporter to read the failure by. The pack
 takes the **needles** out of its own error text — `{ texts, testIds, apiPaths }`: quoted texts, test ids and API paths
-the failure names — core searches them (`searchNeedles`: at most `MAX_NEEDLES`, each `git log -S` with a timeout).
+the failure names (TS `src/reporting/what-changed.ts` `needlesOf`, Python `what_changed.py` `needles_of`: from the
+readable message's Element / Expected / Received lines and the raw call log's "waiting for" line; the drift guard holds
+both to the same needles) — core searches them (`searchNeedles`: at most `MAX_NEEDLES`, each `git log -S` with a
+timeout). Only with `AQA_PRODUCT_SINCE` set; otherwise the pack does not call core.
 
 | Call | |
 |---|---|
 | `whatMoved({ home, file, plan, imports, needles, sources, since })` | one test; `file` · `plan` · `imports` as the test list's `files[]` gives them |
 | `whatMovedOfRun(home, tests)` | `tests` = `[{ id, app, file, plan, imports, needles }]` → `[{ id, moved }]`, `moved` null for an app `product-since.json` lacks |
-| `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node) |
+| `withSpecFacts(home, tests)` | fills a test's absent `imports` / `plan` from the active pack's test list |
+| `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node; `withSpecFacts` first) |
 
 `moved` = `{ since, sources: [names], test, product, searched }`: `test` `{ commit, local, files }` — the spec, its plan or an
 import changed (`local`: not committed) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
 newest commit that added or removed a needle, test files left out — or null; `searched` false when no needle was given.
+The pack puts `moved` on the failure (its verdict, §Verdicts) and its run summary row (`tests[].changed`). Its Allure
+report gets `environment.properties` (each app's ref and merges since the last green run) and, per failure, a link to the
+changing commit's ticket or to the merged-nearby tickets (specs/known-bugs.md `ticket link:`; none without a tracker).
 
 ## The gate: `pack.gateRules`, `pack.sourceGroups()`, `pack.layout`
 
@@ -109,7 +149,8 @@ test, index, scenario, written }`. `index` is the test's place in its file's `te
 
 Every npm test script goes through `scripts/run-tests.mjs` (and `auth:sign-in` through `scripts/auth.mjs`), which says
 what to run as a selection and leaves the runner's options to the pack. The second pass (which failures, the merge,
-the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass`, and the causes verify
+the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass` (the first `secondPassMax` red tests; passed
+alone → leaves the last failures, `dropFromLastFailed`), and the causes verify
 never reads as the check are `notTheCheck`.
 
 | Member | What core asks |

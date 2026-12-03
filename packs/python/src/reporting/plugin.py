@@ -48,11 +48,12 @@ from src.reporting import projects, tags
 from src.reporting.allure_post import ReadableFirst, rewrite_results
 from src.reporting.failure_cause import FailureFacts, explain_failure
 from src.reporting.notes import attach_artifact, first_note, keep_report, notes_of, reset
-from src.reporting.product_change import contract_finding, error_context, plan_of, screen_finding
+from src.reporting.product_change import contract_finding, error_context, open_dialog, plan_of, reworded_in_product, screen_finding
 from src.reporting.readable_error import headline, mask_secrets, missed_locator, readable_message
 from src.reporting.report_tree import report_labels
 from src.reporting.tms import url_of
-from src.reporting.run_summary import after_second_pass, rendered, run_summary, summary_results
+from src.reporting.run_summary import after_second_pass, hold_to_product, rendered, run_summary, summary_results
+from src.reporting.what_changed import what_changed_of
 from src.reporting.steps import TestTimeout, begin, current, end, restore_timeouts
 from src.reporting.visual import MODES as SNAPSHOT_MODES
 
@@ -471,15 +472,32 @@ def _aria_of(raw: str) -> str | None:
     return parts[1] if len(parts) > 1 else None
 
 
-def _product_change(item: pytest.Item, details: str, raw: str) -> dict[str, Any]:
-    """Whether the product changed rather than broke: its contract and its page at the failure (product_change.py) —
-    the page's snapshot the `page` fixture kept as the error context, else the one under the failed check."""
+def _app_of(item: pytest.Item) -> str:
     from src.setup.platforms import default_platform
 
     project = project_of(item)
-    app = projects.app_of(project) if project else default_platform()
+    return projects.app_of(project) if project else default_platform()
+
+
+# What moved under a red test, read once per test (its failure is read at the call and again at the teardown).
+MOVED = pytest.StashKey[dict[str, Any] | None]()
+
+
+def _product_change(item: pytest.Item, details: str, raw: str) -> dict[str, Any]:
+    """Whether the product changed rather than broke: its contract and its page at the failure (product_change.py) —
+    the page's snapshot the `page` fixture kept as the error context, else the one under the failed check; a dialog
+    open on it; and what moved under the test since its app's last green run (what_changed.py, a regression run)."""
+    app = _app_of(item)
     context = first_note(item, "error-context") or error_context(_aria_of(raw))
-    return {"contract": contract_finding(app, details), "screen": screen_finding(details, context)}
+    if MOVED not in item.stash:
+        file = _rel(item.path)
+        item.stash[MOVED] = what_changed_of(HOME, app, file, plan_of(file, HOME), details, raw)
+    return {
+        "contract": contract_finding(app, details),
+        "screen": screen_finding(details, context) or reworded_in_product(details, app),
+        "dialog": open_dialog(context),
+        "changed": item.stash[MOVED],
+    }
 
 
 def _failure(
@@ -512,11 +530,16 @@ def _failure(
             unproven=unproven,
             contract=changed.get("contract"),
             screen=changed.get("screen"),
+            changed=changed.get("changed"),
         )
     )
     check_by_hand = own_check.strip() if explained.cause == "stand data" and own_check.strip() else explained.check_by_hand
     cause = f"{explained.cause} {bug['ticket']}" if bug and explained.cause.startswith("known bug") else explained.cause
-    parts = [f"{explained.verdict}\nCause: {cause}"]
+    app = _app_of(item)
+    file = _rel(item.path)
+    moved = changed.get("changed") or {}
+    links, line = _product_links(explained.cause, app, file, changed.get("dialog"), moved, passed)
+    parts = [f"{explained.verdict}\nCause: {cause}" + (f"\n{line}" if line else "")]
     if explained.note:
         parts.append(explained.note)
     parts.append(details)
@@ -544,7 +567,53 @@ def _failure(
         "bugUrl": bug.get("url") if bug else None,
         "frameLine": frame_line,
         "locator": missed_locator(raw) if explained.cause == "element not found" else None,
+        "app": app,
+        "dialog": None if passed else changed.get("dialog"),
+        "changed": changed.get("changed"),
+        "links": links,
     }
+
+
+def product_since() -> dict[str, Any] | None:
+    """reports/product-since.json as AQA_PRODUCT_SINCE names it — only a run that looked at the product (test:regression)."""
+    file = os.environ.get("AQA_PRODUCT_SINCE")
+    try:
+        return json.loads(Path(file).read_text(encoding="utf-8")) if file else None
+    except (OSError, ValueError):
+        return None
+
+
+def _product_links(cause: str, app: str, file: str, dialog: str | None, moved: dict[str, Any], passed: bool) -> tuple[list[dict[str, str]], str | None]:
+    """A failure's ticket links and the line under its cause (readable-allure.reporter.ts): the commit that changed what
+    it checks, linked to its ticket; without a change found under it, the merges near it — context, each a link (the
+    address from specs/known-bugs.md `ticket link:`; none without a tracker)."""
+    from src.setup.known_bugs import ticket_url
+
+    links: list[dict[str, str]] = []
+    changed_by = (moved.get("product") or {}).get("ticket")
+    if changed_by and ticket_url(changed_by):
+        links.append({"url": ticket_url(changed_by) or "", "name": f"{changed_by} — changed what it checks"})
+    product = None if passed or moved.get("product") or moved.get("test") else product_since()
+    if not product:
+        return links, None
+    apps = product.get("apps") or {}
+    near = hold_to_product({"outcome": "unexpected", "cause": cause, "app": app, "file": str(HOME / file), "plan": plan_of(file, HOME), "dialog": dialog}, apps, HOME)
+    since = (apps.get(app) or {}).get("since")
+    line = None
+    if near.get("productChange"):
+        hint = near["productChange"]
+        tickets = ": " + ", ".join(hint["tickets"]) if hint["tickets"] else ""
+        named = ' "' + hint["dialog"] + '"' if hint.get("dialog") else ""
+        line = f"The product probably changed{tickets} — a dialog{named} was open while the test waited."
+    elif near.get("mergedNearby"):
+        line = f"Merged nearby since {since or 'the last green run'}: {', '.join(near['mergedNearby'])} — where to start looking, not the verdict."
+    elif near.get("productQuiet") and since:
+        line = f"Nothing merged near this test since {since}."
+    for ticket in (near.get("productChange") or {}).get("tickets") or near.get("mergedNearby") or []:
+        url = ticket_url(ticket)
+        if url:
+            links.append({"url": url, "name": f"{ticket} — merged nearby"})
+    return links, line
 
 
 def _scrubbed(text: str) -> str:
@@ -755,7 +824,7 @@ class RunSummary:
             leftover = test["leftover"]
             entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover}
             if shown:
-                entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator")})
+                entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator", "app", "dialog", "changed")})
             if known:
                 failed = known
             self.shown[nodeid] = self._shown_of(base, failed, status, earlier)
@@ -789,7 +858,7 @@ class RunSummary:
         """The test as the report shows it: its place, tags and links (the setup's facts) and how it ended."""
         shown: dict[str, Any] = {"title": base["title"], "project": base.get("project"), "allure": base.get("allure") or {}}
         if failed:
-            shown.update({key: failed.get(key) for key in ("verdict", "cause", "message", "headline", "trace", "bugUrl", "ticket")})
+            shown.update({key: failed.get(key) for key in ("verdict", "cause", "message", "headline", "trace", "bugUrl", "ticket", "links")})
             shown["status"] = status
         shown["flaky"] = status == "passed" and bool(earlier)
         if earlier:
@@ -813,16 +882,16 @@ class RunSummary:
         self._readable_first()
         alluredir = getattr(session.config.option, "allure_report_dir", None)
         if alluredir:
-            rewrite_results(Path(alluredir).resolve(), self.shown)
+            rewrite_results(Path(alluredir).resolve(), self.shown, product_since())
         first_pass = os.environ.get("AQA_SECOND_PASS")
         if first_pass and Path(first_pass).is_file():
             first = json.loads(Path(first_pass).read_text(encoding="utf-8"))
-            data = after_second_pass(first, entries, HOME)
+            data = after_second_pass(first, entries, HOME, product_since())
             results = summary_results(rows, first.get("results", []))
             errors = [*first.get("errors", []), *self.errors]
         else:
             started, entries, results, errors = self._with_earlier_runs(entries, rows)
-            data = run_summary(entries, started, HOME, bool(os.environ.get("AQA_RUNNER")))
+            data = run_summary(entries, started, HOME, bool(os.environ.get("AQA_RUNNER")), product_since())
         self.text, markdown = rendered(data, HOME)
         self.data = data
         reports = HOME / "reports"
@@ -858,6 +927,8 @@ class RunSummary:
 
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
         data = self.data
-        if data and (data["tests"] or data["slow"] or data["leftovers"]):
+        # A green session another of the same run follows (the sign-in smoke first): the last one sums the run up.
+        quiet = bool(os.environ.get("AQA_MORE_SESSIONS")) and data is not None and not (data["tests"] or data["slow"] or data["leftovers"])
+        if data and data["counts"]["total"] and not quiet:
             for line in self.text.split("\n"):
                 terminalreporter.write_line(line)

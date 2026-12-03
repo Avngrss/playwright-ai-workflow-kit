@@ -10,7 +10,8 @@ the TypeScript pack's — the sign-in and token errors (src/setup/auth/), `expec
 ("a field the tests read is missing or retyped"), `answer_to` ("The request the action sent —", "The server's answer
 to the action —"), `expect_screenshot` ("A snapshot doesn't exist at …", "… pixels (ratio … of all image pixels) are
 different"); and the product-change findings (product_change.py) — the API's contract read for a 404/405
-(`contract`), the page's aria snapshot for a reworded text (`screen`).
+(`contract`), the page's aria snapshot for a reworded text (`screen`); and what moved under the test since its app's
+last green run (what_changed.py, `changed`), which overrides the cause's verdict where causes.json's `moved` lets it.
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ def verdict_of(cause: str) -> str:
     return next(each["verdict"] for each in vocabulary()["causes"] if each["label"] == cause)
 
 
+def _moved_of(cause: str) -> str | None:
+    return next((each.get("moved") for each in vocabulary()["causes"] if each["label"] == cause), None)
+
+
 @dataclass
 class FailureFacts:
     message: str
@@ -57,6 +62,7 @@ class FailureFacts:
     unproven: bool = False
     contract: dict[str, Any] | None = None
     screen: dict[str, Any] | None = None
+    changed: dict[str, Any] | None = None
 
 
 @dataclass
@@ -144,7 +150,9 @@ RULES: list[Rule] = [
     Rule(
         "screen changed",
         lambda f: bool(f.screen) and not f.unproven,
-        lambda f: f'The page shows "{(f.screen or {}).get("shown")}" where the test looks for "{(f.screen or {}).get("expected")}". {REFRESH}',
+        lambda f: f'The page shows "{(f.screen or {}).get("shown")}" where the test looks for "{(f.screen or {}).get("expected")}"'
+        + (f" — the product's source changed it in {(f.screen or {}).get('commit')}" if (f.screen or {}).get("commit") else "")
+        + f". {REFRESH}",
     ),
     Rule(
         "API changed",
@@ -242,7 +250,49 @@ def explain_failure(facts: FailureFacts) -> Explained:
             f"A new or changed test — its locator is not proven on the stand yet: heal it (/heal). {rule.check_by_hand(facts)}",
             note,
         )
-    return _explained(rule.cause, rule.check_by_hand(facts), note)
+    return _moved_under(rule.cause, facts, note) or _explained(rule.cause, rule.check_by_hand(facts), note)
+
+
+def _moved_under(cause: str, facts: FailureFacts, note: str | None) -> Explained | None:
+    """The verdict from what moved under the test since its last green run, where the cause lets it (causes.json
+    `moved`): the test changed → look at it first; the product changed where it failed → its ticket decides; a check
+    with something searched and nothing found → no change there. Else the cause's own verdict stays."""
+    moved = facts.changed
+    kind = _moved_of(cause)
+    if not moved or not kind:
+        return None
+    verdicts = vocabulary()["movedVerdicts"]
+    test = moved.get("test")
+    if test:
+        files = ", ".join(test.get("files") or [])
+        how = f"is changed on this machine, not committed ({files})" if test.get("local") else f"changed in {test.get('commit')} ({files})"
+        return Explained(
+            verdicts["test"],
+            cause,
+            f"The test, its plan or what it uses {how} after the last green run ({moved.get('since')}). Read that change against the case first; the test right → the product is next (npm run product:changes).",
+            note,
+        )
+    if kind == "product":
+        return None
+    product = moved.get("product")
+    if product:
+        ticket = product.get("ticket")
+        return Explained(
+            verdicts["product"],
+            cause,
+            f'{ticket or "A commit"} changed what {_step_of(facts)} checks: {product.get("repo")} {product.get("commit")} "{product.get("subject")}" '
+            f'({", ".join(product.get("files") or [])}), found by {product.get("needle")}. Read {ticket or "the commit"}: '
+            "the new behaviour is intended → refresh the feature's plan (the agent: heal); it is not → a bug (the agent writes it with the run's evidence).",
+            note,
+        )
+    if kind == "check" and moved.get("searched"):
+        return Explained(
+            verdicts["nothingFound"],
+            cause,
+            f"Neither the test nor the product ({', '.join(moved.get('sources') or [])}) changed what {_step_of(facts)} checks since {moved.get('since')}. Repeat it by hand: the app shows what the run saw → a bug, or the stand runs another build than the product's source; it shows what the case expects → the stand's data at the run.",
+            note,
+        )
+    return None
 
 
 def _bug_elsewhere(facts: FailureFacts) -> str | None:

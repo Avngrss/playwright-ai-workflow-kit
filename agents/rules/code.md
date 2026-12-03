@@ -105,12 +105,17 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
   `Page: <url>`, **Background errors** (server 5xx, page and console errors — also on passing tests),
   "Messages the app showed", a new tab opened, "The shared session ended during the run".
 - {{pack:failure-cause-file}} opens each failure with its verdict and ends it with what to check by hand
-  — a hint for the first look, never the answer; a bug is decided by a retest by hand:
+  — a hint for the first look, never the answer. A check's verdict comes from what moved under the test since its
+  app's last green run (test:regression with a `product source:`; `scripts/pack/contracts.md` §Verdicts); whether a
+  change was intended, its ticket decides:
 
 | Verdict | Causes | First look |
 |---|---|---|
 | Known bug looks fixed — retest the ticket | a test of `specs/known-bugs.md` passed | the ticket, by hand |
-| Possible bug — retest by hand | check did not match · element not found · server error · request did not match (the page sent other data) · answer did not match (the server answered the action otherwise) · screenshot differs | the step by hand against the case (the Network tab on the action's request): as the run saw → a bug or a changed requirement; as the case expects → the test or its data; another element name → its Page Object |
+| The test changed since it last passed — check the test first | a check, a wait or a product finding, and the spec, its plan or an import changed (committed, or here) | that change against the case |
+| The product changed here — its ticket decides: a bug or intended | a check or a wait, and a product commit added or removed what the failure names | the ticket: intended → refresh the plan; not → a bug |
+| No change found where it failed — a bug, or the stand's data or deploy | a check whose texts, test ids or paths no commit touched | the step by hand: as the run saw → a bug or another build; as the case expects → the stand's data |
+| Not explained by the run — the agent decides | check did not match · element not found · server error · request / answer did not match · screenshot differs, with no look at the product | the step by hand against the case (the Network tab on the action's request); another element name → its Page Object |
 | Not a bug — the product changed: refresh the plan | API changed (the contract no longer lists the path; a field the tests read is missing or retyped) · screen changed (the text the test looks for, reworded) — only under a committed test | the finding it names; the summary's "Plans to refresh" |
 | Not a bug — the stand or its data | stand data · stand unavailable (no answer, 502–504) · sign-in or access (401/403) · out of time · cleanup | the item, page or request named; one sign-in by hand, never a retried password; restore the data or change the lookup; rerun once the stand is up |
 | Not a bug — the test needs fixing | test code ({{pack:test-code-error}} in the suite's code) · element not found in a spec not committed yet (its locator not proven on the stand) · screenshot without a baseline | the test's own frame; the locator, live |
@@ -118,12 +123,13 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
 
 - Three colours only: green passed, red failed, grey a known bug still failing at its step; a pass on the
   retry stays green, marked unstable. Allure's Categories tab lists the verdicts in that order, split by
-  cause, plus "Unstable — passed on a retry". A test the stand failed runs again alone after the run (its
-  second pass): failed again → the stand; passed → the stand was slow, nothing to do.
-- **The run's summary** — in the terminal, `reports/run-summary.md` (with what to check by hand) and
-  `reports/run-summary.json` — lists possible bugs first, tests whose cleanup failed and the plans to refresh,
-  and ends with the line to give the agent: one or two red tests → `heal the red tests: <spec>:<line> …`, three
-  or more → `triage the run <link>` (`01-workflow.md` §Which path).
+  cause, plus "Unstable — passed on a retry". A red test a second try can tell apart (the stand's, a check's) runs
+  again alone after the run: failed again → "failed twice"; passed → the stand was slow, or unstable — not red.
+- **The run's summary** — in the terminal, `reports/run-summary.md` and `reports/run-summary.json`: a header (when ·
+  apps · the product's ref · minutes), one line ✅ passed · ⏸ waiting on people · ❗ need attention and the product's
+  merges; a ❗ table (what happened · likely why · what to do; "merged nearby" is context, never a verdict); ⏸ one
+  line per known bug; all green → one line. It ends with the line to give the agent: one or two red tests →
+  `heal the red tests: <spec>:<line> …`, three or more → `triage the run <link>` (`01-workflow.md` §Which path).
 - Intentional output only through {{pack:safe-logger}}; never secrets, tokens, cookies or full payloads.
 
 {{pack:the-allure-report}}

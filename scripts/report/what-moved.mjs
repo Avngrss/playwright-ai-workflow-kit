@@ -128,9 +128,32 @@ export function whatMovedOfRun(home, tests) {
   });
 }
 
-// The JSON filter: `{ "home"?: "<test home>", "tests": [ … ] }` on stdin → `[{ id, moved }]` on stdout.
+/**
+ * The tests with what their spec imports and the plan it implements, from the active pack's test list, where the
+ * caller did not give them (`imports` / `plan` absent); a spec the lister cannot read keeps none.
+ */
+export async function withSpecFacts(home, tests) {
+  const relative = (file) => path.relative(home, path.resolve(home, file)).split(path.sep).join("/");
+  const missing = [...new Set(tests.filter((test) => !Array.isArray(test.imports) || test.plan === undefined).map(({ file }) => relative(file)))];
+  if (!missing.length) return tests;
+  let listed = [];
+  try {
+    const { loadPack } = await import(new URL("../pack/index.mjs", import.meta.url).href);
+    listed = (await loadPack(home)).listTests({ files: missing }).files ?? [];
+  } catch {
+    // No pack or a spec it cannot read: the test alone.
+  }
+  return tests.map((test) => {
+    const entry = listed.find((each) => each.file === relative(test.file));
+    return { ...test, imports: Array.isArray(test.imports) ? test.imports : (entry?.imports ?? []), plan: test.plan !== undefined ? test.plan : (entry?.plan ?? null) };
+  });
+}
+
+// The JSON filter: `{ "home"?: "<test home>", "tests": [ … ] }` on stdin → `[{ id, moved }]` on stdout. A test without
+// `imports` or `plan` gets them from the pack's test list (withSpecFacts).
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const request = JSON.parse(fs.readFileSync(0, "utf8") || "{}");
-  const answers = whatMovedOfRun(path.resolve(request.home ?? process.cwd()), request.tests ?? []);
+  const home = path.resolve(request.home ?? process.cwd());
+  const answers = whatMovedOfRun(home, await withSpecFacts(home, request.tests ?? []));
   process.stdout.write(`${JSON.stringify(answers)}\n`);
 }

@@ -4,6 +4,7 @@ Allure result as the report shows it (allure_post.py) — the TypeScript pack's 
 tms.ts and readable-allure.reporter.ts."""
 
 import json
+import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 
 from src.reporting import product_change, report_tree
 from src.reporting.allure_post import ReadableFirst, rewrite_results
-from src.reporting.product_change import contract_finding, error_context, plan_of, screen_finding
+from src.reporting.product_change import contract_finding, error_context, open_dialog, plan_of, reworded_in_product, screen_finding
 from src.reporting.report_tree import report_labels
 from src.reporting.tms import CaseLink, url_of
 from src.setup import platforms
@@ -85,6 +86,36 @@ def test_a_text_reworded_on_the_page_is_a_screen_change_a_figure_never():
     assert found == {"expected": "Save chnages", "shown": "Save changes"}, "a letter or two apart in a longer text"
     assert screen_finding('Could not click the element within 10 s\nElement: get_by_role("button", name="Pay")', context) is None
     assert error_context("  ") is None
+
+
+def test_a_text_reworded_in_the_product_names_its_commit_and_a_dialog_open_at_the_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from src.setup import app_wide
+
+    product = tmp_path / "web-shop"
+    (product / "src").mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-c", "user.email=kit@example.com", "-c", "user.name=kit", *args], cwd=product, capture_output=True, text=True, check=True).stdout
+
+    git("init", "-q", "-b", "main")
+    (product / "src" / "Title.tsx").write_text('export const title = "Orders in Progress";\n', encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "first")
+    (product / "src" / "Title.tsx").write_text('export const title = "Orders in progress";\n', encoding="utf-8")
+    git("commit", "-q", "-am", "SHOP-12 Rename the order states")
+    sha = git("rev-parse", "--short", "HEAD").strip()
+    monkeypatch.setattr(app_wide, "product_sources_of", lambda app: [app_wide.ProductSource("web-shop", str(product), "src", "main")])
+    message = 'Page title\nExpected: "Orders in Progress"\nReceived: "Orders in progress"'
+    assert reworded_in_product(message, "shop") == {"expected": "Orders in Progress", "shown": "Orders in progress", "commit": f"{sha} SHOP-12 Rename the order states"}
+    assert reworded_in_product('Page title\nExpected: "Orders in progress"\nReceived: "Orders in Progress"', "shop") is None
+    assert reworded_in_product('Page title\nExpected: "Orders in Progress"\nReceived: "Orders shipped"', "shop") is None
+    monkeypatch.setattr(app_wide, "product_sources_of", lambda app: [])
+    assert reworded_in_product(message, "shop") is None, "no product source: nothing"
+
+    assert open_dialog(error_context('- main:\n  - heading "Wishlist" [level=1]\n  - dialog "Confirm removal":\n    - button "Remove"')) == "Confirm removal"
+    assert open_dialog(error_context('- alertdialog:\n  - button "OK"')) == ""
+    assert open_dialog(error_context('- main:\n  - heading "Wishlist" [level=1]')) is None
+    assert open_dialog(None) is None
 
 
 def _plan(path: str, text: str) -> None:
@@ -169,17 +200,20 @@ def test_an_allure_result_reads_as_the_typescript_report(tmp_path: Path):
             "allure": {"labels": [{"name": "epic", "value": "Shop"}, {"name": "severity", "value": "critical"}, {"name": "platform", "value": "shop"}, {"name": "tag", "value": "shop"}], "tags": ["regression"], "describes": ["Cart"], "links": ["https://tms.example/case/101"]},
             "status": "failed",
             "cause": "check did not match",
-            "message": "Possible bug — retest by hand\nCause: check did not match\n\nTotal shown",
+            "message": "No change found where it failed — a bug, or the stand's data or deploy\nCause: check did not match\n\nTotal shown",
+            "links": [{"url": "https://tracker.example/browse/SHOP-12", "name": "SHOP-12 — merged nearby"}],
             "trace": "at tests/ui/shop/orders/cart/cart_ui_test.py:12  assert 12 == 13",
         }
     }
-    assert rewrite_results(tmp_path, shown) == 1
+    product = {"apps": {"shop": {"since": "2026-11-28", "sinceGreen": True, "sources": [{"name": "web-shop", "ref": "origin/main", "sha": "a1b2c3d"}], "keyed": [{"key": "SHOP-12", "paths": ["src/cart/Total.tsx"]}], "unkeyed": []}}}
+    assert rewrite_results(tmp_path, shown, product) == 1
+    assert (tmp_path / "environment.properties").read_text(encoding="utf-8") == "Product=main a1b2c3d\nMerged\\ since=2026-11-28 (green) · 1 tickets\nSHOP-12=cart\n"
     written = json.loads((tmp_path / "r1-result.json").read_text(encoding="utf-8"))
     labels = [(each["name"], each["value"]) for each in written["labels"]]
     assert labels == [("tag", "regression"), ("parentSuite", "ui:shop"), ("subSuite", "Cart"), ("epic", "Shop"), ("severity", "critical"), ("platform", "shop"), ("tag", "shop"), ("cause", "check did not match")]
     assert written["parameters"] == [{"name": "Project", "value": "ui:shop"}], "the internal parameter is hidden"
-    assert written["status"] == "failed" and written["statusDetails"]["message"].startswith("Possible bug — retest by hand\nCause: ")
-    assert written["links"] == [{"type": "tms", "url": "https://tms.example/case/101"}]
+    assert written["status"] == "failed" and written["statusDetails"]["message"].startswith("No change found where it failed — a bug, or the stand's data or deploy\nCause: ")
+    assert written["links"] == [{"type": "tms", "url": "https://tms.example/case/101"}, {"url": "https://tracker.example/browse/SHOP-12", "name": "SHOP-12 — merged nearby", "type": "issue"}]
     assert [step["name"] for step in written["steps"]] == ["Setup: open the cart", "Pay and verify the total"]
     assert written["steps"][1] == {"name": "Pay and verify the total", "status": "failed", "statusDetails": {"message": "Total shown"}}
     assert written["attachments"] == [{"name": "Background errors", "source": "a.txt"}]
@@ -194,7 +228,7 @@ def test_the_terminal_shows_the_readable_line_above_the_traceback():
         def line(self, text: str = "", **_: object) -> None:
             lines.append(text)
 
-    first = ReadableFirst("Possible bug — retest by hand · check did not match: Total shown", "Traceback text")
+    first = ReadableFirst("Not explained by the run — the agent decides · check did not match: Total shown", "Traceback text")
     first.toterminal(Out())
-    assert lines == ["Possible bug — retest by hand · check did not match: Total shown", "", "Traceback text"]
-    assert str(first).startswith("Possible bug")
+    assert lines == ["Not explained by the run — the agent decides · check did not match: Total shown", "", "Traceback text"]
+    assert str(first).startswith("Not explained by the run")

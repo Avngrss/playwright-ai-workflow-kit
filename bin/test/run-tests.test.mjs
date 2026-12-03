@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { argsOf } from "../../scripts/pack/ts/run.mjs";
-import { featureRun, slowCauses } from "../../scripts/run-tests.mjs";
+import { featureRun, secondPassOf, slowCauses } from "../../scripts/run-tests.mjs";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -35,6 +35,16 @@ test("a selection reads as the projects, tags and exclusions the npm scripts alw
   assert.deepEqual(argsOf({ lastFailed: true }), ["--last-failed"]);
 });
 
-test("the second pass reruns the causes core's list marks as the stand's alone", () => {
-  assert.deepEqual([...slowCauses(KIT)].sort(), ["out of time", "stand unavailable"]);
+test("the second pass reruns what a second try can tell apart — the stand's causes and the checks' — never the sign-in smoke, at most secondPassMax", () => {
+  assert.deepEqual([...slowCauses(KIT)].sort(), ["answer did not match", "check did not match", "element not found", "out of time", "request did not match", "stand unavailable"]);
+  const red = (id, cause, file = "tests/ui/shop/orders/cart/cart.ui.spec.ts") => ({ id, cause, file: path.join(KIT, file), outcome: "unexpected" });
+  const tests = [
+    red("smoke", "stand unavailable", "tests/smoke/sign-in.smoke.spec.ts"),
+    red("data", "stand data"),
+    red("code", "test code"),
+    { ...red("retried", "check did not match"), outcome: "flaky" },
+    ...Array.from({ length: 22 }, (_, i) => red(`check-${i}`, "check did not match")),
+  ];
+  const again = secondPassOf({ tests }, KIT).map(({ id }) => id);
+  assert.deepEqual(again, Array.from({ length: 20 }, (_, i) => `check-${i}`), "the first 20 checks; neither the smoke, the stand's data, the test's code nor a pass on a retry");
 });
