@@ -1,8 +1,8 @@
 # Auth strategy
 
 This guide explains how the tests sign in. Each app has one ```auth block in `specs/project-map.md`
-§Auth. The template's sign-in code (`src/setup/auth/`, `src/fixtures/auth.fixture.ts`)
-reads that block and nothing else, so specs never sign in by hand. The setup skill §3
+§Auth. The template's sign-in code (`src/setup/auth/` and the auth fixture, `src/fixtures/auth.fixture.ts` /
+`auth.py`) reads that block and nothing else, so specs never sign in by hand. The setup skill §3
 (`/setup sign-in`) writes the block. Its full format, the `api:` modes and roles are in the
 [setup skill](../agents/skills/setup/SKILL.md) §4; what the sign-in code guarantees is in
 [`data-and-fixtures.md`](../agents/rules/data-and-fixtures.md) §Sign-in setup.
@@ -46,7 +46,7 @@ session check: ${API_BASE_URL}/me
 | `ui:` | When |
 |---|---|
 | `form` | The sign-in page, written as steps a person takes: `fill "<field>" with login`, `click "<button>"`, `wait for "<text>"`, then `signed in when:` a URL or a text only the app shows |
-| `custom` | Neither a form nor a token endpoint, such as a signed request or a client certificate. The agent writes `src/setup/auth/project.ts` as project code for you to review |
+| `custom` | Neither a form nor a token endpoint, such as a signed request or a client certificate. The agent writes `src/setup/auth/project.ts` / `project.py` as project code for you to review |
 | `none` | An API-only or public app |
 
 ## API sign-in
@@ -63,10 +63,10 @@ test a mode. Most web apps need nothing beyond the test account.
 | `login-request` | the app's own sign-in request, with no browser: the cookie it sets, or the token its answer holds (`session from: json <field>`) |
 | `session-token` | the UI sign-in, once per run: the token that the signed-in app keeps (`session token: <storage> <key> [<field>]` — without a field, the entry itself is the token) |
 | `session-cookies` | the UI sign-in's cookies |
-| `custom` / `none` | `project.ts` / nothing |
+| `custom` / `none` | `project.ts` (`project.py`) / nothing |
 
-API specs never sign in themselves. They get credentials only from `authHeaders`. The sign-in code
-uses a browser only for the `session-*` and `refresh-token` modes, once per run.
+API specs never sign in themselves. They get credentials only from the `authHeaders` fixture (`auth_headers`).
+The sign-in code uses a browser only for the `session-*` and `refresh-token` modes, once per run.
 
 ## Roles
 
@@ -74,12 +74,20 @@ uses a browser only for the `session-*` and `refresh-token` modes, once per run.
 - A further role adds its own lines to the block (`login member: ${APP_MEMBER_LOGIN}`,
   `password member: ${APP_MEMBER_PASSWORD}`) and its `.env` entries. The first account's lines stay
   as they are, and no code changes.
-- A spec picks the role with `test.use({ role: "member" })`. The `page`, the Page Objects and
-  `authHeaders` follow the role. `role: "none"` runs signed out.
+- A spec picks the role (table below). The `page`, the Page Objects and the API headers follow the role;
+  the role `none` runs signed out.
 - A role whose `.env` entries are empty blocks its cases until you fill them.
 - An E2E journey with several roles opens one browser context per role. An action's answer on another role's
-  page is taken with `answerToOn(<that role's page>)`: the same checks as `answerTo`, which hears only the
-  test's own page.
+  page is taken with the answer check's "on another page" form (table below): the same checks; the plain one
+  hears only the test's own page.
+
+| | TypeScript | Python |
+|---|---|---|
+| a role | `test.use({ role: "member" })` | `@use(role="member")` on the test or its class |
+| its own session | `test.use({ session: "own" })` | `@use(session="own")` |
+| signed out, then signed in by the test | `{ session: "signed-out" }` + `await signIn()` | `session="signed-out"` + `sign_in()` |
+| API headers | `authHeaders` | `auth_headers` |
+| an action's answer / on another page | `answerTo` / `answerToOn(<page>)` | `answer_to` / `answer_to_on(<page>)` |
 
 ## Saved sessions — `state/`
 
@@ -88,11 +96,9 @@ uses a browser only for the `session-*` and `refresh-token` modes, once per run.
   - `state/<app>.<role>.<host>.session.json` — the browser session
   - `.api.json` — API headers
   - `.refresh.json` — the refresh token
-- A test that signs out, changes the password or ends sessions takes its own session:
-  - `test.use({ session: "own" })`;
-  - `"signed-out"` plus `await signIn()` when signing in is the case itself.
-
-  `qa:gate` fails such a test that uses the shared session.
+- A test that signs out, changes the password or ends sessions takes its own session, or starts
+  signed out and signs in itself when signing in is the case itself (§Roles, the table). `qa:gate` fails such a test that
+  uses the shared session.
 - A saved session can hide a broken sign-in while tests are being written. So when a run checks a test
   written or changed under a further role (not the first account), the verify skill first moves that
   role's saved files aside (`<file>.aside` — never deleted), and the role signs in afresh once. A
@@ -120,7 +126,7 @@ npm run auth:check                         # which login entries in .env are emp
 npm run auth:check -- shop:member          # one role of one app (also: -- shop, -- member)
 npm run auth:sign-in -- shop               # sign the first account in (what the smoke checks)
 npm run auth:sign-in -- shop member        # one role; "all" for every role of the app
-npx playwright test --project=smoke:shop   # the app's sign-in smoke
+npm run test:app -- shop smoke             # the app's smoke: the sign-in check, then its @smoke tests
 npm run stand:find -- shop --in "GET /api/stores/{tenant}/orders" --where "status=Paid"
                                            # every account × tenant searched for stand data — read-only
 ```
