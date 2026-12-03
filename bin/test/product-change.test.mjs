@@ -13,14 +13,12 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { KIT } from "./python-home.mjs";
 
-/** Removes a temp folder; one still busy (a git process ending on Windows) is left to the OS temp cleanup. */
-const tidy = (dir) => {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {
-    // still busy: the temp folder's own cleanup takes it
-  }
-};
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
+/** Removes a temp folder. */
+const tidy = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 const gitAt = (cwd) => (...args) => execFileSync("git", ["-c", "user.email=kit@example.com", "-c", "user.name=kit", ...args], { cwd, stdio: "pipe", encoding: "utf8" });
 
@@ -56,6 +54,8 @@ test("a text reworded in the product: the expected gone from its source, the sho
   // The expected text still in the source, or the shown one not there: not reworded — the failure stays what it was.
   assert.equal(rewordedInProduct('Page title\nExpected: "Orders in progress"\nReceived: "Orders in Progress"', "shop"), undefined);
   assert.equal(rewordedInProduct('Page title\nExpected: "Orders in Progress"\nReceived: "Orders shipped"', "shop"), undefined);
+  // A text the product never had (the test's typo): no commit took it out — not the product's change.
+  assert.equal(rewordedInProduct('Page title\nExpected: "Orders in Progess"\nReceived: "Orders in progress"', "shop"), undefined);
 
   const none = await productChange(fs.mkdtempSync(path.join(dir, "none-")), []);
   assert.equal(none.rewordedInProduct(message, "shop"), undefined, "no product source: nothing");

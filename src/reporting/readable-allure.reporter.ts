@@ -470,7 +470,9 @@ export default class ReadableAllureReporter extends AllureReporter {
     fs.mkdirSync(reports, { recursive: true });
     fs.writeFileSync(path.join(reports, "run-summary.md"), maskSecrets(summary.markdown));
     fs.writeFileSync(path.join(reports, "run-summary.json"), maskSecrets(JSON.stringify({ version: 1, ...summary.data, results, errors: [...summary.firstErrors, ...this.outside] }, null, 2)));
-    if (entries.length) safeLogger.info(summary.text);
+    // A first pass the runner's second pass follows (a red test it runs again): the second pass sums the run up, once.
+    const secondFollows = !!process.env.AQA_RUNNER && !process.env.AQA_SECOND_PASS && summary.data.tests.some(({ secondPass }) => secondPass === "no second pass — the run stopped before it");
+    if (entries.length && !secondFollows) safeLogger.info(summary.text);
 
     // A test marked with a known bug counts its failure as expected — when something else failed it,
     // the run still fails: Playwright lets a reporter's onEnd set the run's status.

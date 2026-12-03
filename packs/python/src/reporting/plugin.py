@@ -929,6 +929,14 @@ class RunSummary:
         data = self.data
         # A green session another of the same run follows (the sign-in smoke first): the last one sums the run up.
         quiet = bool(os.environ.get("AQA_MORE_SESSIONS")) and data is not None and not (data["tests"] or data["slow"] or data["leftovers"])
+        # A first pass the runner's second pass follows (a red test it runs again): the second pass sums the run up, once.
+        second_follows = (
+            data is not None
+            and bool(os.environ.get("AQA_RUNNER"))
+            and not os.environ.get("AQA_SECOND_PASS")
+            and any(test.get("secondPass") == "no second pass — the run stopped before it" for test in data["tests"])
+        )
+        quiet = quiet or second_follows
         if data and data["counts"]["total"] and not quiet:
             for line in self.text.split("\n"):
                 terminalreporter.write_line(line)

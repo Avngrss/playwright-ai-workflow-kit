@@ -14,14 +14,12 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { KIT, PACK, pythonHome, pytestVenv } from "./python-home.mjs";
 
-/** Removes a temp folder; one still busy (a git process ending on Windows) is left to the OS temp cleanup. */
-const tidy = (dir) => {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {
-    // still busy: the temp folder's own cleanup takes it
-  }
-};
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
+/** Removes a temp folder. */
+const tidy = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 const SPEC = "tests/ui/shop/orders/list/list.ui.spec.ts";
 const READABLE = 'Page title\nExpected: "Orders in Progress"\nReceived: "Orders in progress"';

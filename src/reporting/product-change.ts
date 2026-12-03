@@ -206,10 +206,15 @@ function readableRef(repo: string, ref: string): string | undefined {
   return undefined;
 }
 
+/** How far back a reworded text's commit is looked for. */
+const REWORDED_DAYS = 90;
+
 /**
  * A text reworded in the product, not a broken page: the expected text is gone from the app's source (its
  * `product source:` lines, read at their ref) and the one shown is in it — the commit that took it out named. Anything
- * else (both there, neither, no source on this machine) says nothing: the failure stays what it was.
+ * else (both there, neither, no source on this machine) says nothing: the failure stays what it was. No commit of the
+ * last REWORDED_DAYS days took the expected text out (a test's typo the product never had) → nothing too; the search
+ * stays in those days, so a long history costs no time.
  */
 export function rewordedInProduct(message: string, app: string): ScreenFinding | undefined {
   const expected = /^Expected(?: string)?: "(.+)"$/m.exec(message)?.[1];
@@ -230,11 +235,11 @@ export function rewordedInProduct(message: string, app: string): ScreenFinding |
     if (inSource(expected) || !inSource(shown)) continue;
     let commit: string | undefined;
     try {
-      commit = git(source.repo, ["log", "-1", `-S${expected}`, "--format=%h %s", ref, ...where]).trim() || undefined;
+      commit = git(source.repo, ["log", "-1", `--since=${REWORDED_DAYS} days ago`, `-S${expected}`, "--format=%h %s", ref, ...where]).trim() || undefined;
     } catch {
       commit = undefined;
     }
-    return { expected, shown, commit };
+    if (commit) return { expected, shown, commit };
   }
   return undefined;
 }

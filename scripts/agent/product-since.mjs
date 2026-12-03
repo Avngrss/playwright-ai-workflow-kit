@@ -5,14 +5,23 @@
  * scripts/run-tests.mjs (test:regression: the merges since the last green run, reports/product-since.json) and
  * scripts/report/what-moved.mjs (what moved under a red test).
  *
- * The last green run: state/last-green.json — `{ "<app>": "<YYYY-MM-DD>" }`, written by a full green regression run
- * (state/ is not committed).
+ * The last green run: state/last-green.json — `{ "<app>": "<YYYY-MM-DDTHH:MM:SS>" }` (the local time the run started; a
+ * bare day is read from its start), written by a full green regression run (state/ is not committed).
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 export const dayOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** The local time a run started at, as last-green.json keeps it: `YYYY-MM-DDTHH:MM:SS`. */
+export const momentOf = (date) => `${dayOf(date)}T${[date.getHours(), date.getMinutes(), date.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":")}`;
+
+/**
+ * A since as git reads it: a bare day from its start (`git log --since=<day>` alone takes the day at the current clock
+ * time and misses that day's earlier commits), a moment as it is.
+ */
+export const gitSince = (since) => (/^\d{4}-\d{2}-\d{2}$/.test(since) ? `${since} 00:00:00` : since);
 
 /** The map's text, "" before it exists. */
 const mapText = (root) => {
@@ -96,7 +105,7 @@ export function mergesSince(source, since, { fetch = true, timeout = 60_000, key
   const fetched = fetch ? fetchSource(source, Math.min(timeout, 30_000)) : false;
   const ref = refOf(source);
   const sha = gitIn(source.repo, ["rev-parse", "--short", ref], timeout).trim();
-  const log = gitIn(source.repo, ["log", ref, `--since=${since}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])], timeout);
+  const log = gitIn(source.repo, ["log", ref, `--since=${gitSince(since)}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])], timeout);
   const prefix = source.folder ? `${source.folder.replace(/\\/g, "/").replace(/\/$/, "")}/` : "";
   const keyOf = new RegExp(`\\b${keyPattern}\\b`, "g");
   const byKey = new Map();
@@ -151,7 +160,7 @@ export function mergesOfSources(sources, since, options) {
 
 const LAST_GREEN = (root) => path.join(root, "state", "last-green.json");
 
-/** The day of each app's last full green regression run: { "<app>": "YYYY-MM-DD" }. */
+/** When each app's last full green regression run started: { "<app>": "YYYY-MM-DDTHH:MM:SS" } (older: a bare day). */
 export function lastGreenDays(root) {
   try {
     return JSON.parse(fs.readFileSync(LAST_GREEN(root), "utf8"));
@@ -160,8 +169,8 @@ export function lastGreenDays(root) {
   }
 }
 
-/** A full green regression run: today becomes the apps' last green day. */
-export function markGreen(root, apps, day = dayOf(new Date())) {
+/** A full green regression run: the moment it started becomes the apps' last green run. */
+export function markGreen(root, apps, day = momentOf(new Date())) {
   const file = LAST_GREEN(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify({ ...lastGreenDays(root), ...Object.fromEntries(apps.map((app) => [app, day])) }, null, 2)}\n`);

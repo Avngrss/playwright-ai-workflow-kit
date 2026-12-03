@@ -244,10 +244,16 @@ def _readable_ref(repo: str, ref: str) -> str | None:
     return None
 
 
+# How far back a reworded text's commit is looked for.
+REWORDED_DAYS = 90
+
+
 def reworded_in_product(message: str, app: str) -> Finding | None:
     """A text reworded in the product, not a broken page: the expected text is gone from the app's source (its
     `product source:` lines, read at their ref) and the one shown is in it — the commit that took it out named. Anything
-    else (both there, neither, no source on this machine) says nothing: the failure stays what it was."""
+    else (both there, neither, no source on this machine) says nothing: the failure stays what it was. No commit of the
+    last REWORDED_DAYS days took the expected text out (a test's typo the product never had) → nothing too; the search
+    stays in those days, so a long history costs no time."""
     from src.setup.app_wide import product_sources_of
 
     expected = re.search(r'^Expected(?: string)?: "(.+)"$', message, re.M)
@@ -270,10 +276,11 @@ def reworded_in_product(message: str, app: str) -> Finding | None:
         if in_source(expected.group(1)) or not in_source(shown.group(1)):
             continue
         try:
-            commit = _git(source.repo, "log", "-1", f"-S{expected.group(1)}", "--format=%h %s", ref, *where).strip() or None
+            commit = _git(source.repo, "log", "-1", f"--since={REWORDED_DAYS} days ago", f"-S{expected.group(1)}", "--format=%h %s", ref, *where).strip() or None
         except (OSError, subprocess.SubprocessError):
             commit = None
-        return {"expected": expected.group(1), "shown": shown.group(1), **({"commit": commit} if commit else {})}
+        if commit:
+            return {"expected": expected.group(1), "shown": shown.group(1), "commit": commit}
     return None
 
 

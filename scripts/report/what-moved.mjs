@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ticketKeyPattern } from "../agent/product-since.mjs";
+import { gitSince, ticketKeyPattern } from "../agent/product-since.mjs";
 
 /** At most this many needles are searched per test, each `git log -S` within GIT_TIMEOUT. */
 export const MAX_NEEDLES = 6;
@@ -28,14 +28,15 @@ const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encodin
 
 /**
  * The strings searched in the product for a failure's needles `{ texts, testIds, apiPaths }`: a text or a test id as
- * written (a short single word in quotes — `"Save"` — bare it is in too many lines), an API path by its last literal
- * segment (`/api/orders/42/notes` → `/notes`); numbers, ids and placeholders left out; MAX_NEEDLES at most.
+ * written (a single word — `"Save"`, `"Checkout"` — or a short token in quotes: bare it is part of too many names, a
+ * `CheckoutForm` refactor read as the product changing the button), an API path by its last literal segment
+ * (`/api/orders/42/notes` → `/notes`); numbers, ids and placeholders left out; MAX_NEEDLES at most.
  */
 export function searchNeedles({ texts = [], testIds = [], apiPaths = [] } = {}) {
   const shaped = [...texts, ...testIds]
     .map((text) => String(text).trim())
     .filter((text) => text.length >= 3 && !/^\d+$/.test(text))
-    .map((text) => (!/\s/.test(text) && text.length < 8 ? `"${text}"` : text));
+    .map((text) => (!/\s/.test(text) && (text.length < 8 || /^[\p{L}\d]+$/u.test(text)) ? `"${text}"` : text));
   const apis = apiPaths.flatMap((address) => {
     const last = String(address)
       .split(/[?#]/)[0]
@@ -56,7 +57,7 @@ function productChange(sources, needles, since, keyPattern) {
     for (const needle of needles) {
       let log;
       try {
-        log = git(source.repo, ["log", source.ref, `--since=${since}`, `-S${needle}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])]);
+        log = git(source.repo, ["log", source.ref, `--since=${gitSince(since)}`, `-S${needle}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])]);
       } catch {
         continue;
       }
@@ -73,17 +74,34 @@ function productChange(sources, needles, since, keyPattern) {
   return found;
 }
 
-/** The test, its plan or what it imports — changed since `since`: uncommitted on this machine first, else the newest commit. */
+/** The files of a `--numstat` text that changed more than whitespace and blank lines (`-w --ignore-blank-lines` leaves those out). */
+const numstatFiles = (lines) => lines.map((line) => /^(?:\d+|-)\t(?:\d+|-)\t(.+)$/.exec(line.trim())?.[1]).filter(Boolean);
+
+/**
+ * The test, its plan or what it imports — changed since `since`: uncommitted on this machine first (a new file too),
+ * else the newest commit. A change of whitespace or blank lines alone is no change, and a merge commit adds none of
+ * its own (the commits it brings count by their own dates).
+ */
 function testChange(home, files, since) {
   const relative = [...new Set(files.filter(Boolean).map((file) => path.relative(home, path.resolve(home, file)).split(path.sep).join("/")))];
   if (!relative.length) return undefined;
   try {
-    const local = git(home, ["status", "--porcelain", "--", ...relative]).split("\n").filter(Boolean).map((line) => line.slice(3).trim());
+    const untracked = git(home, ["ls-files", "--others", "--exclude-standard", "--", ...relative]).split("\n").filter(Boolean);
+    let edited = [];
+    try {
+      edited = numstatFiles(git(home, ["diff", "HEAD", "-w", "--ignore-blank-lines", "--numstat", "--", ...relative]).split("\n"));
+    } catch {
+      // No commit yet: every file is untracked.
+    }
+    const local = [...edited, ...untracked];
     if (local.length) return { commit: null, local: true, files: local.slice(0, 3) };
-    const [chunk] = git(home, ["log", `--since=${since}`, "--format=%x1e%h %s", "--name-only", "--", ...relative]).split("\x1e").filter((part) => part.trim());
-    if (!chunk) return undefined;
-    const [head, ...names] = chunk.split("\n").map((line) => line.trim());
-    return { commit: head, local: false, files: names.filter(Boolean).slice(0, 3) };
+    const log = git(home, ["log", `--since=${gitSince(since)}`, "-w", "--ignore-blank-lines", "--format=%x1e%h %s", "--numstat", "--", ...relative]);
+    for (const chunk of log.split("\x1e").filter((part) => part.trim())) {
+      const [head, ...lines] = chunk.split("\n");
+      const changed = numstatFiles(lines);
+      if (changed.length) return { commit: head.trim(), local: false, files: changed.slice(0, 3) };
+    }
+    return undefined;
   } catch {
     return undefined;
   }
@@ -92,15 +110,16 @@ function testChange(home, files, since) {
 /**
  * What moved under one red test (see the top of this file). `file`, `plan` and `imports` as the test list gives them
  * (from the test home); `needles` = { texts, testIds, apiPaths }; `sources` [{ name, repo, folder, ref }] and `since`
- * from reports/product-since.json. Returns { since, sources: [names], test: {…} | null, product: {…} | null, searched }.
+ * from reports/product-since.json; `from` — the moment git reads from (its `sinceAt`), else `since`. Returns { since,
+ * sources: [names], test: {…} | null, product: {…} | null, searched }.
  */
-export function whatMoved({ home, file, plan, imports = [], needles, sources, since, keyPattern = "[A-Z][A-Z0-9]+-\\d+" }) {
+export function whatMoved({ home, file, plan, imports = [], needles, sources, since, from = since, keyPattern = "[A-Z][A-Z0-9]+-\\d+" }) {
   const searched = searchNeedles(needles);
   return {
     since,
     sources: sources.map(({ name }) => name),
-    test: testChange(home, [file, plan, ...imports], since) ?? null,
-    product: (searched.length && productChange(sources, searched, since, keyPattern)) || null,
+    test: testChange(home, [file, plan, ...imports], from) ?? null,
+    product: (searched.length && productChange(sources, searched, from, keyPattern)) || null,
     searched: searched.length > 0,
   };
 }
@@ -124,7 +143,7 @@ export function whatMovedOfRun(home, tests) {
   const keyPattern = ticketKeyPattern(home);
   return tests.map(({ id, app, ...test }) => {
     const at = looked[app];
-    return { id, moved: at ? whatMoved({ home, ...test, sources: at.sources, since: at.since, keyPattern }) : null };
+    return { id, moved: at ? whatMoved({ home, ...test, sources: at.sources, since: at.since, from: at.sinceAt ?? at.since, keyPattern }) : null };
   });
 }
 

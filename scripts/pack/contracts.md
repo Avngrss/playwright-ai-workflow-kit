@@ -101,6 +101,7 @@ read is left out; no app read → no file.
 |---|---|---|
 | `version` | `1` | contract version |
 | `apps.<app>.since` · `sinceGreen` | `YYYY-MM-DD` · boolean | the day looked from · whether it is the last green run |
+| `apps.<app>.sinceAt` | `YYYY-MM-DDTHH:MM:SS` or `YYYY-MM-DD` | the moment git reads from: when the last green run started (a bare day: from its start) |
 | `apps.<app>.sources[]` | `{ name, repo, folder, ref, sha }` | each source read: `repo` absolute, `folder` null for the whole repo |
 | `apps.<app>.keyed[]` | `{ key, subject, count, latest, paths, repos }` | the commits per ticket key, newest first |
 | `apps.<app>.unkeyed[]` | `{ date, subject, paths, repos }` | commits naming no ticket key |
@@ -116,13 +117,13 @@ timeout). Only with `AQA_PRODUCT_SINCE` set; otherwise the pack does not call co
 
 | Call | |
 |---|---|
-| `whatMoved({ home, file, plan, imports, needles, sources, since })` | one test; `file` · `plan` · `imports` as the test list's `files[]` gives them |
+| `whatMoved({ home, file, plan, imports, needles, sources, since, from })` | one test; `file` · `plan` · `imports` as the test list's `files[]` gives them; `from` (default `since`) the moment git reads from |
 | `whatMovedOfRun(home, tests)` | `tests` = `[{ id, app, file, plan, imports, needles }]` → `[{ id, moved }]`, `moved` null for an app `product-since.json` lacks |
 | `withSpecFacts(home, tests)` | fills a test's absent `imports` / `plan` from the active pack's test list |
 | `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node; `withSpecFacts` first) |
 
 `moved` = `{ since, sources: [names], test, product, searched }`: `test` `{ commit, local, files }` — the spec, its plan or an
-import changed (`local`: not committed) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
+import changed (`local`: not committed; whitespace and blank lines alone are no change) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
 newest commit that added or removed a needle, test files left out — or null; `searched` false when no needle was given.
 The pack puts `moved` on the failure (its verdict, §Verdicts) and its run summary row (`tests[].changed`). Its Allure
 report gets `environment.properties` (each app's ref and merges since the last green run) and, per failure, a link to the

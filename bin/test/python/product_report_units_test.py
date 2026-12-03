@@ -109,6 +109,7 @@ def test_a_text_reworded_in_the_product_names_its_commit_and_a_dialog_open_at_th
     assert reworded_in_product(message, "shop") == {"expected": "Orders in Progress", "shown": "Orders in progress", "commit": f"{sha} SHOP-12 Rename the order states"}
     assert reworded_in_product('Page title\nExpected: "Orders in progress"\nReceived: "Orders in Progress"', "shop") is None
     assert reworded_in_product('Page title\nExpected: "Orders in Progress"\nReceived: "Orders shipped"', "shop") is None
+    assert reworded_in_product('Page title\nExpected: "Orders in Progess"\nReceived: "Orders in progress"', "shop") is None, "a text the product never had"
     monkeypatch.setattr(app_wide, "product_sources_of", lambda app: [])
     assert reworded_in_product(message, "shop") is None, "no product source: nothing"
 

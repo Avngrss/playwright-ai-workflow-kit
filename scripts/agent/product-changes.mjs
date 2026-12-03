@@ -51,7 +51,8 @@ function main(args, root = process.cwd()) {
   if (!sources.length) refuse(`${app} has no \`product source:\` line — add \`product source: <repo relative to the test home> [<folder>] [<ref>]\` to its \`\`\`app-wide block in specs/project-map.md`);
   const since = flag("since") ?? lastGreenDays(root)[app] ?? lastLookDay(root, app);
   if (!since) refuse(`no green run or earlier look kept for ${app} — name the day with --since <YYYY-MM-DD>: the feature's last full green run`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) refuse(`--since ${since} — a day as YYYY-MM-DD`);
+  // A day (--since, the last look), or the moment the last green run started (state/last-green.json).
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(since)) refuse(`--since ${since} — a day as YYYY-MM-DD`);
 
   const merges = mergesOfSources(sources, since, { timeout: 60_000, keyPattern: ticketKeyPattern(root) });
   for (const { name, error, fetched } of merges.sources) {
@@ -62,7 +63,7 @@ function main(args, root = process.cwd()) {
     console.log(`Nothing written — no product source of ${app} could be read here; say so in the plan: \`- Product source: none — <why>\``);
     return;
   }
-  const block = blockOf(dayOf(new Date()), since, merges);
+  const block = blockOf(dayOf(new Date()), since.slice(0, 10), merges);
   const file = path.join(root, "state", "product-changes", `${app}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";

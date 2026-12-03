@@ -16,6 +16,10 @@ import { whatMoved, searchNeedles } from "../../scripts/report/what-moved.mjs";
 import { afterRegression, lookAtProduct } from "../../scripts/run-tests.mjs";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The git commands of a test report to no listener of this machine: a global git config may send each command's
+// trace2 events to a daemon (trace2.eventtarget, e.g. an AI-usage tracker) that reads the repository after the command
+// ends — under load still holding the temp folder open when the test removes it (EBUSY on Windows).
+for (const name of ["GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF"]) process.env[name] = "0";
 const PLAN = "specs/shop/sales/orders/orders.md";
 const withoutCi = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !["CI", "GITHUB_ACTIONS", "AQA_PRODUCT_SINCE"].includes(name)));
 const gitAt = (cwd) => (...args) => execFileSync("git", ["-c", "user.email=kit@example.com", "-c", "user.name=kit", ...args], { cwd, stdio: "pipe", encoding: "utf8" });
@@ -23,13 +27,7 @@ const gitAt = (cwd) => (...args) => execFileSync("git", ["-c", "user.email=kit@e
 /** A folder holding a test home (`home/`, git on main) and a product (`web-shop/`, a clone of `web-shop.git`). */
 function setup(t, { source = "product source: ../web-shop src" } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "kit-product-"));
-  t.after(() => {
-    try {
-      fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch {
-      // still busy (a git process ending on Windows): the temp folder's own cleanup takes it
-    }
-  });
+  t.after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const dir = path.join(base, "home");
   const write = (file, text, at = dir) => {
     fs.mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
@@ -139,13 +137,37 @@ test("test:regression looks at the product first (reports/product-since.json); o
   assert.equal(await afterRegression(dir, { rest: [], status: 1, apps: ["shop"] }), false, "red");
   assert.deepEqual(lastGreenDays(dir), {});
   assert.equal(await afterRegression(dir, { rest: [], status: 0, apps: ["shop"] }), true);
-  assert.match(lastGreenDays(dir).shop, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(lastGreenDays(dir).shop, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, "the moment the green run started");
   assert.equal((await lookAtProduct(dir, ["shop"])) !== undefined, true);
-  assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).apps.shop.sinceGreen, true);
+  const green = JSON.parse(fs.readFileSync(file, "utf8")).apps.shop;
+  assert.deepEqual([green.sinceGreen, green.since, green.sinceAt], [true, lastGreenDays(dir).shop.slice(0, 10), lastGreenDays(dir).shop]);
 
   write("specs/project-map.md", read("specs/project-map.md").replace("product source: ../web-shop src", "product source: ../web-gone src"));
   assert.equal(await lookAtProduct(dir, ["shop"]), undefined, "nothing readable: no file, no failure");
   assert.equal(fs.existsSync(file), false);
+});
+
+test("since: a bare day from its start (git alone reads it at the current clock time), a green run's moment as it is", (t) => {
+  const { base, dir, write } = setup(t);
+  const work = path.join(base, "work");
+  const two = (n) => String(n).padStart(2, "0");
+  const now = new Date();
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  // Two product commits today, just after midnight: before and after a green run that started at 00:02.
+  const dated = (file, subject, time) => {
+    write(file, `${subject}\n`, work);
+    const env = { ...process.env, GIT_AUTHOR_DATE: `${day}T${time}`, GIT_COMMITTER_DATE: `${day}T${time}` };
+    const run = (...args) => execFileSync("git", ["-c", "user.email=kit@example.com", "-c", "user.name=kit", ...args], { cwd: work, stdio: "pipe", env });
+    run("add", "-A");
+    run("commit", "-q", "-m", subject);
+    run("push", "-q", "origin", "main");
+  };
+  dated("src/early.js", "SHOP-20 early", "00:01:00");
+  dated("src/late.js", "SHOP-21 late", "00:03:00");
+  const sources = productSourcesOf(dir, "shop");
+  const keys = (since) => mergesOfSources(sources, since).keyed.map(({ key }) => key).filter((key) => key >= "SHOP-20").sort();
+  assert.deepEqual(keys(day), ["SHOP-20", "SHOP-21"], "the whole day");
+  assert.deepEqual(keys(`${day}T00:02:00`), ["SHOP-21"], "only what came after the green run started");
 });
 
 test("what moved under a red test: the test or its imports, a product commit naming a needle, or searched and nothing found", async (t) => {
@@ -165,6 +187,12 @@ test("what moved under a red test: the test or its imports, a product commit nam
   assert.equal(found.product.needle, "Save order");
   assert.deepEqual(found.product.files, ["src/orders.js"], "a test file alone never counts (Cancel order)");
   assert.match(found.test.commit, /tests$/, "the spec was committed since that day");
+  // A reformat (whitespace, blank lines) committed and edited locally is no change of the test.
+  write("tests/ui/shop/sales/orders/orders.ui.spec.ts", "import { OrdersPage }  from 'src/pages/shop/orders.page';\n\n");
+  git("commit", "-q", "-am", "reformat");
+  write("src/pages/shop/orders.page.ts", "export class OrdersPage  {}\n\n");
+  assert.match(whatMoved({ ...one, since: "2000-01-01", needles: {} }).test.commit, /tests$/, "the newest change that is more than whitespace");
+  git("checkout", "-q", "--", "src/pages/shop/orders.page.ts");
 
   const later = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   assert.deepEqual(whatMoved({ ...one, since: later, needles: { texts: ["Nowhere at all"] } }), { since: later, sources: ["web-shop"], test: null, product: null, searched: true });
@@ -173,6 +201,7 @@ test("what moved under a red test: the test or its imports, a product commit nam
   assert.deepEqual(whatMoved({ ...one, since: later, needles: {} }).test, { commit: null, local: true, files: ["src/pages/shop/orders.page.ts"] });
 
   assert.deepEqual(searchNeedles({ texts: ["Save", "Your orders", "42"], testIds: ["order-row"], apiPaths: ["/api/orders/42/notes?x=1", "/api/7"] }), ['"Save"', "Your orders", "order-row", "/notes"]);
+  assert.deepEqual(searchNeedles({ texts: ["Checkout"], testIds: ["checkout-total"] }), ['"Checkout"', "checkout-total"], "a single word quoted at any length: bare, a CheckoutForm refactor would match");
 
   // The JSON filter a pack not in Node calls, reading reports/product-since.json.
   await lookAtProduct(dir, ["shop"]);

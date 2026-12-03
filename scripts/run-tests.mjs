@@ -183,8 +183,10 @@ export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
       console.log(`Product ${app}: not looked at — no \`product source:\` line in its app-wide block`);
       continue;
     }
-    const since = green[app] ?? dayOf(new Date(Date.now() - NO_GREEN_YET_DAYS * 86_400_000));
-    const merges = mergesOfSources(sources, since, { timeout: 60_000, keyPattern });
+    // The moment the last green run started (git reads from it); its day for the people reading.
+    const sinceAt = green[app] ?? dayOf(new Date(Date.now() - NO_GREEN_YET_DAYS * 86_400_000));
+    const since = sinceAt.slice(0, 10);
+    const merges = mergesOfSources(sources, sinceAt, { timeout: 60_000, keyPattern });
     const read = merges.sources.filter(({ error }) => !error);
     const failed = merges.sources.filter(({ error }) => error).map(({ name, error }) => `${name} not read — ${error}`);
     const keys = merges.keyed.map(({ key }) => key);
@@ -194,7 +196,7 @@ export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
     const what = commits ? `${shown || "no ticket key"} (${commits} commit${commits === 1 ? "" : "s"})` : "no changes";
     const at = read.map(({ name, ref, sha, fetched }) => `${name} ${ref} ${sha}${fetched ? "" : " (not fetched)"}`).join(", ");
     console.log(`Product ${app} since ${since} (${from}): ${read.length ? `${what} — ${at}` : "not looked at"}${failed.length ? `; ${failed.join("; ")}` : ""}`);
-    if (read.length) looked[app] = { since, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed };
+    if (read.length) looked[app] = { since, sinceAt, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed };
   }
   if (!Object.keys(looked).length) return undefined;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -202,11 +204,11 @@ export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
   return file;
 }
 
-/** After a regression run: a full one (no selection of its own), green, makes today the apps' last green day. */
-export async function afterRegression(root, { rest, status, apps }) {
+/** After a regression run: a full one (no selection of its own), green, makes the moment it started the apps' last green run. */
+export async function afterRegression(root, { rest, status, apps, startedAt = new Date() }) {
   if (rest.length || status !== 0) return false;
-  const { markGreen } = await import(here("agent/product-since.mjs"));
-  markGreen(root, apps);
+  const { markGreen, momentOf } = await import(here("agent/product-since.mjs"));
+  markGreen(root, apps, momentOf(startedAt));
   return true;
 }
 
@@ -241,7 +243,7 @@ async function main([what, ...rest]) {
     if (looked) process.env.AQA_PRODUCT_SINCE = looked;
   }
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
-  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap() });
+  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
   // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
   keepLastResults(ROOT, { since: STARTED });
   process.exit(status);
