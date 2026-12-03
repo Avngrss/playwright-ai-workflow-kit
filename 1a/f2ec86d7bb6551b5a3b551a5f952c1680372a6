@@ -1,0 +1,105 @@
+agents/rules/api.md
+  s_1c1eee43656932::t_7a8efdd963cf38 27
+agents/rules/code.md
+  s_1c1eee43656932::t_6563cd0fbe3ce1 22,31,33,40,52,63,101-103,107,116,127,135,160
+agents/rules/data-and-fixtures.md
+  s_1c1eee43656932::t_b6abb5fc01d5d7 16,20,59,65,69,80,83,96,98,111,123,134
+agents/rules/live-app.md
+  s_1c1eee43656932::t_e7c2f0b88d5b18 14
+agents/rules/specs.md
+  s_1c1eee43656932::t_e47d6971f9a8f1 19,35,41,54-56,60-61,66-68,74,79,87,93,100,103
+agents/skills/implement/SKILL.md
+  s_1c1eee43656932::t_d97f3719cb9dd6 3,46-47
+agents/skills/setup/SKILL.md
+  s_1c1eee43656932::t_b3021a70fd70f8 171,195,220,230,259,275,285,290
+agents/skills/verify/SKILL.md
+  s_1c1eee43656932::t_50258c6f792eeb 42,52,55,141,191,197,396
+bin/test/agents-sync.test.mjs
+  s_d22d32a80340a3::t_8052eb4780d91a 57-75
+bin/test/python-home.mjs
+  s_1c1eee43656932::t_f6c1cda264524d 18-19,23
+packs/python/pyproject.toml
+  s_1c1eee43656932::t_f234edd18693ae 26-27
+packs/python/scripts/pack/python.mjs
+  s_1c1eee43656932::t_ad36f8174bbf92 7-8,17,208,232-234
+packs/python/scripts/pack/python/agents/commands/review.md
+  s_d22d32a80340a3::t_02142d62888591 1-5
+packs/python/scripts/pack/python/agents/rules/code.md
+  s_1c1eee43656932::t_a61c812dce00dc 1-219
+packs/python/scripts/pack/python/agents/rules/live-app.md
+  s_d22d32a80340a3::t_5a9e8a16d4b71e 1-57
+packs/python/scripts/pack/python/agents/rules/plans.md
+  s_d22d32a80340a3::t_640d16b7f54dec 1-17
+packs/python/scripts/pack/python/agents/skills/implement/SKILL.md
+  s_1c1eee43656932::t_c66eb201310604 1-139
+packs/python/scripts/pack/python/agents/skills/verify/SKILL.md
+  s_1c1eee43656932::t_44e4795e22e011 1-61
+packs/python/scripts/pack/python/hooks.mjs
+  s_d22d32a80340a3::t_31acae80efaa8c 1-457
+packs/python/scripts/pack/python/run.mjs
+  s_d22d32a80340a3::t_9bd0e3b425b385 146
+scripts/pack/ts/agents/rules/api.md
+  s_1c1eee43656932::t_db8265b2188883 91-96
+scripts/pack/ts/agents/rules/code.md
+  s_1c1eee43656932::t_b5ed9b1a62b588 149-214
+scripts/pack/ts/agents/rules/data-and-fixtures.md
+  s_1c1eee43656932::t_59365d1846e9e0 114-199
+scripts/pack/ts/agents/rules/live-app.md
+  s_1c1eee43656932::t_5d58a63030e860 27-54
+scripts/pack/ts/agents/rules/specs.md
+  s_1c1eee43656932::t_20a30eb36d7a3f 170-240
+scripts/pack/ts/agents/skills/implement/SKILL.md
+  s_1c1eee43656932::t_d55ef8db138174 128-136
+scripts/pack/ts/agents/skills/setup/SKILL.md
+  s_1c1eee43656932::t_ea721dbde01e4c 114-135
+scripts/pack/ts/agents/skills/verify/SKILL.md
+  s_1c1eee43656932::t_b6c2de6a9d4871 30-60
+agents/rules/02-guardrails.md
+  s_1c1eee43656932::t_0b0978e73319e3 19
+agents/rules/plans.md
+  s_1c1eee43656932::t_f574d8673e5758 126,159
+bin/test/python-hooks.test.mjs
+  s_1c1eee43656932::t_130db88746b6b1 1-178
+packs/python/scripts/pack/python/agents/rules/00-project-map.md
+  s_1c1eee43656932::t_7c05c2169e640a 1-54
+packs/python/scripts/pack/python/agents/rules/02-guardrails.md
+  s_1c1eee43656932::t_210ac10474fd78 1-25
+packs/python/scripts/pack/python/agents/rules/api.md
+  s_1c1eee43656932::t_f9e314264d3ad2 1-109
+packs/python/scripts/pack/python/agents/rules/data-and-fixtures.md
+  s_1c1eee43656932::t_052d9378083f6d 1-218
+packs/python/scripts/pack/python/agents/rules/specs.md
+  s_1c1eee43656932::t_f7ba2bca2e61b0 1-245
+packs/python/scripts/pack/python/agents/rules/ui.md
+  s_1c1eee43656932::t_ca1d2f00a8ffe8 42,54,169-173,175-176
+packs/python/scripts/pack/python/agents/skills/setup/SKILL.md
+  s_1c1eee43656932::t_be73428a88a0dc 1-140
+scripts/pack/ts/agents/rules/02-guardrails.md
+  s_1c1eee43656932::t_67e19b05536dcc 23-25
+scripts/pack/ts/agents/rules/plans.md
+  s_1c1eee43656932::t_a4e99c168d5baf 11-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1af2ec86d7bb6551b5a3b551a5f952c1680372a6",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

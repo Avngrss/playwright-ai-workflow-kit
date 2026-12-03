@@ -1,0 +1,99 @@
+bin/test/coverage-table.test.mjs
+  s_d22d32a80340a3::t_84d056e9a3c08d 81,83
+bin/test/python-pack.test.mjs
+  s_1c1eee43656932::t_a534b8e051cb15 1-160
+packs/python/src/reporting/plugin.py
+  s_1c1eee43656932::t_877afcb0d3831d 1-66
+scripts/agent/suite-coverage.mjs
+  s_1c1eee43656932::t_f218505992904a 85
+scripts/agent/test-result.mjs
+  s_1c1eee43656932::t_33042479ff647e 10,19-20
+scripts/gate/context.mjs
+  s_d22d32a80340a3::t_79ce7dee930228 15-16
+bin/test/fixtures/pack-contract-python/home/package.json
+  s_1c1eee43656932::t_8c397d43f09a57 1
+bin/test/fixtures/pack-contract-python/home/src/fixtures/shop/test.py
+  s_1c1eee43656932::t_22c21cbaa9e8cb 1-5
+bin/test/fixtures/pack-contract-python/home/src/pages/shop/cart_page.py
+  s_1c1eee43656932::t_755c793739e068 1-9
+bin/test/fixtures/pack-contract-python/home/tests/api/shop/orders/history/history_api_test.py
+  s_1c1eee43656932::t_15d9f4ed65fb80 1-25
+bin/test/fixtures/pack-contract-python/home/tests/e2e/shop/orders/repeat_order_e2e_test.py
+  s_1c1eee43656932::t_806c5ace1b8137 1-13
+bin/test/fixtures/pack-contract-python/home/tests/ui/shop/orders/checkout/checkout_ui_test.py
+  s_1c1eee43656932::t_8259736588b5cc 1-39
+bin/test/fixtures/pack-contract-python/home/tests/ui/shop/orders/checkout/checkout_visual_ui_test.py
+  s_1c1eee43656932::t_91930b09c81a02 1-11
+bin/test/fixtures/pack-contract-python/home/tests/ui/shop/orders/returns/returns_ui_test.py
+  s_1c1eee43656932::t_173b5ca3816205 1-15
+bin/test/fixtures/pack-contract-python/test-list.golden.json
+  s_1c1eee43656932::t_1243eae62f39d7 1-490
+bin/test/install.test.mjs
+  s_1c1eee43656932::t_96cf6413daa014 107,111-113,115-118
+packs/README.md
+  s_1c1eee43656932::t_4edbe457943095 6-8
+packs/python/conftest.py
+  s_1c1eee43656932::t_4205adc3022748 1-4
+packs/python/pyproject.toml
+  s_1c1eee43656932::t_e55d664dd0ed7c 1-34
+packs/python/scripts/pack/python.files
+  s_1c1eee43656932::t_435ab3fe8dfef3 1-5
+packs/python/scripts/pack/python.mjs
+  s_1c1eee43656932::t_3a4c8f958e9273 2-6,10-18,21-26,30,33-39,41-200,207-209,215,217-219,231
+packs/python/scripts/pack/python/core.mjs
+  s_1c1eee43656932::t_a667a2113f22b7 1-14
+packs/python/scripts/pack/python/files.mjs
+  s_1c1eee43656932::t_85b246ddf62cb1 1-38
+packs/python/scripts/pack/python/read_source.py
+  s_1c1eee43656932::t_752823e578bcea 1-280
+packs/python/scripts/pack/python/reader.mjs
+  s_1c1eee43656932::t_2b6f38a1c49579 1-42
+packs/python/src/fixtures/test.py
+  s_1c1eee43656932::t_90555e293d4266 1-126
+packs/python/src/reporting/steps.py
+  s_1c1eee43656932::t_d3fe1c931b0853 1-25
+packs/python/src/reporting/tags.py
+  s_1c1eee43656932::t_d23e25761fe36a 1-60
+packs/python/src/reporting/tms.py
+  s_1c1eee43656932::t_1f97e28e38d7c2 1-41
+scripts/agent/coverage-table.mjs
+  s_1c1eee43656932::t_db3c1ea6fc29dc 135
+scripts/agent/kit-use.mjs
+  s_1c1eee43656932::t_84f6fa078c4cd7 124
+scripts/agent/verify.mjs
+  s_1c1eee43656932::t_5cd4a8f2f31cfd 120
+scripts/gate/layout.mjs
+  s_1c1eee43656932::t_e1c1c377a159f3 83
+scripts/gate/plans.mjs
+  s_1c1eee43656932::t_fa1e2aa7e68a26 113-117,119
+scripts/gate/repeats.mjs
+  s_1c1eee43656932::t_bf4ccda463f885 9,13,24
+scripts/pack/contracts.md
+  s_1c1eee43656932::t_9b931b29ecfeba 68
+scripts/pack/ts.mjs
+  s_1c1eee43656932::t_1c87a3c05dc076 66,208-211,213-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d4e1378dfafd21e819a7d44ccb84ed4e1d3b143",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

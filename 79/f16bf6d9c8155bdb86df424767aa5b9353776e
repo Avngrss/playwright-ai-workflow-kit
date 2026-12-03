@@ -1,0 +1,161 @@
+README.md
+  s_d22d32a80340a3::t_9d375ef97c8244 131
+agents/commands/review.md
+  s_d22d32a80340a3::t_4109f7dfd7c1cf 22
+agents/rules/00-project-map.md
+  s_d22d32a80340a3::t_cc004ae0818a73 2,15,38
+agents/rules/02-guardrails.md
+  s_d22d32a80340a3::t_9691c43e66cf6d 19,28,48,60,89,91
+agents/rules/api.md
+  s_d22d32a80340a3::t_15f54e31c6dd37 2-3,18,41
+agents/rules/code.md
+  s_d22d32a80340a3::t_ceef68be547886 2-3,12,14,16,26,28,119,153
+agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_d5eb13b97df107 2-3,9,40,42,44
+agents/rules/live-app.md
+  s_d22d32a80340a3::t_e863d0c255ad0e 3,86
+agents/rules/plans.md
+  s_d22d32a80340a3::t_2c0b6ea840d03f 125,258,474
+agents/rules/specs.md
+  s_d22d32a80340a3::t_895fc2ce2d5493 2-3,9,22,24,26,37,99,101
+agents/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_87947b92b1307f 50,52,54,56,58
+agents/skills/setup/SKILL.md
+  s_d22d32a80340a3::t_171160596e9e36 35,184-186,295
+agents/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_b8102f5d33d7b1 248,256
+allurerc.mjs
+  s_d22d32a80340a3::t_60ccea4c61f6f5 9-10
+bin/kit.mjs
+  s_d22d32a80340a3::t_3a1336401a15b1 146-153,155,163,166,189,192,195
+bin/test/run-tests.test.mjs
+  s_1c1eee43656932::t_b645957c181fc8 2-4,7,9-13,16-19,28-39
+bin/test/stop-check.test.mjs
+  s_d22d32a80340a3::t_fee8fc50bcb65e 105-115
+bin/test/upgrade.test.mjs
+  s_d22d32a80340a3::t_5b92e8f3b2a5d8 152-175
+bin/update.mjs
+  s_d22d32a80340a3::t_f31b756983d4b6 10,30,48-56
+bin/upgrade.mjs
+  s_d22d32a80340a3::t_95a0c4eb097cb8 9-11,18,123-127,131,137-138,149
+docs/getting-started.md
+  s_d22d32a80340a3::t_b88c64dae21f8a 22
+docs/workflow.md
+  s_d22d32a80340a3::t_51844b44ac4de8 50-51
+package.json
+  s_d22d32a80340a3::t_9c73e6ab381e7f 14-16,28,39,53,58-59
+packs/README.md
+  s_1c1eee43656932::t_ae53f61a8ae654 1-7
+packs/python/ci/github/playwright.yml
+  s_1c1eee43656932::t_3b1b234247ff3f 1-27
+packs/python/ci/gitlab/gitlab-ci.yml
+  s_1c1eee43656932::t_76f2ea20e45aab 1-19
+packs/python/scripts/pack/python.files
+  s_1c1eee43656932::t_a8c035c4b22d65 1-5
+packs/python/scripts/pack/python/agents/globs.json
+  s_1c1eee43656932::t_02c038095bc100 1-7
+scripts/agent/add-app.mjs
+  s_1c1eee43656932::t_db377440e78fd1 2-7,13,31
+scripts/agent/api-types.mjs
+  s_1c1eee43656932::t_5f5f10ded8a58e 3-7,15,40-43,49-50,61,65
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_8e6642936eeb35 7-9,12,19,28-29,36,48,53,63-66,68,82-83
+scripts/agent/spec-draft.mjs
+  s_1c1eee43656932::t_38e187d949e9cc 2-8,18,140,149,152,156-158,161-166,169,171,173-174,180
+scripts/agent/stand-find.mjs
+  s_d22d32a80340a3::t_47a335c1b8ade6 44-45,139,142,200
+scripts/agent/stop-check.mjs
+  s_d22d32a80340a3::t_73556b641d94b9 25,32-39
+scripts/gate/advice.mjs
+  s_d22d32a80340a3::t_27b4f390f143ed 14
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_9a8ae2cabb325e 73-105
+scripts/pack/ts.files
+  s_1c1eee43656932::t_f2a6987466dd61 1-18
+scripts/pack/ts.mjs
+  s_1c1eee43656932::t_ef06a086d0958f 17-18,212-220,224-246
+scripts/pack/ts/agents/commands/review.md
+  s_d22d32a80340a3::t_62ed4fa84473aa 1-5
+scripts/pack/ts/agents/globs.json
+  s_d22d32a80340a3::t_72057aaf0601c0 1-7
+scripts/pack/ts/agents/rules/00-project-map.md
+  s_d22d32a80340a3::t_b13f2324b4d9b6 1-49
+scripts/pack/ts/agents/rules/02-guardrails.md
+  s_d22d32a80340a3::t_5b893e6e361871 1-22
+scripts/pack/ts/agents/rules/api.md
+  s_d22d32a80340a3::t_55261dc5985d6e 1-90
+scripts/pack/ts/agents/rules/code.md
+  s_d22d32a80340a3::t_4f440edbbd4476 1-148
+scripts/pack/ts/agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_dc455ba6ea0369 1-113
+scripts/pack/ts/agents/rules/live-app.md
+  s_d22d32a80340a3::t_cbda4380b3ec32 1-26
+scripts/pack/ts/agents/rules/plans.md
+  s_d22d32a80340a3::t_8cc17a81a0be1c 1-10
+scripts/pack/ts/agents/rules/specs.md
+  s_d22d32a80340a3::t_c08e965644c8e5 1-169
+scripts/pack/ts/agents/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_3780c1bdec5e9c 1-127
+scripts/pack/ts/agents/skills/setup/SKILL.md
+  s_d22d32a80340a3::t_742aff33d4a363 1-113
+scripts/pack/ts/agents/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_b05e6c8e8c7d83 1-29
+scripts/pack/ts/run.mjs
+  s_1c1eee43656932::t_7914ab27318d56 1-184
+src/reporting/failure-cause.ts
+  s_d22d32a80340a3::t_1d60f35d35f185 9
+bin/install.mjs
+  s_d22d32a80340a3::t_0af7fa945153a5 6,12-13,54,64,129,172-181,201,219-228,237-241
+bin/ownership.mjs
+  s_d22d32a80340a3::t_d5cf7be78405d4 6-7,10-12,18-30,40-75
+bin/test/install.test.mjs
+  s_d22d32a80340a3::t_1508aed0fc721c 37,97-128
+packs/python/scripts/pack/python.mjs
+  s_d22d32a80340a3::t_0e56d46bbd14c0 1-53
+scripts/agent/agents-sync.mjs
+  s_d22d32a80340a3::t_7140bf3b70f7d9 26-31,37,43-44,50-94,171-173,178,293-294
+scripts/agent/kit-use.mjs
+  s_d22d32a80340a3::t_598d8bcdd5a04f 1-127
+scripts/agent/spoil-reading.mjs
+  s_d22d32a80340a3::t_5470e82653c77a 7,10,13-17
+scripts/auth.mjs
+  s_d22d32a80340a3::t_31885774b7bc90 27-28,172-176,182-184,188-189,197
+scripts/gate/pointers.mjs
+  s_d22d32a80340a3::t_8b8218d29547b2 2-4,8-13,15,19-24,33
+scripts/pack/cli.mjs
+  s_d22d32a80340a3::t_ed759d273972d5 2-3,7-9,21-26,28
+scripts/pack/index.mjs
+  s_d22d32a80340a3::t_82b546b3e54171 20-26
+scripts/pack/ts/hooks.mjs
+  s_d22d32a80340a3::t_9604c470b14559 1-332
+scripts/report/causes.json
+  s_d22d32a80340a3::t_1135eb4bc05392 3,13,18-24,26
+scripts/run-tests.mjs
+  s_d22d32a80340a3::t_fb63c3a44198f4 2-4,16,21-22,26,28-30,33-36,38-48,77-79,81-87,90,100-101,108-109,111,116-117,134-137,141-142,146,149,152,154-159,161,163,166-170,175,177,183
+src/reporting/run-summary.ts
+  s_d22d32a80340a3::t_0a0da6ef5d880a 3,77,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "79f16bf6d9c8155bdb86df424767aa5b9353776e",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

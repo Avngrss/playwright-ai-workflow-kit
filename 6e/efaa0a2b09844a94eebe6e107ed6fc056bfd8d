@@ -1,0 +1,19 @@
+bin/test/python-home.mjs
+  s_083c582b5a6d3a::t_f386bc63dd9c76 14-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6eefaa0a2b09844a94eebe6e107ed6fc056bfd8d",
+  "prompts": {},
+  "sessions": {
+    "s_083c582b5a6d3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_083c582b5a6d3a",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

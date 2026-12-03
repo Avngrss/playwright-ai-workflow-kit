@@ -1,0 +1,299 @@
+bin/test/install.test.mjs
+  s_1c1eee43656932::t_680ad2c6717660 87
+agents/notes/copilot.md
+  s_d22d32a80340a3::t_5713dcf2332756 8
+src/setup/undo-journal.ts
+  s_d22d32a80340a3::t_9f46ef5b8d370e 1-189
+agents/rules/specs.md
+  s_d22d32a80340a3::t_6d2164a9845153 2,16,19,23-26,30-32,115,137,139-140,149-150,152-153,182,220,231,245-246,249
+"docs/Layer Routing Algorithm.md"
+  s_d22d32a80340a3::t_e99db65ca39316 112,183,251,256,262,270-272,285,288-291,305-308,310,333,335,404,519
+.claude/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_ca2c90e3b3c327 3,18,66-67,73-75,141-143,163-165,213,255-256,313-316,319-321,354-355,384-439
+src/fixtures/pages.fixture.ts
+  s_d22d32a80340a3::t_3b9cbb7c258888 108-116,118-125,150-156
+agents/commands/heal.md
+  s_5a14ef979817d5::t_88683e36160fee 8
+agents/rules/01-workflow.md
+  s_d22d32a80340a3::t_ef0e603645637d 2,27-28,68-76
+  s_5a14ef979817d5::t_9d5af76a9887e7 84
+scripts/gate/support.mjs
+  s_d22d32a80340a3::t_77a168e89cb594 60-82,84-86,91-105,117-147,204
+.claude/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_9193f1d547bff1 49,79-82,86-88,115-117,135-139,170,175-177,181-186,190-208,229-251
+bin/test/check-rules.test.mjs
+  s_d22d32a80340a3::t_22be07ce409f3b 1-247
+.claude/skills/implement/SKILL.md
+  s_1c1eee43656932::t_d84b3a751647b4 3,21-22,38-40,46-47,69-71,89-92,111-112,165-166,181
+  s_5a14ef979817d5::t_a215e5218bf01c 55,77
+  s_5a14ef979817d5::t_025f8b6b760efb 61-64,78-79
+agents/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_17ed24e4190182 3,20-21,37-39,45-46,68-70,88-91,164-165,180
+  s_5a14ef979817d5::t_0c2469e12b6a3c 54,60,76,110
+  s_5a14ef979817d5::t_6462a5494214ba 61-63,77-78,111
+.claude/skills/setup/SKILL.md
+  s_1c1eee43656932::t_6b150df50e55b1 393-395
+src/setup/app-messages.ts
+  s_d22d32a80340a3::t_15fedcbe47b029 8-9
+.cursor/commands/escaped-bugs.md
+  s_d22d32a80340a3::t_74ec3115536d81 1-15
+agents/rules/02-guardrails.md
+  s_d22d32a80340a3::t_d500fdc1bf3577 42-44
+src/reporting/product-change.ts
+  s_d22d32a80340a3::t_61923d64614f44 115
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_787238d8d6752a 15,26,40
+src/fixtures/api.fixture.ts
+  s_d22d32a80340a3::t_277da3acda05cb 1,5-7,20-31
+scripts/agent/coverage-table.mjs
+  s_d22d32a80340a3::t_490bf54ad7a518 7-8,12-20,81-82,97,102,135,138-139,149-151,154
+bin/test/plan-confirm.test.mjs
+  s_d22d32a80340a3::t_51f5f184939483 49-51,69-82
+scripts/gate/routes.mjs
+  s_d22d32a80340a3::t_f53f4f4fe99fbe 98-105,109,115,152,162
+src/assertions/shared/toast.ts
+  s_74fe921a5745b2::t_a77d1ef84fe88c 1,8-9,11-15,17
+docs/backlog.md
+  s_1c1eee43656932::t_2900d946b29f07 1-19
+.claude/rules/01-workflow.md
+  s_1c1eee43656932::t_7d5bf8781ba667 24-25,65-73
+  s_5a14ef979817d5::t_84c4608776c7e0 81
+src/reporting/secret-scrub.reporter.ts
+  s_d22d32a80340a3::t_c6a4805ea149c6 20
+specs/project-map.md
+  s_d22d32a80340a3::t_518aa6577acea6 74,156-159
+bin/test/undo-ledger.test.mjs
+  s_d22d32a80340a3::t_dba3713c3377d0 1-46
+bin/test/spoil-reading.test.mjs
+  s_d22d32a80340a3::t_54d2ff16eb84ad 1-37
+.cursor/commands/review.md
+  s_1c1eee43656932::t_e6a4de8f5f94da 5-6,29-31,53-55,62-64
+src/assertions/shared/sign-in.ts
+  s_74fe921a5745b2::t_5e8d6f65bde375 27-36,41-50,56
+scripts/gate/context.mjs
+  s_d22d32a80340a3::t_166da40a1b82b8 185-209
+agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_1674f87f915ed2 2,46,76-79,83-85,112-114,132-136,167,172-174,178-183,187-205,226-248
+agents/commands/verify.md
+  s_5a14ef979817d5::t_57af6b64f45197 10
+scripts/agent/verify.mjs
+  s_d22d32a80340a3::t_2efbefa0c94d93 52,470,560
+agents/rules/code.md
+  s_d22d32a80340a3::t_8c855d011384d3 2,22-24,31-33,45-80,84-85,96,105,122,155,157-158,182,204-211,215-216,228-229,263-264
+scripts/agent/plan-block.mjs
+  s_d22d32a80340a3::t_e1bd0502f2eea1 16-18,44-45,67
+.claude/rules/claude-code.md
+  s_d22d32a80340a3::t_6f6dd586d7f14d 10
+.cursor/rules/code.mdc
+  s_d22d32a80340a3::t_e3cd72c93019ab 2,23-25,32-34,46-81,85-86,97,106,123,156,158-159,183,205-212,216-217,229-230,264-265
+src/data/sweeps.ts
+  s_d22d32a80340a3::t_4b11efb73c2b0d 5-10
+src/setup/undo-ledger.ts
+  s_d22d32a80340a3::t_9bf94695e6d96a 1-48
+scripts/agent/plan-confirm.mjs
+  s_d22d32a80340a3::t_383e9742cb33ac 13,51-52,63,92,95,105-107
+src/reporting/tms.ts
+  s_d22d32a80340a3::t_3193bba68ac529 6
+scripts/gate/reading.mjs
+  s_d22d32a80340a3::t_a7e744772ca2bf 1,22-127,158-196
+docs/failure-reporting.md
+  s_d22d32a80340a3::t_677f5f620a1d1a 25-26,56,75-76,142-143
+scripts/gate/cases.mjs
+  s_d22d32a80340a3::t_76ef513f76fe27 4,153,170-173,319-321,324-330,439-458,471
+.cursor/rules/01-workflow.mdc
+  s_1c1eee43656932::t_771e691f38fe64 2,28-29,69-77
+  s_5a14ef979817d5::t_a99f0d40b77a27 85
+src/fixtures/data.fixture.ts
+  s_d22d32a80340a3::t_4d8dc5be9ff48d 1-4,7,9-16,20-24,32-69,72-93
+agents/commands/escaped-bugs.md
+  s_d22d32a80340a3::t_887c1c3a2751c4 1-14
+src/setup/sweep.global.ts
+  s_d22d32a80340a3::t_4d026b53ce3735 6,9-14,34-42
+.cursor/rules/specs.mdc
+  s_d22d32a80340a3::t_50faf08e9cd708 2,17,20,24-27,31-33,116,138,140-141,150-151,153-154,183,221,232,246-247,250
+src/reporting/failure-cause.ts
+  s_d22d32a80340a3::t_cc344f66cbd366 107-112,170,177,183
+scripts/run-tests.mjs
+  s_d22d32a80340a3::t_293274de082807 14,232-245,255,257
+.claude/rules/specs.md
+  s_d22d32a80340a3::t_5e350d41ec3fc6 16,19,23-26,30-32,115,137,139-140,149-150,152-153,182,220,231,245-246,249
+.claude/rules/plans.md
+  s_5a14ef979817d5::t_6006191b1318b4 48-50
+  s_1c1eee43656932::t_c11d5ea701ffd0 125,138-140,148-165,197-198,301,325-326,361,376-388,407,423-426
+  s_5a14ef979817d5::t_ac92c4dc42917b 416
+  s_5a14ef979817d5::t_f06f8e3fe25a5e 51-52,417
+.claude/rules/api.md
+  s_d22d32a80340a3::t_b421caba8b9a3a 36-37,57-58,63-65,77-80,102,105-107
+.claude/rules/code.md
+  s_d22d32a80340a3::t_7f470885e37c2f 23-25,32-34,46-81,85-86,97,106,123,156,158-159,183,205-212,216-217,229-230,264-265
+.cursor/rules/data-and-fixtures.mdc
+  s_d22d32a80340a3::t_e915afb797c6af 2,47,77-80,84-86,113-115,133-137,168,173-175,179-184,188-206,227-249
+.cursor/rules/plans.mdc
+  s_5a14ef979817d5::t_6623322baf6ac5 49
+  s_1c1eee43656932::t_04bcc2ae6aa534 2,126,139-141,149-166,198-199,302,326-327,362,377-389,408,424-427
+  s_5a14ef979817d5::t_05cce7d8c8194f 417
+  s_5a14ef979817d5::t_f15770688918a7 50-53,418
+.cursor/commands/verify.md
+  s_1c1eee43656932::t_d9a8be3521257e 9
+agents/skills/plan/SKILL.md
+  s_5a14ef979817d5::t_eb93433e514ca1 185-187
+  s_d22d32a80340a3::t_ac720051cbf0a8 59-61,99,101-103,201-204,239-240,287-288
+agents/rules/live-app.md
+  s_5a14ef979817d5::t_da19930cc2babe 2,45,62-85,88-89,144-145
+.claude/skills/plan/SKILL.md
+  s_5a14ef979817d5::t_e0d778543ec2ad 60-62,100,102-104,202-205,240-241,288-289
+  s_5a14ef979817d5::t_c3144c88473308 186-188
+.claude/rules/ui.md
+  s_d22d32a80340a3::t_b153330ae4f737 152,158-159,189-191,197-198
+agents/skills/verify/SKILL.md
+  s_5a14ef979817d5::t_ff9291966bd3e8 254-255
+  s_d22d32a80340a3::t_41021a3717317d 3,17,65-66,72-74,140-142,162-164,212,312-315,318-320,353-354,383-438
+agents/commands/review.md
+  s_d22d32a80340a3::t_0cf442509d2ae6 6-7,30-32,54-56,63-65
+.claude/commands/plan.md
+  s_5a14ef979817d5::t_974ee782234894 8-9
+  s_1c1eee43656932::t_800d245adbf4af 14-15
+scripts/agent/spoil-reading.mjs
+  s_d22d32a80340a3::t_8b7a19807b4a46 1-85
+src/fixtures/reporting.fixture.ts
+  s_d22d32a80340a3::t_1141951d34d14f 7
+package.json
+  s_d22d32a80340a3::t_413732657fad40 35
+agents/rules/plans.md
+  s_d22d32a80340a3::t_b0400b0a7a4543 2,125,138-140,148-165,197-198,301,325-326,361,376-388,407,423-426
+  s_5a14ef979817d5::t_030b8ac746c7d3 48-50
+  s_5a14ef979817d5::t_a0271b36d31289 416
+  s_5a14ef979817d5::t_c9b5a180600ba9 51-52
+  s_5a14ef979817d5::t_f6a92beb552d0a 417
+.claude/rules/live-app.md
+  s_5a14ef979817d5::t_9e39988b33ee73 47,64-87,90-91,146-147
+src/assertions/shared/sort-filter.ts
+  s_74fe921a5745b2::t_246df642dbf0a6 24-30,32-57,79
+src/reporting/severity.ts
+  s_d22d32a80340a3::t_9fe56c56eca170 2-3
+.cursor/rules/ui.mdc
+  s_d22d32a80340a3::t_87613c8c2e094d 150,156-157,187-189,195-196
+scripts/gate/plans.mjs
+  s_d22d32a80340a3::t_4c1bae3cc540a6 169-206,241,253-259,263,271-273,289-292,321-323
+agents/commands/plan.md
+  s_d22d32a80340a3::t_2b601f172a0c30 13-14
+  s_5a14ef979817d5::t_52e6e6eac0b6f1 7-8
+tests/smoke/sign-in.smoke.spec.ts
+  s_d22d32a80340a3::t_faba57e7ad66fd 2-3,54,77-78,98
+.cursor/rules/api.mdc
+  s_d22d32a80340a3::t_caf1606efb57bc 2,35-36,56-57,62-64,76-79,101,104-106
+agents/notes/claude-code.md
+  s_d22d32a80340a3::t_8a33489bb21e58 9
+agents/commands/implement.md
+  s_5a14ef979817d5::t_76013e96bb86a1 8
+  s_5a14ef979817d5::t_2315c4403a3a66 9-10
+scripts/gate/specs.mjs
+  s_d22d32a80340a3::t_a9c5ba65939154 3,6,9-15,45-46,50-51,53,55-56,72-111,113,119-121
+agents/rules/api.md
+  s_d22d32a80340a3::t_d3e1131e6ad91e 2,34-35,55-56,61-63,75-78,100,103-105
+scripts/gate/layout.mjs
+  s_d22d32a80340a3::t_20caf736136890 103-105,122
+docs/workflow.md
+  s_d22d32a80340a3::t_546c8b9e972ee2 27-28,38-39,72,261-275,419-420,428-429,448,466-471,601-608,638
+scripts/gate/patterns.mjs
+  s_d22d32a80340a3::t_f7286accef7b2f 15,29
+agents/rules/ui.md
+  s_d22d32a80340a3::t_1fbb971361434b 149,155-156,186-188,194-195
+.cursor/commands/plan.md
+  s_1c1eee43656932::t_ef60a38761c20f 12-13
+  s_5a14ef979817d5::t_86db0508c89789 6-7
+docs/auth-strategy.md
+  s_d22d32a80340a3::t_4842a1bf75f5e8 80-82
+agents/skills/setup/SKILL.md
+  s_5a14ef979817d5::t_846d61a1c6cb7a 392-394
+docs/test-strategy.md
+  s_d22d32a80340a3::t_56d4f6a1c5c2d3 1,3-6,11-12,18-20,22,53-62,69,90-93,114-115,128,155,164-168,171-173,177-182,185-189,197-199,204,210,216,236-237
+.cursor/rules/02-guardrails.mdc
+  s_d22d32a80340a3::t_44066919f94cbc 43-45
+.claude/commands/escaped-bugs.md
+  s_d22d32a80340a3::t_6c604c18f51325 1-15
+bin/test/run-tests.test.mjs
+  s_d22d32a80340a3::t_bc8817605b3a85 1-20
+scripts/gate/advice.mjs
+  s_d22d32a80340a3::t_0ad5f440521bd4 45,79,81,83
+.claude/commands/heal.md
+  s_5a14ef979817d5::t_02c836cbdee4d6 9
+bin/test/plan-guards.test.mjs
+  s_d22d32a80340a3::t_fddb60e1cb8f19 206-235,380-403
+scripts/agent/suite-coverage.mjs
+  s_d22d32a80340a3::t_18ac2a257b1e9b 11-14,29,137-138,143,165-166,195-200,212,218-219,250
+src/assertions/shared/http.ts
+  s_d22d32a80340a3::t_51d8bd7c4f2fb5 6,30,50,78,100,109-153,165-168,174
+bin/test/coverage-table.test.mjs
+  s_1c1eee43656932::t_6dfc39e0535419 4,16-17,37,40-43,53,58,63-65
+src/reporting/report-tree.ts
+  s_d22d32a80340a3::t_9e3e4fb6f89b35 82-84,86-108,112-113,129,131
+bin/test/module-names.test.mjs
+  s_d22d32a80340a3::t_d67e171965c66a 1-108
+README.md
+  s_1c1eee43656932::t_2f666d1c8cc617 116,152
+src/data/baseline.ts
+  s_1c1eee43656932::t_2d358fbb926e05 1-20
+src/reporting/readable-allure.reporter.ts
+  s_d22d32a80340a3::t_72f1ebf1a3e9ca 180-184,220,224-225,243-252,292,316
+.claude/commands/verify.md
+  s_1c1eee43656932::t_599bc5e8d47f61 11
+.claude/rules/02-guardrails.md
+  s_d22d32a80340a3::t_81ee00b01ce838 39-41
+.cursor/commands/implement.md
+  s_1c1eee43656932::t_8dc78419b29286 8-9
+  s_5a14ef979817d5::t_00fce49a6bc737 7
+scripts/agent/spec-draft.mjs
+  s_d22d32a80340a3::t_e69c68294f8f26 104-106,199-202,309,355
+.claude/agents/reviewer.md
+  s_1c1eee43656932::t_a31664aa29ada3 12-13,36-38,60-62,69-71
+scripts/agent/agents-sync.mjs
+  s_d22d32a80340a3::t_bf3b482f50e337 13
+.claude/commands/implement.md
+  s_5a14ef979817d5::t_698bb4e84c53c9 9
+  s_1c1eee43656932::t_57437dd747b77e 10-11
+.cursor/commands/heal.md
+  s_5a14ef979817d5::t_d903da92b8fe65 7
+.cursor/rules/live-app.mdc
+  s_5a14ef979817d5::t_a0474483ca734b 2,46,63-86,89-90,145-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5695a8f2cb51831b5c6ef92f7ae6e34b4d34daa6",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_5a14ef979817d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6586234-08a2-446c-b9e2-f5c8a7f3a2b1",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_74fe921a5745b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18804424-ec36-4120-80ae-31b297d026d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

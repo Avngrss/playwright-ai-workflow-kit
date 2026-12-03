@@ -1,0 +1,25 @@
+"docs/Layer Routing Algorithm.md"
+  s_d22d32a80340a3::t_322c19ee501099 7-16,124,272-282,350,356,424-427,429,436
+docs/failure-reporting.md
+  s_d22d32a80340a3::t_bb5d27c508fe7a 4-6,44,60,89,112-113,129-130,139-150
+docs/security-data-handling.md
+  s_d22d32a80340a3::t_7bae3397d15bab 39,41-42,44-53,65-66,78,80
+docs/test-strategy.md
+  s_d22d32a80340a3::t_c20915b9c1e60e 13-14,92,122-129,244,246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "331b3b104a9fcc2f9a3d4592d3c373f14f9ecead",
+  "prompts": {},
+  "sessions": {
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

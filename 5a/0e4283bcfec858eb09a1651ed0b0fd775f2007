@@ -1,0 +1,47 @@
+packs/python/src/reporting/plugin.py
+  s_1c1eee43656932::t_8ebffe430f064c 28-29,47,49-50,52-53,55,67,69,257-258,338-339,353-358,389-390,395-398,403,409,411-416,427-446,459,472-473,501-503,539,545-568,577-578,590,594-595,599,608,613-614,618,648-650,657-658,718,744-766,770-773
+packs/python/src/reporting/product_change.py
+  s_1c1eee43656932::t_33ab78e40018d0 1-243
+packs/python/src/reporting/report_tree.py
+  s_1c1eee43656932::t_cf466425886894 1-120
+packs/python/src/reporting/tms.py
+  s_1c1eee43656932::t_6676d875b7fd18 8-9,14,18-19,46-59
+bin/test/drift.test.mjs
+  s_1c1eee43656932::t_1117a194e8f50a 1-90
+bin/test/fixtures/drift/causes.json
+  s_1c1eee43656932::t_03960798803f02 1-110
+bin/test/fixtures/drift/readable.json
+  s_1c1eee43656932::t_a5b2fb9155f432 1-107
+bin/test/python/drift_units_test.py
+  s_1c1eee43656932::t_d98300ce4fb025 1-54
+bin/test/python/product_report_units_test.py
+  s_1c1eee43656932::t_422f960a02c14b 1-200
+packs/python/pyproject.toml
+  s_1c1eee43656932::t_cced242b1081eb 15-16,31,37
+packs/python/src/fixtures/pages.py
+  s_1c1eee43656932::t_13814a67a6767d 26,98-106
+packs/python/src/reporting/allure_post.py
+  s_1c1eee43656932::t_0ca8b5b27de603 1-192
+packs/python/src/reporting/failure_cause.py
+  s_1c1eee43656932::t_d4c8e8eea738e4 12-13,95-96
+packs/python/src/reporting/notes.py
+  s_1c1eee43656932::t_a32d04069b6190 7,70-75
+packs/python/src/reporting/readable_error.py
+  s_1c1eee43656932::t_05b5be11cd573a 11,78-81,85-86,106-109,111-112,115,122-193,197-199,201-202,205-206,212-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a0e4283bcfec858eb09a1651ed0b0fd775f2007",
+  "prompts": {},
+  "sessions": {
+    "s_1c1eee43656932": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614c2ca0-90e0-4bd2-b573-136e4d4011b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

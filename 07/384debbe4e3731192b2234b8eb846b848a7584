@@ -1,0 +1,25 @@
+.gitleaksignore
+  s_0983a8ce77ee09::t_092d0a86bb583d 4-6
+bin/test/drift.test.mjs
+  s_0983a8ce77ee09::t_bc10ac8cbba376 19-24
+bin/test/fixtures/drift/readable.json
+  s_0983a8ce77ee09::t_12f9a54a74bb48 96-97
+bin/test/python/drift_units_test.py
+  s_0983a8ce77ee09::t_b3b82f38338038 5,21-29,33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "07384debbe4e3731192b2234b8eb846b848a7584",
+  "prompts": {},
+  "sessions": {
+    "s_0983a8ce77ee09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_0983a8ce77ee09",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}

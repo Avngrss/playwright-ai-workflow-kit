@@ -1,0 +1,21 @@
+.github/workflows/kit.yml
+  s_3558b527ef57cc::t_ca7d3cf2732a60 19-21
+bin/test/upgrade.test.mjs
+  s_3558b527ef57cc::t_10fb22f41b264d 156-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a78219fbe1a534e4df06d5e143d5807bff27045",
+  "prompts": {},
+  "sessions": {
+    "s_3558b527ef57cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_3558b527ef57cc",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
