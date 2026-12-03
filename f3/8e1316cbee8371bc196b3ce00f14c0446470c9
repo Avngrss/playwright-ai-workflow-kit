@@ -1,0 +1,57 @@
+README.md
+  s_d22d32a80340a3::t_3d5e0adbda6bbe 3,61-72,83,88,139,143,150-151
+bin/install.mjs
+  s_d22d32a80340a3::t_a0be2f443ddf78 12-13,239,243
+bin/ownership.mjs
+  s_d22d32a80340a3::t_f3e70b6f62ce83 67-73,78,80-83
+bin/test/ci.test.mjs
+  s_d22d32a80340a3::t_1b1eed106475c9 54-105
+bin/test/env-ci.test.mjs
+  s_d22d32a80340a3::t_838d841fc0c257 23,29,67-75
+bin/test/python-home.mjs
+  s_d22d32a80340a3::t_ec2df959c11405 17,19,23
+bin/test/python-run.test.mjs
+  s_d22d32a80340a3::t_25a92abf62111e 30,32-33,156-174
+bin/test/upgrade.test.mjs
+  s_d22d32a80340a3::t_31ac4eb7f0dc1a 187-231
+docs/getting-started.md
+  s_d22d32a80340a3::t_12265c794e49cf 7,18-19,22-25,33,36-37,84
+docs/workflow.md
+  s_d22d32a80340a3::t_30bab38666ccdb 7-10
+packs/python/pyproject.toml
+  s_d22d32a80340a3::t_7ba4be2f94f119 19-20
+packs/python/scripts/pack/python/run.mjs
+  s_d22d32a80340a3::t_33d1fa781c020c 63-64,84
+scripts/run-tests.mjs
+  s_d22d32a80340a3::t_f51d7defcb2e6c 171
+specs/project-map.md
+  s_d22d32a80340a3::t_d3df3d2de0c1aa 70-72,74,79,94,106,114,119-120
+.github/workflows/kit.yml
+  s_d22d32a80340a3::t_739237c2a66828 3-4,16,26-30,35-38
+bin/kit.mjs
+  s_d22d32a80340a3::t_3e5bd594883c6f 79-80,95,98,108-110,128,152,164,172
+bin/test/install.test.mjs
+  s_d22d32a80340a3::t_11541776fd60d6 123-139
+packs/README.md
+  s_d22d32a80340a3::t_dda814ed7747cd 4-21
+packs/python/ci/github/playwright.yml
+  s_d22d32a80340a3::t_1db78105e27134 4-7,14-29,31-37,39-49,51-55,59-224
+packs/python/ci/gitlab/gitlab-ci.yml
+  s_d22d32a80340a3::t_8a693847f7d335 1-3,7-8,10-12,16,18-24,26-41,43-44,47-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f38e1316cbee8371bc196b3ce00f14c0446470c9",
+  "prompts": {},
+  "sessions": {
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
