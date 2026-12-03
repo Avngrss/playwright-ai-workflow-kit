@@ -1,0 +1,107 @@
+{
+  "about": "R7 drift guard (b): a runner's raw error → the readable text the report shows. Each case gives the same failure as the TypeScript pack's Playwright and the Python pack's Playwright/pytest word it (`ts`, `python`, recorded from real runs, call-log noise cut) and the one readable text both packs must give (readable-error.ts readableMessage, readable_error.py readable_message). A locator is spelled per language: `<L…>` in `readable` takes `locators[<L…>][language]`. bin/test/drift.test.mjs runs every case against both packs.",
+  "cases": [
+    {
+      "name": "an action that timed out names its element",
+      "ts": "locator.click: Timeout 500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Pay' })\u001b[22m\n",
+      "python": "Locator.click: Timeout 500ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"Pay\")\n",
+      "readable": "Could not click the element within 0.5 s\nElement: <L>",
+      "locators": { "<L>": { "ts": "getByRole('button', { name: 'Pay' })", "python": "get_by_role(\"button\", name=\"Pay\")" } }
+    },
+    {
+      "name": "a wait that timed out",
+      "ts": "locator.waitFor: Timeout 500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Wishlist') to be visible\u001b[22m\n",
+      "python": "Locator.wait_for: Timeout 500ms exceeded.\nCall log:\n  - waiting for get_by_text(\"Wishlist\") to be visible\n",
+      "readable": "The element did not appear within 0.5 s\nElement: <L>",
+      "locators": { "<L>": { "ts": "getByText('Wishlist')", "python": "get_by_text(\"Wishlist\")" } }
+    },
+    {
+      "name": "a page that did not open in time",
+      "ts": "page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://shop.test/orders\", waiting until \"load\"\u001b[22m\n",
+      "python": "Page.goto: Timeout 15000ms exceeded.\nCall log:\n  - navigating to \"https://shop.test/orders\", waiting until \"load\"\n",
+      "readable": "The page did not open within 15 s"
+    },
+    {
+      "name": "a locator that found two elements",
+      "ts": "locator.click: Error: strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements:\n    1) <button>Save</button> aka getByRole('button', { name: 'Save' }).first()\n    2) <button>Save</button> aka getByRole('button', { name: 'Save' }).nth(1)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Save' })\u001b[22m\n",
+      "python": "Locator.click: Error: strict mode violation: get_by_role(\"button\", name=\"Save\") resolved to 2 elements:\n    1) <button>Save</button> aka get_by_role(\"button\", name=\"Save\").first\n    2) <button>Save</button> aka get_by_role(\"button\", name=\"Save\").nth(1)\n\nCall log:\n  - waiting for get_by_role(\"button\", name=\"Save\")\n",
+      "readable": "locator.click: Error: strict mode violation: <L> resolved to 2 elements:\n    1) <button>Save</button> aka <L1>\n    2) <button>Save</button> aka <L>.nth(1)\nElement: <L>",
+      "locators": {
+        "<L>": { "ts": "getByRole('button', { name: 'Save' })", "python": "get_by_role(\"button\", name=\"Save\")" },
+        "<L1>": { "ts": "getByRole('button', { name: 'Save' }).first()", "python": "get_by_role(\"button\", name=\"Save\").first" }
+      }
+    },
+    {
+      "name": "a named text check: expected, received, how long it waited",
+      "ts": "Page title\n\nexpect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('heading')\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"\nTimeout:  500ms\n\nCall log:\n  - Page title getByRole('heading') with timeout 500ms\n  - waiting for getByRole('heading')\n    6 × locator resolved to <h1>Orders in progress</h1>\n      - unexpected value \"Orders in progress\"\n",
+      "python": "AssertionError: Page title\nExpected value: 'Orders in Progress'\nActual value: Orders in progress \nCall log:\n  - Expect \"to_have_text\" get_by_role(\"heading\") with timeout 500ms\n  - waiting for get_by_role(\"heading\")\n    6 × locator resolved to <h1>Orders in progress</h1>\n      - unexpected value \"Orders in progress\"\n\nAria snapshot:\n- heading \"Orders in progress\" [level=1]",
+      "readable": "Page title\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"\nWaited: 0.5 s"
+    },
+    {
+      "name": "a named count check",
+      "ts": "Items shown\n\nexpect(locator).toHaveCount(expected) failed\n\nLocator:  getByRole('listitem')\nExpected: 3\nReceived: 2\nTimeout:  500ms\n\nCall log:\n  - Items shown getByRole('listitem') with timeout 500ms\n  - waiting for getByRole('listitem')\n    6 × locator resolved to 2 elements\n      - unexpected value \"2\"\n",
+      "python": "AssertionError: Items shown\nExpected value: '3'\nActual value: 2 \nCall log:\n  - Expect \"to_have_count\" get_by_role(\"listitem\") with timeout 500ms\n  - waiting for get_by_role(\"listitem\")\n    6 × locator resolved to 2 elements\n      - unexpected value \"2\"\n",
+      "readable": "Items shown\nExpected: 3\nReceived: 2\nWaited: 0.5 s"
+    },
+    {
+      "name": "a named visibility check on an element that is not there",
+      "ts": "Wishlist link\n\nexpect(locator).toBeVisible() failed\n\nLocator: getByText('Wishlist')\nExpected: visible\nTimeout: 500ms\nError: element(s) not found\n\nCall log:\n  - Wishlist link getByText('Wishlist') with timeout 500ms\n  - waiting for getByText('Wishlist')\n",
+      "python": "AssertionError: Wishlist link\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" get_by_text(\"Wishlist\") with timeout 500ms\n  - waiting for get_by_text(\"Wishlist\")\n\nAria snapshot:\n- heading \"Orders in progress\" [level=1]",
+      "readable": "Wishlist link\nExpected: visible\nReceived: not found on the page\nWaited: 0.5 s"
+    },
+    {
+      "name": "a named value check",
+      "ts": "Total shown\n\nexpect(received).toBe(expected) // Object.is equality\n\nExpected: 13\nReceived: 12",
+      "python": "AssertionError: Total shown\nassert 12 == 13",
+      "readable": "Total shown\nExpected: 13\nReceived: 12"
+    },
+    {
+      "name": "a named text value check",
+      "ts": "Title shown\n\nexpect(received).toBe(expected) // Object.is equality\n\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"",
+      "python": "AssertionError: Title shown\nassert 'Orders in progress' == 'Orders in Progress'\n  \n  - Orders in Progress\n  ?           ^\n  + Orders in progress\n  ?           ^",
+      "readable": "Title shown\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\""
+    },
+    {
+      "name": "the stand refused the connection",
+      "ts": "apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9\nCall log:\n\u001b[2m  - → GET http://127.0.0.1:9/api/orders\u001b[22m\n\u001b[2m    - accept: */*\u001b[22m\n",
+      "python": "APIRequestContext.get: connect ECONNREFUSED 127.0.0.1:9\nCall log:\n  - → GET http://127.0.0.1:9/api/orders\n    - accept: */*\n",
+      "readable": "Could not reach 127.0.0.1:9: connection refused\nRequest: GET http://127.0.0.1:9/api/orders"
+    },
+    {
+      "name": "the stand's host is not found",
+      "ts": "apiRequestContext.get: getaddrinfo ENOTFOUND no-such-host.invalid\nCall log:\n\u001b[2m  - → GET http://no-such-host.invalid/api\u001b[22m\n",
+      "python": "APIRequestContext.get: getaddrinfo ENOTFOUND no-such-host.invalid\nCall log:\n  - → GET http://no-such-host.invalid/api\n",
+      "readable": "Could not reach no-such-host.invalid: host not found\nRequest: GET http://no-such-host.invalid/api"
+    },
+    {
+      "name": "a request with no answer in time",
+      "ts": "apiRequestContext.post: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - → POST https://shop.test/api/orders\u001b[22m\n",
+      "python": "APIRequestContext.post: Timeout 10000ms exceeded.\nCall log:\n  - → POST https://shop.test/api/orders\n",
+      "readable": "No answer within 10 s\nRequest: POST https://shop.test/api/orders"
+    },
+    {
+      "name": "a page the browser could not load",
+      "ts": "page.goto: net::ERR_CONNECTION_REFUSED at https://shop.test/\nCall log:\n\u001b[2m  - navigating to \"https://shop.test/\", waiting until \"load\"\u001b[22m\n",
+      "python": "Page.goto: net::ERR_CONNECTION_REFUSED at https://shop.test/\nCall log:\n  - navigating to \"https://shop.test/\", waiting until \"load\"\n",
+      "readable": "page.goto: net::ERR_CONNECTION_REFUSED at https://shop.test/"
+    },
+    {
+      "name": "the test ran out of time",
+      "ts": "Test timeout of 30000ms exceeded.",
+      "python": "The test ran out of time (limit 30 s)",
+      "readable": "The test ran out of time (limit 30 s)"
+    },
+    {
+      "name": "a sign-in redirect and a token are masked",
+      "ts": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and {{made-up-jwt}}",
+      "python": "The page's request /api/orders answered 401 after https://shop.test/callback?code=abc123&state=xyz — Authorization: Bearer abc.def-ghi and {{made-up-jwt}}",
+      "readable": "The page's request /api/orders answered 401 after https://shop.test/callback?code=***&state=*** — Authorization: Bearer [token] and [token]"
+    },
+    {
+      "name": "the stand-data helper's words and what to check by hand",
+      "ts": "Stand data: order #1042 is gone\nNeeded: an order in status Paid\nCheck by hand: find a paid order in the order list",
+      "python": "AssertionError: Stand data: order #1042 is gone\nNeeded: an order in status Paid\nCheck by hand: find a paid order in the order list",
+      "readable": "Stand data: order #1042 is gone\nNeeded: an order in status Paid\nCheck by hand: find a paid order in the order list"
+    }
+  ]
+}

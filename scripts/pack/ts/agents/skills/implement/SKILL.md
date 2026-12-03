@@ -125,3 +125,12 @@ state, dynamic content, masks and baselines: `specs.md` §Visual checkpoints —
   fields, or a field that must be unique (`data-and-fixtures.md` §Where data lives): search `src/data/**` and
   `src/setup/**` first; the shape from the contract (API) or the live form (UI); called directly, a fixture only
   when several specs reuse it; anything persisted cleaned up. Verify the specs using it (`npm run typecheck` first).
+
+<!-- pack:answer-to -->
+answerTo
+
+<!-- pack:app-test-import -->
+`src/fixtures/<app>/test`
+
+<!-- pack:case-links-call -->
+`caseLinks(<folder>)`

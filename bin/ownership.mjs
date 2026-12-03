@@ -9,7 +9,7 @@
 
 // The kit's own: this installer and its tests, its license, the template's CI (a project gets its own from the
 // installer), the language packs a home takes at its root.
-export const KIT_ONLY = [/^bin\//, /^LICENSE$/, /^\.github\//, /^ci\//, /^packs\//];
+export const KIT_ONLY = [/^bin\//, /^LICENSE$/, /^\.github\//, /^ci\//, /^packs\//, /^\.gitleaksignore$/];
 
 // A project's once installed: the map, the known bugs and the .env names it fills in; the agents it chose; the
 // package and .gitignore the installer merges; the README and .gitattributes a project may have of its own.
@@ -64,12 +64,22 @@ export function languageTree(tree, language = "ts") {
   return out;
 }
 
-/** A package.json as a home of `language` has it: the TypeScript pack's packages left out of another language's. */
+/** A manifest's package entry without its version: `pyright@1.1.414` → `pyright`, `@scope/x@1` → `@scope/x`. */
+export const packageName = (entry) => entry.replace(/(?<=.)@[^@/]*$/, "");
+
+/**
+ * A package.json as a home of `language` has it: the TypeScript pack's packages left out of another language's, that
+ * pack's own (its manifest's `devDependency: <name>@<version>`, e.g. the Python pack's pyright) in — as kit:use writes them.
+ */
 export function languagePackage(pkg, tree, language = "ts") {
   if (language === "ts") return pkg;
   const ts = manifestOf(tree?.["scripts/pack/ts.files"]);
   const out = { ...pkg, devDependencies: { ...(pkg.devDependencies ?? {}) }, overrides: { ...(pkg.overrides ?? {}) } };
-  for (const name of ts.devDependencies) delete out.devDependencies[name];
+  for (const name of ts.devDependencies) delete out.devDependencies[packageName(name)];
   for (const name of ts.overrides) delete out.overrides[name];
+  for (const entry of manifestOf(tree?.[`packs/${language}/scripts/pack/${language}.files`]).devDependencies) {
+    const name = packageName(entry);
+    if (name !== entry) out.devDependencies[name] = entry.slice(name.length + 1);
+  }
   return out;
 }

@@ -168,7 +168,7 @@ async function main([what, ...rest]) {
   const pack = await loadPack(ROOT);
   // Without a failed test, a rerun of the last failures would run every test.
   if (what === "failed" && !pack.lastFailed()) {
-    console.log("The last run left no failures — nothing to rerun (test-results/.last-run.json)");
+    console.log("The last run left no failures — nothing to rerun");
     process.exit(0);
   }
   clearAllureResults();

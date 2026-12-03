@@ -184,3 +184,48 @@ test("--update of a 1.8.0 home: the files the core/pack split moved leave it, a 
   assert.equal(read(home, ".claude/rules/ui.md")?.includes("Page Objects and components"), true, "the agents' copies written from the merged texts");
   assert.equal(read(home, ".claude/rules/api.md")?.includes("{{pack:"), false, "every pack marker filled");
 });
+
+test("--update of a Python home: its pack's files as a Python home has them, yours kept, pyright and its CI moved on, no TypeScript brought back", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-upgrade-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const kit = kitCopy(dir);
+  // Version A: an older Python pack — another pyright.
+  const manifest = "packs/python/scripts/pack/python.files";
+  const pyright = /^devDependency: pyright@(.+)$/m.exec(read(kit, manifest))[1];
+  edit(kit, manifest, (text) => text.replace(/^devDependency: pyright@.+$/m, "devDependency: pyright@1.1.400"));
+  git(kit, "commit", "--quiet", "-am", "version A");
+  const project = path.join(dir, "project");
+  fs.mkdirSync(project);
+  git(project, "init", "--quiet");
+  const installed = run(project, process.execPath, [path.join(kit, "bin", "install.mjs"), "qa", "--agent", "claude", "--ci", "github", "--language", "python", "--yes", "--no-install"]);
+  assert.equal(installed.status, 0, installed.stderr || installed.stdout);
+  const home = path.join(project, "qa");
+  assert.equal(JSON.parse(read(home, "package.json")).devDependencies.pyright, "1.1.400");
+
+  // The team's change to a pack file.
+  edit(home, "src/setup/platforms.py", (text) => `${text}\n# our tweak\n`);
+  // Version B: the Python pack moves on (a file, a new one, the one the team changed, pyright, its CI); the TypeScript pack too.
+  edit(kit, "packs/python/src/setup/network.py", (text) => `${text}\n# version B\n`);
+  edit(kit, "packs/python/src/setup/new_piece.py", () => '"""New in version B."""\n');
+  edit(kit, "packs/python/src/setup/platforms.py", (text) => `${text}\n# version B\n`);
+  edit(kit, manifest, (text) => text.replace(/^devDependency: pyright@.+$/m, `devDependency: pyright@${pyright}`));
+  edit(kit, "packs/python/ci/github/playwright.yml", (text) => `${text}\n# version B\n`);
+  edit(kit, "src/setup/platforms.ts", (text) => `${text}\n// version B\n`);
+  git(kit, "add", "-A");
+  git(kit, "commit", "--quiet", "-m", "version B");
+
+  const updated = update(kit, home, "--yes");
+  assert.equal(updated.status, 0, updated.stderr || updated.stdout);
+  // Replaced: network.py and the pack's manifest (its pyright line).
+  assert.match(updated.stdout, /2 replaced · 1 added · 0 removed · 1 beside yours \(\.kit-new\) · 0 yours kept/);
+  assert.match(read(home, "src/setup/network.py"), /# version B/);
+  assert.equal(read(home, "src/setup/new_piece.py"), '"""New in version B."""\n');
+  assert.match(read(home, "src/setup/platforms.py"), /# our tweak/);
+  assert.match(read(home, "src/setup/platforms.py.kit-new"), /# version B/);
+  assert.equal(read(home, "src/setup/platforms.ts"), undefined, "the TypeScript pack stays out of a Python home");
+  assert.equal(read(home, "packs/python/src/setup/network.py"), undefined, "packs/ stay in the kit");
+  const pkg = JSON.parse(read(home, "package.json"));
+  assert.equal(pkg.devDependencies.pyright, pyright, "the Python pack's own package moved on");
+  assert.equal(pkg.devDependencies["@playwright/test"], undefined, "no TypeScript package brought back");
+  assert.match(read(project, ".github/workflows/playwright.yml"), /Playwright Python CI[\s\S]*# version B/, "the Python CI the installer wrote, replaced");
+});

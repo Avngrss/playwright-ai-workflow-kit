@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { CASE_PREFIX, planOf, readPlans } from "../gate/plans.mjs";
+import { CASE_PREFIX, planOf as planIn, readPlans } from "../gate/plans.mjs";
 import { loadPack } from "../pack/index.mjs";
 
 export const RESULT_FILE = path.join("reports", "test-result.md");
@@ -16,8 +16,8 @@ const BROWSER = { firefox: "Firefox", webkit: "WebKit", mobile: "phone" };
 const GREEN = new Set(["passed", "slow"]);
 const FULL_TABLE = 10;
 
-/** The plan a spec belongs to (scripts/gate/plans.mjs; the test list's `plan`). */
-export { planOf };
+/** The plan a spec belongs to (scripts/gate/plans.mjs, with the active pack's file names; the test list's `plan`). */
+export const planOf = (spec) => planIn(spec, pack.layout);
 
 /** "TC-408 · S2 · what it proves" / "TC-408 · Title" → the case's own words. */
 const caseTitle = (title) => title.replace(new RegExp(`^(?:${CASE_PREFIX})?\\d+\\s*·\\s*`), "").replace(/^S\d+\s*·\s*/, "");

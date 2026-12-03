@@ -1,0 +1,139 @@
+{
+  "about": "R7 drift guard (c): where support code lives (scripts/pack/ts/gate/layout.mjs, packs/python/scripts/pack/python/gate/layout.mjs). Format: gate-patterns.json.",
+  "cases": [
+    {
+      "rule": "checkSupportFolders",
+      "name": "a Page Object under a folder no app has, an app without its fixtures",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/pages/admin/users.page.ts", "python": "src/pages/admin/users_page.py" },
+          "message": "folder 'admin' is not an app of specs/project-map.md §Apps and services (apps: shop) — pages live under their app (src/pages/<app>/); only components several apps share get a folder of their own (src/components/<library>/), and values no app owns go to data/generators/shared/ or data/datasets/shared/"
+        },
+        { "level": "fail", "file": "specs/project-map.md", "message": "app 'shop' has no fixtures of its own — npm run app:add -- shop creates src/fixtures/shop/ (its specs import test from there)" }
+      ],
+      "bad": {
+        "ts": { "src/pages/admin/users.page.ts": ["export class UsersPage {}"] },
+        "python": { "src/pages/admin/users_page.py": ["class UsersPage:", "    pass"] }
+      },
+      "good": {
+        "ts": { "src/pages/shop/users.page.ts": ["export class UsersPage {}"], "src/fixtures/shop/test.ts": ["export { expect, test } from \"./pages.fixture\";"] },
+        "python": { "src/pages/shop/users_page.py": ["class UsersPage:", "    pass"], "src/fixtures/shop/test.py": ["from src.fixtures.test import expect, test", "", "__all__ = [\"expect\", \"test\"]"] }
+      }
+    },
+    {
+      "rule": "checkAppBoundaries",
+      "name": "a spec takes test from the shared chain, a Page Object imports another app's",
+      "apps": ["shop", "admin"],
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "a test of 'shop' takes test from the shared chain — import { test, expect } from \"src/fixtures/shop/test\" (its app's fixtures; npm run app:add -- shop creates them)" },
+        {
+          "level": "fail",
+          "file": { "ts": "src/pages/shop/cart.page.ts", "python": "src/pages/shop/cart_page.py" },
+          "message": "code of app 'shop' imports \"{spec}\" — code of app 'admin'. A test, Page Object or client of one app uses only its own app's code (src/<kind>/shop/…) and the shared folders",
+          "vars": { "spec": { "ts": "src/pages/admin/users.page", "python": "src.pages.admin.users_page" } }
+        }
+      ],
+      "files": {},
+      "bad": {
+        "ts": {
+          "src/fixtures/test.ts": ["export { expect, test } from \"./pages.fixture\";"],
+          "src/pages/admin/users.page.ts": ["export class UsersPage {}"],
+          "src/pages/shop/cart.page.ts": ["import { UsersPage } from \"src/pages/admin/users.page\";", "", "export class CartPage extends UsersPage {}"],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/fixtures/test.py": ["from src.reporting.steps import step", "", "__all__ = [\"step\"]"],
+          "src/pages/admin/users_page.py": ["class UsersPage:", "    pass"],
+          "src/pages/shop/cart_page.py": ["from src.pages.admin.users_page import UsersPage", "", "", "class CartPage(UsersPage):", "    pass"],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/fixtures/test.ts": ["export { expect, test } from \"./pages.fixture\";"],
+          "src/fixtures/shop/test.ts": ["export { expect, test } from \"./pages.fixture\";"],
+          "src/pages/shop/cart.page.ts": ["export class CartPage {}"],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/fixtures/test.py": ["from src.reporting.steps import step", "", "__all__ = [\"step\"]"],
+          "src/fixtures/shop/test.py": ["from src.fixtures.test import step", "", "__all__ = [\"step\"]"],
+          "src/pages/shop/cart_page.py": ["class CartPage:", "    pass"],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkAppBoundaries",
+      "name": "the shared chain imports an app's code",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/fixtures/pages.fixture.ts", "python": "src/fixtures/pages.py" },
+          "message": "the shared fixture chain imports \"{spec}\" — code of app 'shop'. An app's fixtures go to src/fixtures/shop/ (data.fixture.ts, pages.fixture.ts), never edited into the shared chain",
+          "vars": { "spec": { "ts": "../pages/shop/cart.page", "python": "src.pages.shop.cart_page" } }
+        }
+      ],
+      "bad": {
+        "ts": { "src/pages/shop/cart.page.ts": ["export class CartPage {}"], "src/fixtures/pages.fixture.ts": ["import { CartPage } from \"../pages/shop/cart.page\";", "", "export const pages = [CartPage];"] },
+        "python": { "src/pages/shop/cart_page.py": ["class CartPage:", "    pass"], "src/fixtures/pages.py": ["from src.pages.shop.cart_page import CartPage", "", "PAGES = [CartPage]"] }
+      },
+      "good": {
+        "ts": { "src/pages/shop/cart.page.ts": ["export class CartPage {}"], "src/fixtures/pages.fixture.ts": ["export const pages = [];"] },
+        "python": { "src/pages/shop/cart_page.py": ["class CartPage:", "    pass"], "src/fixtures/pages.py": ["PAGES = []"] }
+      }
+    },
+    {
+      "rule": "checkSourceLayout",
+      "name": "a helpers folder under src/",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/helpers/money.ts", "python": "src/helpers/money.py" },
+          "message": "outside the support-code layout — api/clients/<platform>/*.client.ts, pages/<platform>/*.page.ts, components/<platform>/*.component.ts, data/builders|generators|datasets/<platform>/ (generators and datasets no app owns: shared/; a baseline period: datasets/<platform>/*.baseline.ts), data/sweeps.ts, assertions/<shared|platform>/, setup/, fixtures/*.fixture.ts, fixtures/<platform>/*.fixture.ts; no utils/, helpers/ or other folders (agents/rules/code.md)"
+        }
+      ],
+      "bad": {
+        "ts": { "src/helpers/money.ts": ["export const money = (value: number): string => String(value);"] },
+        "python": { "src/helpers/money.py": ["def money(value: float) -> str:", "    return str(value)"] }
+      },
+      "good": {
+        "ts": { "src/assertions/shop/money.ts": ["export const money = (value: number): string => String(value);"] },
+        "python": { "src/assertions/shop/money.py": ["def money(value: float) -> str:", "    return str(value)"] }
+      }
+    }
+  ]
+}

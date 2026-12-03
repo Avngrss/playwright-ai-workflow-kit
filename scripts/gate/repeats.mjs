@@ -6,11 +6,11 @@ import { caseIdsOf, inProgress, rel, specsIn } from "./context.mjs";
  * copied and the same code in two apps are read in the source by the language pack (scripts/pack/ts/gate/repeats.mjs).
  */
 
-function checkCaseTwice(_files, report, { testList }) {
+function checkCaseTwice(_files, report, { testList, pack }) {
   // One scenario, one test (docs/Layer Routing Algorithm.md): a case is one scenario or several
   // ("TC-101 · S2 · …"), each automated by one test in its owner's folder. Two tests of one
   // scenario — an API and a UI one included — prove it twice; the old part after " — " no longer
-  // tells them apart. A screenshot checkpoint in a file of its own (-visual.ui.spec.ts) checks how a
+  // tells them apart. A screenshot checkpoint in a file of its own (-visual.ui.spec.ts in TypeScript) checks how a
   // state looks, not the scenario, and is no second test of it. A case's scenarios live in its one
   // feature, so the same case in a second feature is written again whatever its scenario. A journey
   // (tests/e2e) crosses features by design and is left out of that. A pair no spec being written
@@ -21,7 +21,7 @@ function checkCaseTwice(_files, report, { testList }) {
   const byFeature = new Map();
   for (const { path: spec, parts, tests } of specsIn(testList, "api", "ui", "e2e")) {
     const [layer, app, area, feature] = parts;
-    const home = feature && !feature.endsWith(".ts") ? `${area}/${feature}` : area;
+    const home = feature && !pack.layout.isSpec(feature) ? `${area}/${feature}` : area;
     for (const test of tests) {
       if (test.dynamicTitle) continue; // a title built in code: one test per data row
       const { title, visualCheckpoint: visual } = test;

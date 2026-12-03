@@ -15,7 +15,7 @@ import { gateRules } from "./ts/gate/index.mjs";
 import { blankTexts, CHECK_CALL } from "./ts/gate/reading.mjs";
 import { closeOf, isVisualCheckpoint, locksOf, roleAt, tagsOf, testsOf } from "./ts/reader.mjs";
 import { addApp, apiTypes, draftSpec } from "./ts/hooks.mjs";
-import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, typecheck } from "./ts/run.mjs";
+import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, standFind, typecheck } from "./ts/run.mjs";
 
 export const language = "ts";
 
@@ -63,7 +63,7 @@ function placeOf(file) {
     area: feature || journey ? parts[3] : null,
     feature: feature ? parts[4] : null,
     journey,
-    plan: feature || journey ? planOf(file) : null,
+    plan: feature || journey ? planOf(file, layout) : null,
   };
 }
 
@@ -205,9 +205,20 @@ export function printRunnerList(args = []) {
   return spawnSync(process.execPath, [cli, "test", "--list", "--reporter=list", "--pass-with-no-tests", ...args], { cwd: ROOT, stdio: "inherit" }).status ?? 1;
 }
 
-/** Where specs and support code live: the folders of the pack's source, a layer's file suffix, the one smoke file, the kinds of support code split by app. */
+/**
+ * Where specs and support code live: the folders of the pack's source, a layer's file suffix, the one smoke file, the
+ * kinds of support code split by app, a spec's file, and a file name's feature or journey as its folders spell it.
+ */
 export const sourceDirs = ["tests", "src"];
-export const layout = { specSuffix: (layer) => `.${layer}.spec.ts`, smokeFile: "sign-in.smoke.spec.ts", supportKinds: PER_APP_KINDS };
+const specSuffix = (layer) => `.${layer}.spec.ts`;
+export const layout = {
+  specSuffix,
+  smokeFile: "sign-in.smoke.spec.ts",
+  supportKinds: PER_APP_KINDS,
+  isSpec: (file) => SPEC.test(file),
+  nameOf: (stem) => stem,
+  stemOf: (fileName, layer) => (fileName.endsWith(specSuffix(layer)) ? fileName.slice(0, -specSuffix(layer).length) : fileName),
+};
 
 /** npm run help in TypeScript's words where a row is the language's own (scripts/agent/help.mjs). */
 export const helpRows = {
@@ -230,7 +241,7 @@ export default {
   printRunnerList,
   gateRules,
   helpRows,
-  // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep.
+  // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep, stand:find.
   argsOf,
   runTests,
   lastFailed,
@@ -239,6 +250,7 @@ export default {
   installBrowsers,
   typecheck,
   dataSweep,
+  standFind,
   // Hooks (ts/hooks.mjs): spec:draft, app:add and api:types written as TypeScript.
   draftSpec,
   addApp,

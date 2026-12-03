@@ -44,6 +44,9 @@ export function manifestOf(text = "") {
   return { paths: lines.filter((line) => !/^[a-zA-Z]+:/.test(line)), devDependencies: named("devDependency"), overrides: named("override") };
 }
 
+/** A manifest's package entry without its version: `pyright@1.1.414` → `pyright`, `@scope/x@1` → `@scope/x`. */
+const packageName = (entry) => entry.replace(/(?<=.)@[^@/]*$/, "");
+
 /** Where the kit's files come from: --from <checkout>, a kit checkout this home is, or the kit's git at this home's commit. */
 function kitFiles(from) {
   if (from) return { root: path.resolve(from), done() {} };
@@ -111,17 +114,29 @@ async function main(argv) {
   // package.json: the language, and the active pack's packages gone.
   const pkgFile = path.join(ROOT, "package.json");
   const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
-  for (const name of own.devDependencies) delete pkg.devDependencies?.[name];
+  for (const name of own.devDependencies) delete pkg.devDependencies?.[packageName(name)];
   for (const name of own.overrides) delete pkg.overrides?.[name];
+  // The new pack's own packages (`devDependency: <name>@<version>`), for example the Python pack's pyright.
+  const theirs = manifestOf(readIn(ROOT, `scripts/pack/${language}.files`)?.toString("utf8"));
+  for (const entry of theirs.devDependencies) {
+    const name = packageName(entry);
+    if (name !== entry) pkg.devDependencies = { ...(pkg.devDependencies ?? {}), [name]: entry.slice(name.length + 1) };
+  }
   pkg.kit = { ...(pkg.kit ?? {}), language };
   fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
+  // What the language makes on its own and git never keeps (Python: its venv, bytecode and caches).
+  const ignored = { python: [".venv/", "__pycache__/", ".pytest_cache/"] }[language] ?? [];
+  const ignoreFile = path.join(ROOT, ".gitignore");
+  const have = fs.existsSync(ignoreFile) ? fs.readFileSync(ignoreFile, "utf8").split(/\r?\n/).map((line) => line.trim()) : [];
+  const missing = ignored.filter((line) => !have.includes(line));
+  if (missing.length) fs.appendFileSync(ignoreFile, `\n# The ${language} pack\n${missing.join("\n")}\n`);
   const sync = spawnSync(process.execPath, [path.join("scripts", "agent", "agents-sync.mjs")], { cwd: ROOT, encoding: "utf8" });
 
   console.log(`kit:use — this test home is ${language} now: ${removed} file(s) of the ${current} pack taken away, ${added} of the ${language} pack added.`);
   for (const file of kept) console.log(`! ${file} — yours, changed: left as it is (it belongs to the ${current} pack)`);
   for (const file of beside) console.log(`! ${file} — the ${language} pack's version beside yours`);
   console.log(sync.status === 0 ? "✓ the agents' copies written again" : `! npm run agents:sync failed: ${sync.stderr || sync.stdout}`);
-  if (language === "python") console.log("Next: npm install, then python -m venv .venv, pip install -r requirements.txt, playwright install chromium (once the Python pack lists them).");
+  if (language === "python") console.log("Next: npm install — it builds .venv from pyproject.toml (uv when it is on PATH, else venv + pip) and installs Chromium; Python 3.11+ is needed.");
 }
 
 await main(process.argv.slice(2));

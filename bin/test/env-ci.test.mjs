@@ -20,13 +20,13 @@ const PREPARE = path.join(KIT, "scripts", "agent", "prepare-env.mjs");
 const WORKFLOW = path.join(".github", "workflows", "playwright.yml");
 const AUTH = ["```auth", "platform: shop", "login url: ${SHOP_UI_URL}/login", "login: ${SHOP_LOGIN}", "password: ${SHOP_PASSWORD}", "```"];
 
-function repository(t) {
+function repository(t, template = WORKFLOW) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kit-env-ci-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   spawnSync("git", ["init", "--quiet"], { cwd: root });
   fs.writeFileSync(path.join(root, ".gitignore"), ".env\nstate/\n");
   fs.mkdirSync(path.join(root, ".github", "workflows"), { recursive: true });
-  fs.copyFileSync(path.join(KIT, WORKFLOW), path.join(root, WORKFLOW));
+  fs.copyFileSync(path.join(KIT, template), path.join(root, WORKFLOW));
   const qa = path.join(root, "qa");
   fs.mkdirSync(path.join(qa, "specs"), { recursive: true });
   fs.copyFileSync(path.join(KIT, ".env.example"), path.join(qa, ".env.example"));
@@ -63,4 +63,13 @@ test("a name the map lacks stays out of CI; --drop takes a name out of the workf
   fs.writeFileSync(map, fs.readFileSync(map, "utf8").replace(/^\| shop \| .*\n/m, "").replace("login url: ${SHOP_UI_URL}/login\n", ""));
   assert.match(prepare(qa, "--drop", "SHOP_UI_URL"), /SHOP_UI_URL removed from .*env:/);
   assert.doesNotMatch(envBlock(root), /SHOP_UI_URL/);
+});
+
+test("a Python home's workflow (the Python pack's template) takes the map's names the same way", (t) => {
+  const { root, qa } = repository(t, path.join("packs", "python", "ci", "github", "playwright.yml"));
+  assert.match(fs.readFileSync(path.join(root, WORKFLOW), "utf8"), /Playwright Python CI/);
+  prepare(qa, "SHOP_UI_URL=https://shop.example.test", "SHOP_LOGIN");
+  const env = envBlock(root);
+  assert.match(env, /^ {2}SHOP_UI_URL: \$\{\{ vars\.SHOP_UI_URL \|\| '' \}\}$/m);
+  assert.match(env, /^ {2}SHOP_LOGIN: \$\{\{ secrets\.SHOP_LOGIN \|\| '' \}\}$/m);
 });

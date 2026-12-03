@@ -44,6 +44,12 @@ export const resultOf = (run, file, test) => {
   return of.find(({ project }) => !browserOf(project)) ?? of[0];
 };
 
+/**
+ * The line as it is written in for a spoil: a text given without leading whitespace keeps the original line's
+ * indentation (an indentation-sensitive language reads a dedented line as another block); one given with it stays as is.
+ */
+export const spoiledLine = (original, text) => (/^\s/.test(text) ? text : `${/^[ \t]*/.exec(original)[0]}${text}`);
+
 /** A known bug's cause as the report words it, its ticket kept ("known bug SHOP-12"): the message's Cause line. */
 const causeOf = (result) => (result.cause?.startsWith("known bug") ? (/^Cause: (.+)$/m.exec(result.message ?? "")?.[1] ?? result.cause) : (result.cause ?? undefined));
 
@@ -59,7 +65,7 @@ export function readSpoil(item, run) {
       const why = smokeFailed(run)
         ? "the app's sign-in smoke failed"
         : (run.errors ?? []).some(({ file }) => file === item.file)
-          ? "the spoiled spec does not load (a syntax error) — give the whole line, its brackets kept"
+          ? "the spoiled spec does not load (a syntax error) — give the whole line as written, its brackets and indentation kept"
           : "it did not run — test-results/verify.log says why";
       return { result: "not run", why };
     }

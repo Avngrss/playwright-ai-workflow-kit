@@ -8,7 +8,6 @@
  * "How strongly"); `consistency (undeclared: …)` when its plan does not say what its rules prove. Link unread — a test whose
  * case link is built in code (suite-coverage `linkUnread`): no case counts it until the source names its case.
  */
-import { planOf } from "../gate/plans.mjs";
 
 const ORDER = ["automated", "to rework", "inconsistent", "not automated"];
 const MANY = 30;
@@ -133,14 +132,7 @@ function shortTable(rows) {
  */
 export function renderCoverage(data, { suite, tms, plan } = {}) {
   const out = [];
-  const planOfSpec = (file) => {
-    try {
-      return planOf(file);
-    } catch {
-      return undefined;
-    }
-  };
-  const unread = (data.linkUnread ?? []).filter(({ file }) => !plan || planOfSpec(file) === plan);
+  const unread = (data.linkUnread ?? []).filter((test) => !plan || test.plan === plan);
   const tmsRows = suite?.cases?.length || Object.keys(data.cases ?? {}).length ? suiteRows(data, suite, plan) : [];
   if (tmsRows.length) {
     const name = suite?.title ? `Suite "${suite.title}"${tms ? ` (${tms})` : ""}` : plan ? `Plan \`${plan}\`` : `Every case of ${data.app ?? "the app"}${tms ? ` (${tms})` : ""}`;

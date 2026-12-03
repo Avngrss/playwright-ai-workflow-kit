@@ -1,0 +1,327 @@
+{
+  "about": "R7 drift guard (c): the support code's wiring (scripts/pack/ts/gate/support.mjs, packs/python/scripts/pack/python/gate/support.mjs). Format: gate-patterns.json.",
+  "cases": [
+    {
+      "rule": "checkFixtureChain",
+      "name": "a fixture layer and an app's data fixtures import Page Objects",
+      "expect": [
+        { "level": "fail", "file": { "ts": "src/fixtures/data.fixture.ts", "python": "src/fixtures/data.py" }, "message": "imports Page Objects — they are wired in src/fixtures/<app>/pages.fixture.ts" },
+        { "level": "fail", "file": { "ts": "src/fixtures/shop/data.fixture.ts", "python": "src/fixtures/shop/data.py" }, "message": "imports Page Objects — they are wired in pages.fixture.ts next to it" }
+      ],
+      "bad": {
+        "ts": {
+          "src/fixtures/test.ts": ["export { expect, test } from \"./data.fixture\";"],
+          "src/fixtures/data.fixture.ts": ["import { CartPage } from \"../pages/shop/cart.page\";", "", "export const pages = [CartPage];"],
+          "src/fixtures/shop/test.ts": ["export { expect, test } from \"./pages.fixture\";"],
+          "src/fixtures/shop/data.fixture.ts": ["import { expect, test as base } from \"../test\";", "import { CartPage } from \"../../pages/shop/cart.page\";", "", "export const test = base;", "export { CartPage, expect };"],
+          "src/pages/shop/cart.page.ts": ["export class CartPage {}"]
+        },
+        "python": {
+          "conftest.py": ["pytest_plugins = [\"src.reporting.plugin\", \"src.fixtures.data\"]"],
+          "src/fixtures/test.py": ["from src.reporting.steps import step", "", "__all__ = [\"describe\", \"expect\", \"step\", \"test\", \"use\"]"],
+          "src/fixtures/data.py": ["from src.pages.shop.cart_page import CartPage", "", "PAGES = [CartPage]"],
+          "src/fixtures/shop/test.py": ["from src.fixtures.test import step", "", "__all__ = [\"step\"]"],
+          "src/fixtures/shop/data.py": ["from src.pages.shop.cart_page import CartPage", "", "__all__ = [\"CartPage\"]"],
+          "src/fixtures/shop/pages.py": ["PAGES = []"],
+          "src/pages/shop/cart_page.py": ["class CartPage:", "    pass"]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/fixtures/test.ts": ["export { expect, test } from \"./data.fixture\";"],
+          "src/fixtures/data.fixture.ts": ["export const pages = [];"],
+          "src/fixtures/shop/test.ts": ["export { expect, test } from \"./pages.fixture\";"],
+          "src/fixtures/shop/data.fixture.ts": ["import { expect, test as base } from \"../test\";", "", "export const test = base;", "export { expect };"]
+        },
+        "python": {
+          "conftest.py": ["pytest_plugins = [\"src.reporting.plugin\", \"src.fixtures.data\"]"],
+          "src/fixtures/test.py": ["from src.reporting.steps import step", "", "__all__ = [\"describe\", \"expect\", \"step\", \"test\", \"use\"]"],
+          "src/fixtures/data.py": ["PAGES = []"],
+          "src/fixtures/shop/test.py": ["from src.fixtures.test import step", "", "__all__ = [\"step\"]"],
+          "src/fixtures/shop/data.py": ["DATA = []"],
+          "src/fixtures/shop/pages.py": ["PAGES = []"]
+        }
+      }
+    },
+    {
+      "rule": "checkFixtureChain",
+      "name": "Python: the root conftest registers the chain out of order, the entry point misses part of the grammar",
+      "expect": [
+        { "level": "fail", "file": "conftest.py", "message": "pytest_plugins lists src.fixtures.pages before src.fixtures.data — each layer after the one it builds on: data → pages" },
+        { "level": "fail", "file": "src/fixtures/test.py", "message": "the entry point exports test, describe, use, step, expect — use missing" },
+        { "level": "fail", "file": "src/fixtures/shop/test.py", "message": "re-exports test and expect from src.fixtures.test" }
+      ],
+      "bad": {
+        "python": {
+          "conftest.py": ["pytest_plugins = [\"src.reporting.plugin\", \"src.fixtures.pages\", \"src.fixtures.data\"]"],
+          "src/fixtures/test.py": ["__all__ = [\"describe\", \"expect\", \"step\", \"test\"]"],
+          "src/fixtures/data.py": ["DATA = []"],
+          "src/fixtures/pages.py": ["PAGES = []"],
+          "src/fixtures/shop/test.py": ["__all__ = [\"test\"]"],
+          "src/fixtures/shop/data.py": ["DATA = []"],
+          "src/fixtures/shop/pages.py": ["PAGES = []"]
+        }
+      },
+      "good": {
+        "python": {
+          "conftest.py": ["pytest_plugins = [\"src.reporting.plugin\", \"src.fixtures.data\", \"src.fixtures.pages\"]"],
+          "src/fixtures/test.py": ["__all__ = [\"describe\", \"expect\", \"step\", \"test\", \"use\"]"],
+          "src/fixtures/data.py": ["DATA = []"],
+          "src/fixtures/pages.py": ["PAGES = []"],
+          "src/fixtures/shop/test.py": ["from src.fixtures.test import describe, expect, step, test, use", "", "__all__ = [\"describe\", \"expect\", \"step\", \"test\", \"use\"]"],
+          "src/fixtures/shop/data.py": ["DATA = []"],
+          "src/fixtures/shop/pages.py": ["PAGES = []"]
+        }
+      }
+    },
+    {
+      "rule": "checkAppConftests",
+      "name": "Python: an app's tests with no conftest to take its fixtures",
+      "expect": [
+        { "level": "fail", "file": "tests/ui/shop/conftest.py", "message": "missing — shop's fixtures reach its tests only through it: from src.fixtures.shop.data import * and from src.fixtures.shop.pages import * (npm run app:add -- shop writes it)" },
+        { "level": "fail", "file": "tests/api/shop/conftest.py", "message": "does not take shop's pages fixtures — from src.fixtures.shop.pages import *" }
+      ],
+      "files": {
+        "src/fixtures/shop/test.py": ["from src.fixtures.test import step, test", "", "__all__ = [\"step\", \"test\"]"],
+        "src/fixtures/shop/data.py": ["DATA = []"],
+        "src/fixtures/shop/pages.py": ["PAGES = []"],
+        "tests/ui/shop/orders/cart/cart_ui_test.py": [
+          "from src.fixtures.shop.test import step, test",
+          "",
+          "",
+          "@test(\"Shows the cart\", tag=\"@regression\")",
+          "def test_cart(cart_page):",
+          "    with step(\"Open the cart and verify it\"):",
+          "        assert cart_page.read() == shown_cart(), \"The cart\""
+        ],
+        "tests/api/shop/orders/cart/cart_api_test.py": [
+          "from src.fixtures.shop.test import test",
+          "",
+          "",
+          "@test(\"Reads the cart\", tag=\"@regression\")",
+          "def test_reads(carts):",
+          "    assert carts.read(), \"The cart\""
+        ]
+      },
+      "bad": {
+        "python": {
+          "tests/api/shop/conftest.py": ["from src.fixtures.shop.data import *  # noqa: F403"]
+        }
+      },
+      "good": {
+        "python": {
+          "tests/api/shop/conftest.py": ["from src.fixtures.shop.data import *  # noqa: F403", "from src.fixtures.shop.pages import *  # noqa: F403"],
+          "tests/ui/shop/conftest.py": ["from src.fixtures.shop.data import *  # noqa: F403", "from src.fixtures.shop.pages import *  # noqa: F403"]
+        }
+      }
+    },
+    {
+      "rule": "checkRolesFromMap",
+      "name": "a role list written into code",
+      "expect": [{ "level": "fail", "file": { "ts": "src/setup/shop/roles.ts", "python": "src/setup/shop/roles.py" }, "message": "roles are written into code — read them from specs/project-map.md §Auth (authConfig().roles / defaultRole)" }],
+      "bad": {
+        "ts": { "src/setup/shop/roles.ts": ["export type ShopRole = \"admin\" | \"customer\";"] },
+        "python": { "src/setup/shop/roles.py": ["from typing import Literal", "", "ShopRole = Literal[\"admin\", \"customer\"]"] }
+      },
+      "good": {
+        "ts": { "src/setup/shop/roles.ts": ["export type ShopRole = string;"] },
+        "python": { "src/setup/shop/roles.py": ["ShopRole = str"] }
+      }
+    },
+    {
+      "rule": "checkSweeps",
+      "name": "a disposable fixture without its undo, a cleanup that changes the stand, a sweep naming no app",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/fixtures/shop/data.fixture.ts", "python": "src/fixtures/shop/data.py" },
+          "message": "{name} creates data that a run cut short leaves on the stand — register its undo with cleanup.undo(<client>.…Undo(…)), or name it in src/data/sweeps.ts",
+          "vars": { "name": { "ts": "disposableOrder", "python": "disposable_order" } }
+        },
+        {
+          "level": "warn",
+          "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" },
+          "message": "cleanup.add at line {line} changes the stand — a run cut short loses it; register cleanup.undo(<client>.…Undo(…)) instead",
+          "vars": { "line": { "ts": 5, "python": 7 } }
+        },
+        { "level": "fail", "file": { "ts": "src/data/sweeps.ts", "python": "src/data/sweeps.py" }, "message": "1 sweep entry names no app — every entry says platform: \"<app>\" (the app whose API lists and deletes it)" }
+      ],
+      "bad": {
+        "ts": {
+          "src/fixtures/shop/data.fixture.ts": [
+            "import { expect, test as base } from \"../test\";",
+            "",
+            "export const test = base.extend<{ disposableOrder: string }>({",
+            "  disposableOrder: async ({ orders }, use) => {",
+            "    await use(await orders.create());",
+            "  },",
+            "});",
+            "export { expect };"
+          ],
+          "src/data/sweeps.ts": ["export const sweeps = [", "  { label: \"Order\", listPath: \"orders\" },", "];"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts, cleanup }) => {",
+            "  const id = await carts.create();",
+            "  cleanup.add(() => carts.remove(id));",
+            "  expect(await carts.read(id), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "src/fixtures/shop/data.py": [
+            "import pytest",
+            "",
+            "",
+            "@pytest.fixture",
+            "def disposable_order(orders):",
+            "    yield orders.create()"
+          ],
+          "src/data/sweeps.py": ["from src.setup.sweep import Sweep", "", "SWEEPS = [", "    Sweep(label=\"Order\", list_path=\"orders\"),", "]"],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts, cleanup):",
+            "    cart_id = carts.create()",
+            "    cleanup.add(lambda: carts.remove(cart_id))",
+            "    assert carts.read(cart_id), \"The cart\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/fixtures/shop/data.fixture.ts": [
+            "import { expect, test as base } from \"../test\";",
+            "",
+            "export const test = base.extend<{ disposableOrder: string }>({",
+            "  disposableOrder: async ({ orders, cleanup }, use) => {",
+            "    const id = await orders.create();",
+            "    cleanup.undo(orders.createUndo(id));",
+            "    await use(id);",
+            "  },",
+            "});",
+            "export { expect };"
+          ],
+          "src/data/sweeps.ts": ["export const sweeps = [", "  { label: \"Order\", platform: \"shop\", listPath: \"orders\" },", "];"],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ page, carts }) => {",
+            "  const tab = await page.context().newPage();",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "  await tab.close();",
+            "});"
+          ]
+        },
+        "python": {
+          "src/fixtures/shop/data.py": [
+            "import pytest",
+            "",
+            "",
+            "@pytest.fixture",
+            "def disposable_order(orders, cleanup):",
+            "    order_id = orders.create()",
+            "    cleanup.undo(orders.create_undo(order_id))",
+            "    yield order_id"
+          ],
+          "src/data/sweeps.py": ["from src.setup.sweep import Sweep", "", "SWEEPS = [", "    Sweep(label=\"Order\", platform=\"shop\", list_path=\"orders\"),", "]"],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(page, carts, cleanup):",
+            "    tab = page.context.new_page()",
+            "    cleanup.add(tab.close)",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkBaselinePeriods",
+      "name": "a baseline period nobody signed off",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "src/data/datasets/shop/q1.baseline.ts", "python": "src/data/datasets/shop/q1_baseline.py" },
+          "message": "its baseline period is not signed off — signedOff: { on: \"YYYY-MM-DD\", by: \"<a role, never a name>\", how: \"<what the figures were checked against>\" }: a figure nobody checked is the app's own answer copied (agents/rules/data-and-fixtures.md §A baseline period)"
+        }
+      ],
+      "bad": {
+        "ts": {
+          "src/data/datasets/shop/q1.baseline.ts": [
+            "import { baseline } from \"../../baseline\";",
+            "",
+            "export const q1 = baseline({ scope: \"shop\", period: { from: \"2025-01-01\", to: \"2025-03-31\" }, signedOff: { on: \"\", by: \"\", how: \"\" }, values: { orders: 412 } });"
+          ]
+        },
+        "python": {
+          "src/data/datasets/shop/q1_baseline.py": [
+            "from src.data.baseline import baseline",
+            "",
+            "Q1 = baseline(scope=\"shop\", period={\"from\": \"2025-01-01\", \"to\": \"2025-03-31\"}, signed_off={\"on\": \"\", \"by\": \"\", \"how\": \"\"}, values={\"orders\": 412})"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/data/datasets/shop/q1.baseline.ts": [
+            "import { baseline } from \"../../baseline\";",
+            "",
+            "export const q1 = baseline({ scope: \"shop\", period: { from: \"2025-01-01\", to: \"2025-03-31\" }, signedOff: { on: \"2025-04-03\", by: \"QA lead\", how: \"the accounting export, counted by hand\" }, values: { orders: 412 } });"
+          ]
+        },
+        "python": {
+          "src/data/datasets/shop/q1_baseline.py": [
+            "from src.data.baseline import baseline",
+            "",
+            "Q1 = baseline(scope=\"shop\", period={\"from\": \"2025-01-01\", \"to\": \"2025-03-31\"}, signed_off={\"on\": \"2025-04-03\", \"by\": \"QA lead\", \"how\": \"the accounting export, counted by hand\"}, values={\"orders\": 412})"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkAppFixtureNames",
+      "name": "an app's fixture named like a shared one",
+      "expect": [{ "level": "fail", "file": { "ts": "src/fixtures/shop/pages.fixture.ts", "python": "src/fixtures/shop/pages.py" }, "message": "shop's fixture 'page' replaces the shared 'page' — shop's tests would lose what the shared one does (sign-in, error capture, overlays, cleanup). Give it a name of its own" }],
+      "bad": {
+        "ts": {
+          "src/fixtures/shop/pages.fixture.ts": [
+            "import { expect, test as base } from \"./data.fixture\";",
+            "",
+            "export const test = base.extend({",
+            "  page: async ({ page }, use) => {",
+            "    await use(page);",
+            "  },",
+            "});",
+            "export { expect };"
+          ]
+        },
+        "python": {
+          "src/fixtures/shop/pages.py": ["import pytest", "", "", "@pytest.fixture", "def page(page):", "    return page"]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/fixtures/shop/pages.fixture.ts": [
+            "import { expect, test as base } from \"./data.fixture\";",
+            "",
+            "export const test = base.extend({",
+            "  shopPage: async ({ page }, use) => {",
+            "    await use(page);",
+            "  },",
+            "});",
+            "export { expect };"
+          ]
+        },
+        "python": {
+          "src/fixtures/shop/pages.py": ["import pytest", "", "", "@pytest.fixture", "def shop_page(page):", "    return page"]
+        }
+      }
+    }
+  ]
+}

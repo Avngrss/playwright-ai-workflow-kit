@@ -39,7 +39,7 @@ npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <
 - `--with-browsers` — a touched spec holds `@cross-browser` or `@responsive` tests: also Firefox, WebKit and the
   phone, same run (Firefox and WebKit downloaded once when missing: say so).
 
-It runs the gate (`qa:gate`, `tsc` included), can-fail, then **one run** with `--retries=0` (a pass on a retry is
+It runs the gate (`qa:gate`, {{pack:type-checker}} included), can-fail, then **one run** with `--retries=0` (a pass on a retry is
 unstable, not green; the stand's second pass and a failed sign-in smoke's rerun included), stops at the first that
 fails, its last line saying why; the block is in `test-results/verify.json`, the summary in `reports/test-result.md`
 (§7). Then:
@@ -49,17 +49,10 @@ fails, its last line saying why; the block is in `test-results/verify.json`, the
 - `!!!` (a spoiled line not proven put back) → restored by hand before anything else; a verify cut off with lines
   spoiled → `npm run verify -- --restore` (the gate fails until they are back).
 
-No other test command in a verification (no layer script, raw `npx playwright test`, `--reporter` — `code.md` §The
+No other test command in a verification (no layer script, raw {{pack:raw-runner}}, `--reporter` — `code.md` §The
 Allure report) but §8.6's repeat.
 
-**Can fail** — one `--can-fail` per test whose check this run wrote or changed (when: `02-guardrails.md` §Never
-fitted to the product; a locator-only fix needs none — the light review checks its scope). Spoil the expected value
-inside the test's own assertion: in UI or E2E the screen's (the data `shown<Block>` is built from —
-`shownAddresses({ ...address, city: "Nowhere" })` — the expected text or state), in API the answer's (a `has:`
-value, the error code); never the data the test makes or sends nor a helper it calls first; a text → another word,
-not the same one recased; a stand-data rule (`check:`) → a copy of the answer one figure off (`totalsAddUp({
-...answer, total: answer.total + 1 })`). Passed whole, `--can-fail <spec>:<line>=<the whole line as spoiled>`;
-verify puts every line back, each file's hash proven, before the run.
+{{pack:can-fail}}
 
 **Reading can-fail** (the block's `Can fail:` line, as that section reads it) — **red elsewhere** (the test does not
 reach its check, or a spoiled `check:` whose answer failed its status first — the rule never ran; the error:
@@ -145,7 +138,7 @@ it words it, never re-checked by hand. A finding: `<file> — <issue> — the sm
   credential the token pattern misses, a guessed sensitive-field list, a `.env`, storage state or saved session as
   a test asset, values unmasked where `@visual` checks exist, a scratch dump left, a secret or `state/*.json` in what
   would be committed.
-- **Security of config and CI** — `playwright.config.ts` changed or sign-in / form UI added → screenshot, trace and
+- **Security of config and CI** — {{pack:runner-config}} changed or sign-in / form UI added → screenshot, trace and
   video retention on failure, a sign-in trace only with a plan note, Allure environment info hosts only; CI changed
   → what it uploads (`test-results/`, `playwright-report/`, Allure) and publishes, retention and access.
 - **Shared code changed only on request** (`02-guardrails.md` §Shared code) — asked for, minimal, no product
@@ -195,13 +188,13 @@ browsers line. No file (a plan-only run, §1, or the block says why) → the sam
   `searched:` tail and the message:
   - **a fact from another system** (`data-and-fixtures.md` §Facts only another system knows) — the fact, by case
     and system, to send back here; the answer goes into the plan's `Data:` with source and date, the case is
-    written (`expectStandData` checks the app against it);
+    written ({{pack:expect-stand-data}} checks the app against it);
   - **a stand item to prepare** — what it must be, and that it stays for the tests; named in the plan and the map
     once it exists;
   - **an account** (another role, a user without some right) — its entries prepared by `env:prepare` first, then:
     "**TC-408 needs another account: a user without admin rights.** Fill `<APP>_MEMBER_LOGIN` /
     `<APP>_MEMBER_PASSWORD` in `.env` (prepared empty) and reply ready — an account you have signed in with by
-    hand." Then the setup skill §3.9; the case is written with `test.use({ role: "member" })`.
+    hand." Then the setup skill §3.9; the case is written with {{pack:use-member}}.
 - **Next** — the file's command. A product or rule change named meanwhile → `/plan <plan path> — <what changed>`.
 
 ## 8. Heal
@@ -400,7 +393,7 @@ so. Best once a release.
 
    | Bug | State | What broke | Verdict | Why |
    |-----|-------|------------|---------|-----|
-   | SHOP-826 | Done | The sales report counted refunded orders | caught weakly | report.ui.spec.ts:58 `totalsAddUp` — a refund counted in every figure still adds up |
+   | SHOP-826 | Done | The sales report counted refunded orders | caught weakly | {{pack:report-spec-line}} {{pack:report-rule-name}} — a refund counted in every figure still adds up |
    ```
 
    Rows ordered as the verdicts above. Then **the changes**, one group per change with the bugs it covers, most bugs

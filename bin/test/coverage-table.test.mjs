@@ -78,8 +78,9 @@ test("over 30 rows: automated as counts per owner, the rest grouped by reason", 
   assert.doesNotMatch(shown, /^\| Case \|/m);
 });
 
+// suite-coverage gives each unread link its spec's plan (the test list's `plan`).
 test("a test whose case link is built in code: one Link unread line, of the plan shown only", () => {
-  const unread = { ...data, linkUnread: [{ title: "TC-412 · reads a case built in code", file: "tests/ui/shop/account/addresses/addresses.ui.spec.ts", line: 40, written: "id" }, { title: "Orders of a cart", file: "tests/ui/shop/account/orders/orders.ui.spec.ts", line: 9, written: "id" }] };
+  const unread = { ...data, linkUnread: [{ title: "TC-412 · reads a case built in code", file: "tests/ui/shop/account/addresses/addresses.ui.spec.ts", line: 40, plan: "specs/shop/account/addresses/addresses.md", written: "id" }, { title: "Orders of a cart", file: "tests/ui/shop/account/orders/orders.ui.spec.ts", line: 9, plan: "specs/shop/account/orders/orders.md", written: "id" }] };
   assert.match(renderCoverage(unread, { suite }), /^- Link unread \(2\): TC-412 · reads a case built in code \(tests\/ui\/shop\/account\/addresses\/addresses\.ui\.spec\.ts:40\) · Orders of a cart \(.*:9\) — the case link is built in code, so no case counts it: write the case number in the test's link$/m);
   assert.match(renderCoverage(unread, { plan: PLAN }), /^- Link unread \(1\): TC-412 · /m);
   assert.doesNotMatch(renderCoverage(data, { suite }), /Link unread/);

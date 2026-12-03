@@ -11,32 +11,7 @@ user, for a plan's live check (`plans.md`), and when healing a locator:
 - **The Playwright MCP** the kit configures (`agents/mcp.json`, copied to each agent by `npm run agents:sync`) —
   navigate, snapshot, click, fill, network requests: exploring what is not known yet (a new Page Object, a
   screen's first look, its requests).
-- **The saved-session script** — a check of what the plan already names (a text, a count, a request's answer),
-  a locator heal, and whenever the MCP gives no answer within a minute (close it; never a second browser over a
-  hung one): a one-off `scripts/scratch-<what>.mjs` (outside `tests/`, deleted after — `01-workflow.md`
-  §Cleanup), run with `node`, printing only what the check needs. It opens the page as the test does, with
-  the role's session as `storageState`, and walks the case's own gesture:
-
-  ```js
-  import dotenv from "dotenv";
-  import { chromium, selectors } from "@playwright/test";
-  dotenv.config({ quiet: true });
-  selectors.setTestIdAttribute("data-test"); // the app's `test id:` line (the map's app-wide block); none → leave out
-  const browser = await chromium.launch();
-  const context = await browser.newContext({
-    storageState: "state/shop.customer.<host>.session.json",
-    timezoneId: "UTC", locale: "en-US", // the app's `timezone:` / `locale:` lines, as the tests run
-  });
-  const page = await context.newPage();
-  const answer = page.waitForResponse((response) => response.url().includes("api/orders"));
-  await page.goto(`${process.env.UI_BASE_URL}/orders`);
-  console.log((await answer).status(), await page.getByRole("row").count());
-  await browser.close();
-  ```
-
-- **No Playwright MCP in this agent** → the saved-session script explores too (signed out: no `storageState`):
-  `page.locator("body").ariaSnapshot()` for the snapshot, `page.on("request", …)` for the network list,
-  `page.evaluate(…)` for the probes this rule runs through the MCP's evaluate.
+{{pack:saved-session-script}}
 - **Dates seen live:** the MCP browser runs in the machine's time zone and language, the tests in the app's
   (`timezone:` / `locale:`, UTC / en-US by default). A date or number read through the MCP gives its format, not
   the value a test will see — the script above, pinned as the tests are, gives both.

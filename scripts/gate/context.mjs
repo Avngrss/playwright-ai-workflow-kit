@@ -12,8 +12,8 @@ export const rel = (file) => path.relative(ROOT, file).split(path.sep).join("/")
 /** The files of specs/ itself — every other Markdown file there is a feature plan. */
 export const SPECS_OWN_FILES = new Set(["project-map.md", "known-bugs.md"]);
 
-// Generated, dependency and session folders are never the suite's own code.
-const NOT_SOURCE = new Set(["node_modules", ".git", "state", "reports", "test-results", "playwright-report"]);
+// Generated, dependency and session folders are never the suite's own code (a Python home's venv and caches among them).
+const NOT_SOURCE = new Set(["node_modules", ".git", "state", "reports", "test-results", "playwright-report", ".venv", "__pycache__", ".pytest_cache"]);
 
 /** Files under `dir` (recursively) that pass `keep`. */
 export function listFiles(dir, keep = () => true) {

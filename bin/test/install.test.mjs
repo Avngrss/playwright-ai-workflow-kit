@@ -104,14 +104,37 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.equal(pkg.devDependencies["@playwright/test"], undefined, "the TypeScript pack's packages are gone");
   assert.ok(pkg.devDependencies.allure, "core's packages stay");
   assert.ok(fs.existsSync(path.join(dir, "scripts", "pack", "python.mjs")));
-  for (const gone of ["src", "playwright.config.ts", "tsconfig.json", "scripts/pack/ts.mjs", "scripts/pack/ts", "tests/smoke/sign-in.smoke.spec.ts"]) assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is the TypeScript pack's`);
+  for (const gone of ["src/reporting/run-summary.ts", "src/fixtures/test.ts", "playwright.config.ts", "tsconfig.json", "scripts/pack/ts.mjs", "scripts/pack/ts", "tests/smoke/sign-in.smoke.spec.ts"]) assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is the TypeScript pack's`);
   assert.ok(!fs.existsSync(path.join(dir, "packs")) && !fs.existsSync(path.join(dir, "ci")), "packs/ and their CI templates stay in the kit");
   assert.ok(fs.existsSync(path.join(dir, "scripts", "gate", "check.mjs")) && fs.existsSync(path.join(dir, ".claude", "rules", "plans.md")), "core and the agents' copies are there");
   assert.match(fs.readFileSync(path.join(dir, ".github", "workflows", "playwright.yml"), "utf8"), /Playwright Python CI/, "the CI template of its language");
-  // The skeleton says what it lacks instead of guessing.
+  assert.deepEqual(fs.readdirSync(path.join(dir, "src"), { recursive: true }).filter((file) => file.endsWith(".ts")), [], "no TypeScript left in src/");
+  assert.ok(["conftest.py", "pyproject.toml", "src/fixtures/test.py", "scripts/pack/python/read_source.py"].every((file) => fs.existsSync(path.join(dir, file))), "the Python pack's own files");
+  assert.equal(pkg.devDependencies.pyright, "1.1.414", "the Python pack's own package (its type check)");
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\.venv\/$[\s\S]*^__pycache__\/$/m, "the venv and Python's caches stay out of git");
+  // The pack lists its own sign-in smoke; the type check without node_modules (no npm install here) says what to do.
   const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
-  assert.notEqual(list.status, 0);
-  assert.match(list.stderr, /the Python pack does not list tests yet/);
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file), ["tests/smoke/sign_in_smoke_test.py"]);
+  const typecheck = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "typecheck"], { cwd: dir, encoding: "utf8" });
+  assert.match(typecheck.stderr, /pyright is not installed — npm install/);
+});
+
+test("kit:use -- python in a TypeScript home with no tests of its own: the Python pack in, the TypeScript one out, a changed file kept", (t) => {
+  const dir = tempFolder(t);
+  assert.equal(install(dir, ".", "--agent", "cursor", "--ci", "none").status, 0);
+  fs.appendFileSync(path.join(dir, "src", "setup", "platforms.ts"), "\n// ours\n");
+  const use = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), "python", "--from", KIT], { cwd: dir, encoding: "utf8" });
+  assert.equal(use.status, 0, use.stderr || use.stdout);
+  assert.match(use.stdout, /this test home is python now/);
+  assert.match(use.stdout, /! src\/setup\/platforms\.ts — yours, changed: left as it is/);
+  assert.match(use.stdout, /Next: npm install/);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  assert.deepEqual([pkg.kit.language, pkg.devDependencies["@playwright/test"], Boolean(pkg.devDependencies.pyright)], ["python", undefined, true]);
+  assert.ok(!fs.existsSync(path.join(dir, "playwright.config.ts")) && fs.existsSync(path.join(dir, "conftest.py")));
+  assert.ok(fs.readFileSync(path.join(dir, ".cursor", "rules", "specs.mdc"), "utf8").includes("_test.py"), "the agents' copies in Python words");
+  const again = spawnSync(process.execPath, [path.join("scripts", "agent", "kit-use.mjs"), "python", "--from", KIT], { cwd: dir, encoding: "utf8" });
+  assert.match(again.stdout, /python already — nothing to do/);
 });
 
 test("kit:use refuses in a test home that has tests of its own", (t) => {

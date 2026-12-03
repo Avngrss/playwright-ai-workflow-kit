@@ -24,3 +24,31 @@
    list does not show; never a request's headers — they carry the token) — twice where the app caches; and
    the real method and path of a request a mock must match.
 7. Close the browser when done.
+
+<!-- pack:saved-session-script -->
+- **The saved-session script** — a check of what the plan already names (a text, a count, a request's answer),
+  a locator heal, and whenever the MCP gives no answer within a minute (close it; never a second browser over a
+  hung one): a one-off `scripts/scratch-<what>.mjs` (outside `tests/`, deleted after — `01-workflow.md`
+  §Cleanup), run with `node`, printing only what the check needs. It opens the page as the test does, with
+  the role's session as `storageState`, and walks the case's own gesture:
+
+  ```js
+  import dotenv from "dotenv";
+  import { chromium, selectors } from "@playwright/test";
+  dotenv.config({ quiet: true });
+  selectors.setTestIdAttribute("data-test"); // the app's `test id:` line (the map's app-wide block); none → leave out
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    storageState: "state/shop.customer.<host>.session.json",
+    timezoneId: "UTC", locale: "en-US", // the app's `timezone:` / `locale:` lines, as the tests run
+  });
+  const page = await context.newPage();
+  const answer = page.waitForResponse((response) => response.url().includes("api/orders"));
+  await page.goto(`${process.env.UI_BASE_URL}/orders`);
+  console.log((await answer).status(), await page.getByRole("row").count());
+  await browser.close();
+  ```
+
+- **No Playwright MCP in this agent** → the saved-session script explores too (signed out: no `storageState`):
+  `page.locator("body").ariaSnapshot()` for the snapshot, `page.on("request", …)` for the network list,
+  `page.evaluate(…)` for the probes this rule runs through the MCP's evaluate.

@@ -1,0 +1,1008 @@
+{
+  "about": "R7 drift guard (c): what a spec's source declares (scripts/pack/ts/gate/specs.mjs, packs/python/scripts/pack/python/gate/specs.mjs). Format: gate-patterns.json.",
+  "cases": [
+    {
+      "rule": "checkTags",
+      "name": "an unregistered tag, a layer tag, a smoke spec with regression",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "tag @nightly is not registered — add it to specs/project-map.md §Allowed tags with its \"apply when\" first" },
+        { "level": "warn", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "a layer tag (@api / @ui / @e2e) is no longer needed — the folder tests/<layer>/ says the layer; a tag says only when a test runs" },
+        { "level": "fail", "file": { "ts": "tests/smoke/sign-in.smoke.spec.ts", "python": "tests/smoke/sign_in_smoke_test.py" }, "message": "a smoke spec carries only @smoke — regression lives in the feature folders" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: [\"@regression\", \"@nightly\", \"@ui\"] }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ],
+          "tests/smoke/sign-in.smoke.spec.ts": [
+            "import { expect, test } from \"src/fixtures/test\";",
+            "",
+            "test(\"The app opens\", { tag: [\"@smoke\", \"@regression\"] }, async ({ page }) => {",
+            "  await test.step(\"Open the app and verify it\", async () => {",
+            "    await expect(page, \"The app\").toHaveTitle(\"Shop\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=[\"@regression\", \"@nightly\", \"@ui\"])",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/smoke/sign_in_smoke_test.py": [
+            "from src.fixtures.test import expect, step, test",
+            "",
+            "",
+            "@test(\"The app opens\", tag=[\"@smoke\", \"@regression\"])",
+            "def test_opens(page):",
+            "    with step(\"Open the app and verify it\"):",
+            "        expect(page, \"The app\").to_have_title(\"Shop\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ],
+          "tests/smoke/sign-in.smoke.spec.ts": [
+            "import { expect, test } from \"src/fixtures/test\";",
+            "",
+            "test(\"The app opens\", { tag: \"@smoke\" }, async ({ page }) => {",
+            "  await test.step(\"Open the app and verify it\", async () => {",
+            "    await expect(page, \"The app\").toHaveTitle(\"Shop\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/smoke/sign_in_smoke_test.py": [
+            "from src.fixtures.test import expect, step, test",
+            "",
+            "",
+            "@test(\"The app opens\", tag=\"@smoke\")",
+            "def test_opens(page):",
+            "    with step(\"Open the app and verify it\"):",
+            "        expect(page, \"The app\").to_have_title(\"Shop\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkSmokeGroups",
+      "name": "a whole group tagged @smoke, an E2E journey in smoke",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "tags a whole group @smoke — a feature's smoke is one test, tagged on its own" },
+        { "level": "fail", "file": { "ts": "tests/e2e/shop/orders/reorder.e2e.spec.ts", "python": "tests/e2e/shop/orders/reorder_e2e_test.py" }, "message": "an E2E journey is too long for smoke — the smoke of a feature is one API or UI test of it" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", { tag: \"@smoke\" }, () => {",
+            "  test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "    await test.step(\"Open the cart and verify it\", async () => {",
+            "      await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "    });",
+            "  });",
+            "});"
+          ],
+          "tests/e2e/shop/orders/reorder.e2e.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reorders\", { tag: [\"@regression\", \"@smoke\"] }, async ({ page }) => {",
+            "  await test.step(\"Reorder and verify it\", async () => {",
+            "    await expect(page, \"The order\").toHaveTitle(\"Order\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import describe, expect, step, test",
+            "",
+            "",
+            "@describe(\"Cart\", tag=\"@smoke\")",
+            "class TestCart:",
+            "    @test(\"Shows the cart\", tag=\"@regression\")",
+            "    def test_cart(self, page):",
+            "        with step(\"Open the cart and verify it\"):",
+            "            expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/e2e/shop/orders/reorder_e2e_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Reorders\", tag=[\"@regression\", \"@smoke\"])",
+            "def test_reorders(page):",
+            "    with step(\"Reorder and verify it\"):",
+            "        expect(page, \"The order\").to_have_title(\"Order\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", () => {",
+            "  test(\"Shows the cart\", { tag: [\"@regression\", \"@smoke\"] }, async ({ page }) => {",
+            "    await test.step(\"Open the cart and verify it\", async () => {",
+            "      await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "    });",
+            "  });",
+            "});"
+          ],
+          "tests/e2e/shop/orders/reorder.e2e.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reorders\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Reorder and verify it\", async () => {",
+            "    await expect(page, \"The order\").toHaveTitle(\"Order\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import describe, expect, step, test",
+            "",
+            "",
+            "@describe(\"Cart\")",
+            "class TestCart:",
+            "    @test(\"Shows the cart\", tag=[\"@regression\", \"@smoke\"])",
+            "    def test_cart(self, page):",
+            "        with step(\"Open the cart and verify it\"):",
+            "            expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/e2e/shop/orders/reorder_e2e_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Reorders\", tag=\"@regression\")",
+            "def test_reorders(page):",
+            "    with step(\"Reorder and verify it\"):",
+            "        expect(page, \"The order\").to_have_title(\"Order\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkRepeatedSetup",
+      "name": "the same Setup step in two specs of an app",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" },
+          "message": "\"{call}\" is the Setup of 2 tests ({where}) — what tests stand on is a fixture of the app (src/fixtures/<app>/data.fixture.ts, or pages.fixture.ts when it is made through a Page Object), taken as a parameter (agents/rules/code.md)",
+          "vars": { "call": { "ts": "cartPage.addItems([\"Tea\"])", "python": "cart_page.add_items([\"Tea\"])" }, "where": { "ts": "cart.ui.spec.ts, history.ui.spec.ts", "python": "cart_ui_test.py, history_ui_test.py" } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "  await test.step(\"Setup: a cart with tea\", async () => {",
+            "    await cartPage.addItems([\"Tea\"]);",
+            "  });",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    expect(await cartPage.read(), \"The cart\").toEqual(shownCart());",
+            "  });",
+            "});"
+          ],
+          "tests/ui/shop/orders/history/history.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Lists the order\", { tag: \"@regression\" }, async ({ cartPage, historyPage }) => {",
+            "  await test.step(\"Setup: a cart with tea\", async () => {",
+            "    await cartPage.addItems([\"Tea\"]);",
+            "  });",
+            "  await test.step(\"Open the history and verify it\", async () => {",
+            "    expect(await historyPage.read(), \"The history\").toEqual(shownHistory());",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(cart_page):",
+            "    with step(\"Setup: a cart with tea\"):",
+            "        cart_page.add_items([\"Tea\"])",
+            "    with step(\"Open the cart and verify it\"):",
+            "        assert cart_page.read() == shown_cart(), \"The cart\""
+          ],
+          "tests/ui/shop/orders/history/history_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Lists the order\", tag=\"@regression\")",
+            "def test_history(cart_page, history_page):",
+            "    with step(\"Setup: a cart with tea\"):",
+            "        cart_page.add_items([\"Tea\"])",
+            "    with step(\"Open the history and verify it\"):",
+            "        assert history_page.read() == shown_history(), \"The history\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ cartPage, cartWithTea }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    expect(await cartPage.read(), \"The cart\").toEqual(shownCart(cartWithTea));",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(cart_page, cart_with_tea):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        assert cart_page.read() == shown_cart(cart_with_tea), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkLocks",
+      "name": "a lock not in kebab-case, a lock the map does not list",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "lock \"Cart\" — a lock is named after the state it protects, in kebab-case" },
+        { "level": "fail", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "lock \"cart-contents\" is not registered — add it to specs/project-map.md §Shared state (test locks) with the state it protects" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", { lock: \"Cart\" }, () => {",
+            "  test(\"Reads the cart\", { tag: \"@regression\", lock: \"cart-contents\" }, async ({ carts }) => {",
+            "    expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import describe, test",
+            "",
+            "",
+            "@describe(\"Cart\", lock=\"Cart\")",
+            "class TestCart:",
+            "    @test(\"Reads the cart\", tag=\"@regression\", lock=\"cart-contents\")",
+            "    def test_reads(self, carts):",
+            "        assert carts.read(), \"The cart\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\" }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\")",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkQuarantineReasons",
+      "name": "@flaky without its reason",
+      "expect": [{ "level": "fail", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "@flaky without its reason — add `// flaky: <cause> — <ticket or plan note>` above the test" }],
+      "bad": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Reads the cart\", { tag: \"@flaky\" }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@flaky\")",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "// flaky: the stand drops the cart at midnight — plan note 4",
+            "test(\"Reads the cart\", { tag: \"@flaky\" }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import test",
+            "",
+            "",
+            "# flaky: the stand drops the cart at midnight — plan note 4",
+            "@test(\"Reads the cart\", tag=\"@flaky\")",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkHooksAndRunMode",
+      "name": "shared setup without serial, a UI sign-in before each test, mode default",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "beforeAll/afterAll share state between tests — add test.describe.configure({ mode: \"serial\" })" },
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "signs in through the UI in beforeEach — tests start signed in through the role option (test.use({ role }))" },
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/history/history.ui.spec.ts", "python": "tests/ui/shop/orders/history/history_ui_test.py" }, "message": "mode: \"default\" runs the whole file in one worker — tests that share a state declare the same lock instead (specs/project-map.md §Shared state)" },
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/history/history.ui.spec.ts", "python": "tests/ui/shop/orders/history/history_ui_test.py" }, "message": "mode: \"serial\" without beforeAll/afterAll — the tests are independent, drop it" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", () => {",
+            "  test.beforeAll(async ({ carts }) => {",
+            "    await carts.empty();",
+            "  });",
+            "  test.beforeEach(async ({ loginPage }) => {",
+            "    await loginPage.login(\"customer\");",
+            "  });",
+            "  test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "    await test.step(\"Open the cart and verify it\", async () => {",
+            "      await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "    });",
+            "  });",
+            "});"
+          ],
+          "tests/ui/shop/orders/history/history.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"History\", () => {",
+            "  test.describe.configure({ mode: \"default\" });",
+            "  test(\"Lists the orders\", { tag: \"@regression\" }, async ({ page }) => {",
+            "    await test.step(\"Open the history and verify it\", async () => {",
+            "      await expect(page, \"History\").toHaveTitle(\"History\");",
+            "    });",
+            "  });",
+            "});",
+            "",
+            "test.describe(\"History again\", () => {",
+            "  test.describe.configure({ mode: \"serial\" });",
+            "  test(\"Lists the orders again\", { tag: \"@regression\" }, async ({ page }) => {",
+            "    await test.step(\"Open the history and verify it\", async () => {",
+            "      await expect(page, \"History\").toHaveTitle(\"History\");",
+            "    });",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "import pytest",
+            "",
+            "from src.fixtures.shop.test import describe, expect, step, test",
+            "",
+            "",
+            "@describe(\"Cart\")",
+            "class TestCart:",
+            "    @pytest.fixture(scope=\"class\", autouse=True)",
+            "    def emptied(self, carts):",
+            "        carts.empty()",
+            "",
+            "    @pytest.fixture(autouse=True)",
+            "    def signed_in(self, login_page):",
+            "        login_page.login(\"customer\")",
+            "",
+            "    @test(\"Shows the cart\", tag=\"@regression\")",
+            "    def test_cart(self, page):",
+            "        with step(\"Open the cart and verify it\"):",
+            "            expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/ui/shop/orders/history/history_ui_test.py": [
+            "from src.fixtures.shop.test import describe, expect, step, test",
+            "",
+            "",
+            "@describe(\"History\", mode=\"default\")",
+            "class TestHistory:",
+            "    @test(\"Lists the orders\", tag=\"@regression\")",
+            "    def test_lists(self, page):",
+            "        with step(\"Open the history and verify it\"):",
+            "            expect(page, \"History\").to_have_title(\"History\")",
+            "",
+            "",
+            "@describe(\"History again\", mode=\"serial\")",
+            "class TestHistoryAgain:",
+            "    @test(\"Lists the orders again\", tag=\"@regression\")",
+            "    def test_lists_again(self, page):",
+            "        with step(\"Open the history and verify it\"):",
+            "            expect(page, \"History\").to_have_title(\"History\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ],
+          "tests/ui/shop/orders/history/history.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Lists the orders\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the history and verify it\", async () => {",
+            "    await expect(page, \"History\").toHaveTitle(\"History\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/ui/shop/orders/history/history_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Lists the orders\", tag=\"@regression\")",
+            "def test_lists(page):",
+            "    with step(\"Open the history and verify it\"):",
+            "        expect(page, \"History\").to_have_title(\"History\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkUiSpecs",
+      "name": "a screenshot without @visual, the same page opened by two tests",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "compares screenshots without the @visual tag — register @visual in specs/project-map.md §Allowed tags first" },
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" },
+          "message": "\"{opening}\" opens 2 tests (\"Shows the cart\", \"Shows the total\") — open it once in a test.beforeEach of their describe (agents/rules/code.md \"No repeats\")",
+          "vars": { "opening": { "ts": "cartPage.open()", "python": "cart_page.open()" } }
+        }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", () => {",
+            "  test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page, cartPage }) => {",
+            "    await test.step(\"Open the cart and verify it\", async () => {",
+            "      await cartPage.open();",
+            "      await expect(page, \"The cart\").toHaveScreenshot(\"cart.png\");",
+            "    });",
+            "  });",
+            "  test(\"Shows the total\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "    await test.step(\"Open the cart and verify the total\", async () => {",
+            "      await cartPage.open();",
+            "      expect(await cartPage.total(), \"The total\").toBe(\"12.50\");",
+            "    });",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import describe, expect_screenshot, step, test",
+            "",
+            "",
+            "@describe(\"Cart\")",
+            "class TestCart:",
+            "    @test(\"Shows the cart\", tag=\"@regression\")",
+            "    def test_cart(self, page, cart_page):",
+            "        with step(\"Open the cart and verify it\"):",
+            "            cart_page.open()",
+            "            expect_screenshot(page, \"cart\")",
+            "",
+            "    @test(\"Shows the total\", tag=\"@regression\")",
+            "    def test_total(self, cart_page):",
+            "        with step(\"Open the cart and verify the total\"):",
+            "            cart_page.open()",
+            "            assert cart_page.total() == \"12.50\", \"The total\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.describe(\"Cart\", () => {",
+            "  test.beforeEach(async ({ cartPage }) => {",
+            "    await cartPage.open();",
+            "  });",
+            "  test(\"Shows the total\", { tag: \"@regression\" }, async ({ cartPage }) => {",
+            "    await test.step(\"Verify the total\", async () => {",
+            "      expect(await cartPage.total(), \"The total\").toBe(\"12.50\");",
+            "    });",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "import pytest",
+            "",
+            "from src.fixtures.shop.test import describe, step, test",
+            "",
+            "",
+            "@describe(\"Cart\")",
+            "class TestCart:",
+            "    @pytest.fixture(autouse=True)",
+            "    def opened(self, cart_page):",
+            "        cart_page.open()",
+            "",
+            "    @test(\"Shows the total\", tag=\"@regression\")",
+            "    def test_total(self, cart_page):",
+            "        with step(\"Verify the total\"):",
+            "            assert cart_page.total() == \"12.50\", \"The total\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkMocks",
+      "name": "a mocked answer without its reason, a Page Object that mocks",
+      "expect": [
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "mocks a server response without saying why — add \"// mocked: <why the real state is unreachable>\" above it" },
+        { "level": "fail", "file": { "ts": "src/pages/shop/cart.page.ts", "python": "src/pages/shop/cart_page.py" }, "message": "mocks a server response out of the spec's sight — move page.route into the spec with a \"// mocked: <why>\" comment" }
+      ],
+      "bad": {
+        "ts": {
+          "src/pages/shop/cart.page.ts": [
+            "import type { Page } from \"@playwright/test\";",
+            "",
+            "export class CartPage {",
+            "  constructor(readonly page: Page) {}",
+            "",
+            "  async open(): Promise<void> {",
+            "    await this.page.route(\"**/api/cart\", (route) => route.fulfill({ json: [] }));",
+            "  }",
+            "}"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows an empty cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it is empty\", async () => {",
+            "    await page.route(\"**/api/cart\", (route) => route.fulfill({ json: [] }));",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/pages/shop/cart_page.py": [
+            "from playwright.sync_api import Page",
+            "",
+            "",
+            "class CartPage:",
+            "    def __init__(self, page: Page) -> None:",
+            "        self.page = page",
+            "",
+            "    def open(self) -> None:",
+            "        self.page.route(\"**/api/cart\", lambda route: route.fulfill(json=[]))"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows an empty cart\", tag=\"@regression\")",
+            "def test_empty(page):",
+            "    with step(\"Open the cart and verify it is empty\"):",
+            "        page.route(\"**/api/cart\", lambda route: route.fulfill(json=[]))",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "src/pages/shop/cart.page.ts": [
+            "import type { Page } from \"@playwright/test\";",
+            "",
+            "export class CartPage {",
+            "  constructor(readonly page: Page) {}",
+            "}"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows an empty cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it is empty\", async () => {",
+            "    // mocked: the stand's cart is never empty",
+            "    await page.route(\"**/api/cart\", (route) => route.fulfill({ json: [] }));",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "src/pages/shop/cart_page.py": [
+            "from playwright.sync_api import Page",
+            "",
+            "",
+            "class CartPage:",
+            "    def __init__(self, page: Page) -> None:",
+            "        self.page = page"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows an empty cart\", tag=\"@regression\")",
+            "def test_empty(page):",
+            "    with step(\"Open the cart and verify it is empty\"):",
+            "        # mocked: the stand's cart is never empty",
+            "        page.route(\"**/api/cart\", lambda route: route.fulfill(json=[]))",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkCaseLinks",
+      "name": "a case URL spelled out and not a URL, a test linking a case not named after it",
+      "expect": [
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "spells 1 case URL(s) — take \"const tms = caseLinks(<folder>)\" from the app's test.ts and link each test with tms(<case id>)" },
+        { "level": "fail", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "TMS link \"TC-102\" is not a URL — use the case's full URL (template in specs/project-map.md §Test cases (TMS))" },
+        { "level": "warn", "file": { "ts": "tests/api/shop/orders/cart/cart.api.spec.ts", "python": "tests/api/shop/orders/cart/cart_api_test.py" }, "message": "\"Reads the cart\" links a TMS case but is not named after it — \"<case id> · <the case's title>\", a scenario \"<case id> · S<n> · <what it proves>\" (the implement skill, Naming)" }
+      ],
+      "bad": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"orders\");",
+            "",
+            "test(\"Reads the cart\", { tag: \"@regression\", annotation: tms(101) }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});",
+            "",
+            "test(\"TC-102 · Reads the total\", { tag: \"@regression\", annotation: { type: \"tms\", description: \"TC-102\" } }, async ({ carts }) => {",
+            "  expect(await carts.total(), \"The total\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import case_links, case_url, test",
+            "",
+            "tms = case_links(\"orders\")",
+            "",
+            "",
+            "@test(\"Reads the cart\", tag=\"@regression\", annotation=tms(101))",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\"",
+            "",
+            "",
+            "@test(\"TC-102 · Reads the total\", tag=\"@regression\", annotation=case_url(\"TC-102\"))",
+            "def test_total(carts):",
+            "    assert carts.total(), \"The total\""
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"orders\");",
+            "",
+            "test(\"TC-101 · Reads the cart\", { tag: \"@regression\", annotation: tms(101) }, async ({ carts }) => {",
+            "  expect(await carts.read(), \"The cart\").toBeTruthy();",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import case_links, test",
+            "",
+            "tms = case_links(\"orders\")",
+            "",
+            "",
+            "@test(\"TC-101 · Reads the cart\", tag=\"@regression\", annotation=tms(101))",
+            "def test_reads(carts):",
+            "    assert carts.read(), \"The cart\""
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkSessionEndings",
+      "name": "a test signs out on the shared session",
+      "expect": [{ "level": "fail", "file": { "ts": "tests/ui/shop/account/session/session.ui.spec.ts", "python": "tests/ui/shop/account/session/session_ui_test.py" }, "message": "ends its session (signs out, changes the password, ends sessions) on the shared one — every test running alongside would be signed out too. test.use({ session: \"own\" }) gives it a session of its own (or \"signed-out\", then signIn())" }],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/account/session/session.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Signs out\", { tag: \"@regression\" }, async ({ page, accountPage }) => {",
+            "  await test.step(\"Sign out and verify the sign-in page\", async () => {",
+            "    await accountPage.signOut();",
+            "    await expect(page, \"Sign-in\").toHaveTitle(\"Sign in\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/account/session/session_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Signs out\", tag=\"@regression\")",
+            "def test_signs_out(page, account_page):",
+            "    with step(\"Sign out and verify the sign-in page\"):",
+            "        account_page.sign_out()",
+            "        expect(page, \"Sign-in\").to_have_title(\"Sign in\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/account/session/session.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test.use({ session: \"own\" });",
+            "",
+            "test(\"Signs out\", { tag: \"@regression\" }, async ({ page, accountPage }) => {",
+            "  await test.step(\"Sign out and verify the sign-in page\", async () => {",
+            "    await accountPage.signOut();",
+            "    await expect(page, \"Sign-in\").toHaveTitle(\"Sign in\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/account/session/session_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test, use",
+            "",
+            "",
+            "@use(session=\"own\")",
+            "@test(\"Signs out\", tag=\"@regression\")",
+            "def test_signs_out(page, account_page):",
+            "    with step(\"Sign out and verify the sign-in page\"):",
+            "        account_page.sign_out()",
+            "        expect(page, \"Sign-in\").to_have_title(\"Sign in\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkKnownBugs",
+      "name": "a known-bug row no test is titled by",
+      "expect": [{ "level": "fail", "file": "specs/known-bugs.md", "message": "\"Ghost test\" — no UI test is titled so (or starts with it as its case id): fix the row, or remove it" }],
+      "bad": {
+        "ts": {
+          "specs/known-bugs.md": ["| Test | Layer | Ticket | Fails at |", "|---|---|---|---|", "| Ghost test | UI | BUG-1 | Open the cart |"],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "specs/known-bugs.md": ["| Test | Layer | Ticket | Fails at |", "|---|---|---|---|", "| Ghost test | UI | BUG-1 | Open the cart |"],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "specs/known-bugs.md": ["| Test | Layer | Ticket | Fails at |", "|---|---|---|---|", "| Shows the cart | UI | BUG-1 | Open the cart |"],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "specs/known-bugs.md": ["| Test | Layer | Ticket | Fails at |", "|---|---|---|---|", "| Shows the cart | UI | BUG-1 | Open the cart |"],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkDraftLeftovers",
+      "name": "a skeleton's Route comment and a placeholder left in a step",
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" },
+          "message": "\"Shows the cart\" is still a skeleton — 1 // Route: comment(s), a <…> in step \"Open the cart and verify <the total>\": write each step's code where its comments say, then delete them (npm run spec:draft's skeleton — the implement skill, Shared start); name what the test or step does or verifies (the implement skill, Naming)"
+        }
+      ],
+      "bad": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify <the total>\", async () => {",
+            "    // Route: intercept GET /api/cart → total · screen total=text",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify <the total>\"):",
+            "        # Route: intercept GET /api/cart → total · screen total=text",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify the total\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify the total\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkCollected",
+      "name": "Python: an @test whose function or class name pytest never collects",
+      "expect": [
+        { "level": "fail", "file": "tests/api/shop/orders/cart/cart_api_test.py", "message": "@test on totals_add_up (line 5) — pytest never collects it, its name is off python_functions (test_): rename it test_totals_add_up" },
+        { "level": "fail", "file": "tests/api/shop/orders/cart/cart_api_test.py", "message": "class CartHistory (line 10) holds @test functions pytest never collects, its name is off python_classes (Test): rename it TestCartHistory" }
+      ],
+      "bad": {
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import describe, test",
+            "",
+            "",
+            "@test(\"Totals add up\", tag=\"@regression\")",
+            "def totals_add_up(carts):",
+            "    assert carts.total() == 3, \"The total\"",
+            "",
+            "",
+            "@describe(\"Cart history\")",
+            "class CartHistory:",
+            "    @test(\"History lists the order\", tag=\"@regression\")",
+            "    def test_history(self, carts):",
+            "        assert carts.history(), \"The history\""
+          ]
+        }
+      },
+      "good": {
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import describe, test",
+            "",
+            "",
+            "@test(\"Totals add up\", tag=\"@regression\")",
+            "def test_totals_add_up(carts):",
+            "    assert carts.total() == 3, \"The total\"",
+            "",
+            "",
+            "@describe(\"Cart history\")",
+            "class TestCartHistory:",
+            "    @test(\"History lists the order\", tag=\"@regression\")",
+            "    def test_history(self, carts):",
+            "        assert carts.history(), \"The history\""
+          ]
+        }
+      }
+    }
+  ]
+}
