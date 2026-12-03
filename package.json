@@ -1,0 +1,62 @@
+{
+  "name": "py-demo-release",
+  "version": "0.1.0",
+  "description": "Playwright tests written with an AI agent — from the Playwright AI Workflow Kit 2.0.0",
+  "private": true,
+  "kit": {
+    "language": "python"
+  },
+  "scripts": {
+    "test:visual": "node scripts/run-tests.mjs visual",
+    "test:cross-browser": "node scripts/run-tests.mjs cross-browser",
+    "test:responsive": "node scripts/run-tests.mjs responsive",
+    "browsers:install:all": "node scripts/pack/cli.mjs browsers --all",
+    "postinstall": "node scripts/run-tests.mjs --browsers",
+    "test": "node scripts/run-tests.mjs all",
+    "test:list": "node scripts/pack/cli.mjs list",
+    "test:api": "node scripts/run-tests.mjs api",
+    "test:ui": "node scripts/run-tests.mjs ui",
+    "test:e2e": "node scripts/run-tests.mjs e2e",
+    "test:smoke": "node scripts/run-tests.mjs smoke",
+    "test:app": "node scripts/run-tests.mjs app",
+    "test:regression": "node scripts/run-tests.mjs regression",
+    "test:feature": "node scripts/run-tests.mjs feature",
+    "data:sweep": "node scripts/pack/cli.mjs sweep",
+    "auth:check": "node scripts/auth.mjs check",
+    "auth:sign-in": "node scripts/auth.mjs sign-in",
+    "suite:coverage": "node scripts/agent/suite-coverage.mjs",
+    "verify": "node scripts/agent/verify.mjs",
+    "plan:block": "node scripts/agent/plan-block.mjs",
+    "plan:confirm": "node scripts/agent/plan-confirm.mjs",
+    "spec:draft": "node scripts/agent/spec-draft.mjs",
+    "stand:find": "node scripts/agent/stand-find.mjs",
+    "env:prepare": "node scripts/agent/prepare-env.mjs",
+    "app:add": "node scripts/agent/add-app.mjs",
+    "api:types": "node scripts/agent/api-types.mjs",
+    "agents:sync": "node scripts/agent/agents-sync.mjs",
+    "agents:use": "node scripts/agent/agents-use.mjs",
+    "kit:use": "node scripts/agent/kit-use.mjs",
+    "help": "node scripts/agent/help.mjs",
+    "test:flaky": "node scripts/run-tests.mjs flaky",
+    "test:failed": "node scripts/run-tests.mjs failed",
+    "browsers:install": "node scripts/pack/cli.mjs browsers",
+    "typecheck": "node scripts/pack/cli.mjs typecheck",
+    "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",
+    "allure:report": "allure generate reports/allure/results --output reports/allure/html",
+    "allure:open": "allure open reports/allure/results"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/mcp": "^0.0.75",
+    "allure": "^3.19.0",
+    "dotenv": "^18.0.4",
+    "pyright": "1.1.414"
+  },
+  "overrides": {
+    "dompurify": "3.4.17"
+  },
+  "playwrightAiKit": {
+    "version": "2.0.0",
+    "commit": "d179306ba03e5f7cf635703d7dd96bf143ed91d2"
+  }
+}

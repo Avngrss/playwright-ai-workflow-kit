@@ -1,0 +1,221 @@
+name: Playwright Python CI
+
+# The tests live at the repository's root — installed by the Playwright AI Workflow Kit.
+
+on:
+  push:
+    branches: [main, master, demo/todomvc-python]
+  pull_request:
+    branches: [main, master]
+  # Actions → this workflow → Run workflow on a branch: the Linux screenshot baselines of its @visual tests, written
+  # here (CI runs Linux; a baseline approved on Windows or a Mac is not one) and committed to that branch.
+  workflow_dispatch:
+    inputs:
+      baselines:
+        description: "Screenshot baselines to write: missing — only those not there yet; all — also those that differ (approves the look the run sees)"
+        type: choice
+        options: [missing, all]
+        default: missing
+
+# GitHub passes only what is named here (Settings → Secrets and variables → Actions): add every .env name of
+# specs/project-map.md — vars.<NAME> for addresses, secrets.<NAME> for logins, passwords and keys
+# (e.g. SHOP_LOGIN: ${{ secrets.SHOP_LOGIN }}). Empty when unset. Every job reads them.
+env:
+  # The demo's app is public: its address is the fallback, so the demo runs without repository variables.
+  UI_BASE_URL: ${{ vars.UI_BASE_URL || 'https://demo.playwright.dev/todomvc' }}
+  API_BASE_URL: ${{ vars.API_BASE_URL || '' }}
+
+# A new push to the same branch cancels the run still going — no stale run left spinning.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every job: Node (the kit's scripts, pyright, the Allure report) and Python (the tests, the version pyproject.toml
+# asks for). npm ci builds .venv from pyproject.toml; the .venv is kept between runs while both stay the same.
+jobs:
+  baseline:
+    name: Baseline Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The secret scan reads a pull request's commits through the API (and comments on a leak): in a private
+    # repository the default token is not allowed to, and the scan fails before it looks at anything.
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      has_tests: ${{ steps.detect-tests.outputs.has_tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads the commits of the push or the pull request — they must be in the clone.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version-file: pyproject.toml
+      - name: Restore the tests' Python environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Run quality gate
+        run: npm run qa:gate
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify test discovery
+        run: npm run test:list
+      - name: Detect test files
+        id: detect-tests
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          # Feature tests only — the template's sign-in smoke is there from the start.
+          files=(tests/api/**/*_test.py tests/ui/**/*_test.py tests/e2e/**/*_test.py)
+          if (( ${#files[@]} > 0 )); then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+            echo "Detected ${#files[@]} feature test file(s)"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No feature tests yet; matrix jobs will be skipped."
+          fi
+
+  matrix-tests:
+    name: ${{ matrix.name }}
+    needs: baseline
+    if: needs.baseline.outputs.has_tests == 'true' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Chromium always: every project waits for the app's sign-in smoke, which runs in Chromium.
+          - name: Functional Smoke
+            browsers: browsers:install
+            command: npm run test:smoke
+          - name: Functional Regression
+            browsers: browsers:install
+            command: npm run test:regression
+          - name: Visual
+            browsers: browsers:install
+            command: npm run test:visual
+          # The @cross-browser UI tests in Chromium, Firefox and WebKit — one run, the smoke once before them.
+          - name: Cross-Browser
+            browsers: browsers:install:all
+            command: npm run test:cross-browser
+          - name: Responsive Mobile Chromium
+            browsers: browsers:install
+            command: npm run test:responsive
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version-file: pyproject.toml
+      - name: Restore the tests' Python environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install dependencies
+        run: npm ci
+      # The exact builds the tests' Playwright runs, with the system libraries they need.
+      - name: Install the browsers
+        run: npm run ${{ matrix.browsers }} -- --with-deps
+      - name: Run matrix command
+        run: ${{ matrix.command }}
+      - name: Generate Allure report
+        if: always() && hashFiles('reports/allure/results/**') != ''
+        run: npm run allure:report
+      - name: Upload test results
+        if: always() && hashFiles('test-results/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.name }}
+          path: test-results/
+          retention-days: 14
+      - name: Upload Allure results
+        if: always() && hashFiles('reports/allure/results/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-${{ matrix.name }}
+          path: reports/allure/results/
+          retention-days: 14
+      - name: Upload Allure report
+        if: always() && hashFiles('reports/allure/html/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report-${{ matrix.name }}
+          path: reports/allure/html/
+          retention-days: 14
+      # The run's summary — every failure by its verdict and the next step; a triage of this run reads it.
+      - name: Upload run summary
+        if: always() && hashFiles('reports/run-summary.md', 'reports/run-summary.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: run-summary-${{ matrix.name }}
+          path: |
+            reports/run-summary.md
+            reports/run-summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  visual-baselines:
+    name: Visual Baselines (Linux)
+    needs: baseline
+    if: github.event_name == 'workflow_dispatch' && needs.baseline.outputs.has_tests == 'true'
+    # The same runner and browser build as the Visual job: a baseline compares only with screenshots rendered where
+    # it was made.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version-file: pyproject.toml
+      - name: Restore the tests' Python environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Install the browsers
+        run: npm run browsers:install -- --with-deps
+      - name: Write the screenshot baselines
+        run: npm run test:visual -- --update-snapshots=${{ inputs.baselines }}
+      # A push with this token starts no other run: push again, or re-run the checks, to see them green.
+      - name: Commit the baselines to the branch
+        shell: bash
+        run: |
+          git add -A -- '*-linux.png'
+          if git diff --cached --quiet; then echo "No Linux baseline to add or change."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Screenshot baselines for Linux (@visual, ${{ inputs.baselines }})"
+          git push
+      - name: Upload the baselines
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines-linux
+          path: tests/**/*-linux.png
+          if-no-files-found: ignore
+          retention-days: 14

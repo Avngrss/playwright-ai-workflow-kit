@@ -1,0 +1,183 @@
+/**
+ * Runs the tests — every npm test script comes here, and the language pack runs them (scripts/pack/contracts.md
+ * §Runs): this file says what to run, the pack how. Before a run, the last run's Allure results are cleared and
+ * the browser the pack's runner needs is installed when missing; after it, the
+ * tests it failed for the stand alone run again, one at a time (withStandSecondPass).
+ *
+ *   npm test                                          api, ui and e2e of every app (each app's smoke first)
+ *   npm run test:api | test:ui | test:e2e             one layer of every app
+ *   npm run test:smoke                                every app's smoke: the sign-in check and each feature's @smoke test
+ *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app
+ *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
+ *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
+ *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
+ *   npm run test:app -- my-app <spec> --with-browsers  and its @cross-browser / @responsive tests in Firefox, WebKit and a phone too
+ *   npm run test:feature -- wishlist                  the feature folder's API and UI tests (tests/<api|ui>/<app>/<area>/<feature>/)
+ *   npm run test:ui -- -g "menu"                      the runner's own options go last
+ *   npm run verify -- my-app <specs…> [--with-browsers]  the verify skill's run: gate, can-fail, one run (scripts/agent/verify.mjs)
+ *
+ *   node scripts/run-tests.mjs --browsers [--check]   only the browser: install it when missing (postinstall), or say what is there
+ *
+ * `npm run test:ui -- --project=ui:my-app` does not narrow a run (the runner adds a second project to
+ * the first): use test:app. The apps come from specs/project-map.md.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// Every module past Node's own is loaded when a run starts: the installer's package (npx) holds this file alone, and
+// its postinstall (`--browsers`) runs here before the test home exists.
+const here = (file) => pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href;
+const ROOT = process.cwd();
+
+// What each npm script runs — a selection the language pack turns into its runner's own options
+// (scripts/pack/contracts.md §Runs) — and whether it needs a browser.
+const ACTIVE_ONLY = ["@wip", "@flaky"];
+const EVERY_LAYER = ["api", "ui", "e2e"];
+const RUNS = {
+  all: { selection: { layers: EVERY_LAYER }, browser: true },
+  api: { selection: { layers: ["api"] }, browser: false },
+  ui: { selection: { layers: ["ui"] }, browser: true },
+  e2e: { selection: { layers: ["e2e"] }, browser: true },
+  smoke: { selection: { layers: ["smoke", ...EVERY_LAYER], tags: ["@smoke"], exclude: ACTIVE_ONLY }, browser: true },
+  regression: { selection: { layers: EVERY_LAYER, tags: ["@regression"], exclude: ACTIVE_ONLY }, browser: true },
+  flaky: { selection: { layers: EVERY_LAYER, tags: ["@flaky"] }, browser: true },
+  visual: { selection: { layers: ["ui"], tags: ["@visual"], exclude: ACTIVE_ONLY }, browser: true },
+  "cross-browser": { selection: { layers: ["ui"], browsers: ["firefox", "webkit"], tags: ["@cross-browser"], exclude: ACTIVE_ONLY }, browser: true, otherBrowsers: true },
+  responsive: { selection: { browsers: ["mobile"], tags: ["@responsive"], exclude: ACTIVE_ONLY }, browser: true },
+  failed: { selection: { lastFailed: true }, browser: true },
+};
+const APP_LAYERS = ["smoke", "api", "ui", "e2e"];
+
+/** The apps of specs/project-map.md §Apps and services — the template's `default` row aside. */
+export function appsOfMap() {
+  const mapFile = path.join(ROOT, "specs", "project-map.md");
+  const map = fs.existsSync(mapFile) ? fs.readFileSync(mapFile, "utf8").replace(/\r\n/g, "\n") : "";
+  const section = /^## Apps and services\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(map)?.[1] ?? "";
+  const slugs = section
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) => line.split("|")[1]?.trim())
+    .filter((slug) => slug && slug !== "Platform" && slug !== "default" && !/^-+$/.test(slug));
+  return [...new Set(slugs)];
+}
+
+function clearAllureResults() {
+  const results = path.join(ROOT, "reports", "allure", "results");
+  const count = fs.existsSync(results) ? fs.readdirSync(results).length : 0;
+  fs.rmSync(results, { recursive: true, force: true });
+  fs.mkdirSync(results, { recursive: true });
+  if (count) console.log(`Cleared the last run's Allure results (${count} item(s))`);
+}
+
+// The stand's second pass: a test the run failed for the stand alone — no answer, out of time — runs
+// again at the end, alone (one worker, no retry, its own output folders, so the first pass's traces and
+// report stay), in the project it failed in only (a UI test is not sent to Firefox, WebKit and the phone
+// too). Passed now → "the stand was slow" in the run's summary, not red; failed again → red, as the
+// first pass said. Never the sign-in smoke: a dead stand stops the run on purpose. Which causes are the
+// stand's alone is core's list (scripts/report/causes.json `secondPass`) — the pack's summary reads the
+// same; AQA_RUNNER tells its first pass a second one follows, AQA_SECOND_PASS that this is the second.
+const STARTED = Date.now();
+const fromRoot = (file) => path.relative(ROOT, path.resolve(ROOT, file)).split(path.sep).join("/");
+
+/** The causes a failure may be the stand's alone — scripts/report/causes.json `secondPass`, their labels. */
+export function slowCauses(root = ROOT) {
+  const { causes } = JSON.parse(fs.readFileSync(path.join(root, "scripts", "report", "causes.json"), "utf8"));
+  return new Set(causes.filter((cause) => cause.secondPass).map(({ label }) => label));
+}
+
+/** The run's exit status after the second pass; the first pass's when none was needed or anything else failed too. */
+function withStandSecondPass(pack, status) {
+  const summaryFile = path.join(ROOT, "reports", "run-summary.json");
+  const read = () => {
+    try {
+      return fs.statSync(summaryFile).mtimeMs >= STARTED ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const first = read();
+  const slow = slowCauses();
+  const again = (first?.tests ?? []).filter(({ outcome, cause, file }) => outcome === "unexpected" && slow.has(cause) && !fromRoot(file).startsWith("tests/smoke/"));
+  if (status === 0 || !again.length) return status;
+
+  const copy = path.join(ROOT, "test-results", "run-summary.first-pass.json");
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.writeFileSync(copy, JSON.stringify({ ...first, secondPass: again.map(({ id }) => id) }, null, 2));
+  console.log(`\n${again.length} test(s) failed for the stand alone — running them again, one at a time...`);
+  process.env.AQA_SECOND_PASS = copy;
+  const projects = [...new Set(again.flatMap(({ project }) => (project ? [project] : [])))];
+  const locations = [...new Set(again.map(({ file, line }) => `${fromRoot(file)}:${line}`))];
+  const secondStatus = pack.runTests({ projects, locations, workers: 1, retries: 0, secondPass: true });
+  delete process.env.AQA_SECOND_PASS;
+  fs.rmSync(copy, { force: true });
+
+  const merged = read();
+  // Tests the second pass passed leave the runner's list of the last run's failures (npm run test:failed).
+  pack.dropFromLastFailed((merged?.slow ?? []).map(({ id }) => id));
+  return secondStatus === 0 && merged?.counts?.needLook === 0 ? 0 : status;
+}
+
+/** One app's tests (several apps': `alpha,beta`): every layer (its smoke first, the layers' dependency), one layer, or its smoke. */
+function appRun([app, second, ...rest]) {
+  const apps = appsOfMap();
+  const asked = (app ?? "").split(",").filter(Boolean);
+  if (!asked.length || asked.some((one) => !apps.includes(one))) {
+    console.error(`Which app? npm run test:app -- <app>[,<app>…] [${APP_LAYERS.join("|")}] — apps in specs/project-map.md: ${apps.join(", ") || "none yet"}`);
+    process.exit(1);
+  }
+  const layer = APP_LAYERS.includes(second) ? second : undefined;
+  const given = layer ? rest : [second, ...rest].filter((value) => value !== undefined);
+  // Its own layers — and with --with-browsers its other browsers' projects (firefox:, webkit:, mobile:), each of which
+  // runs only its tagged tests (@cross-browser, @responsive): one command, so one set of results.
+  const otherBrowsers = given.includes("--with-browsers");
+  const extra = given.filter((value) => value !== "--with-browsers");
+  const scope = layer === "smoke" ? { layers: APP_LAYERS, tags: ["@smoke"], exclude: ACTIVE_ONLY } : { layers: layer ? [layer] : APP_LAYERS };
+  const browsers = otherBrowsers ? ["firefox", "webkit", "mobile"] : [];
+  return { selection: { ...scope, browsers, apps: asked }, extra, browser: layer !== "api" || otherBrowsers, otherBrowsers };
+}
+
+/**
+ * The feature folder's API and UI tests (tests/<api|ui>/<app>/<area>/<feature>/) — an app or area folder of the same
+ * name does not match. E2E journeys have no feature folder.
+ */
+export function featureRun([feature, ...rest]) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(feature ?? "")) {
+    console.error("Which feature? npm run test:feature -- <feature folder, e.g. wishlist> [runner options]");
+    process.exit(1);
+  }
+  return { selection: { layers: ["api", "ui"], feature }, extra: rest, browser: true };
+}
+
+async function main([what, ...rest]) {
+  if (what === "--browsers") {
+    // The kit fetched as the installer's package (npx) holds no pack: the browser comes with the test home's own npm install.
+    const pack = await import(here("pack/index.mjs")).then(({ loadPack }) => loadPack(ROOT)).catch(() => undefined);
+    if (!rest.includes("--check")) return pack?.ensureBrowsers({ postinstall: true });
+    const { ready, line } = pack?.ensureBrowsers({ check: true }) ?? { ready: false, line: "missing: the language pack (scripts/pack/) — run it in the test home" };
+    console.log(line);
+    process.exit(ready ? 0 : 1);
+  }
+  const run = what === "app" ? appRun(rest) : what === "feature" ? featureRun(rest) : RUNS[what] && { ...RUNS[what], extra: rest };
+  if (!run) {
+    console.error(`node scripts/run-tests.mjs <${[...Object.keys(RUNS), "app", "feature"].join("|")}> [runner options] | --browsers [--check]`);
+    process.exit(1);
+  }
+  const { loadPack } = await import(here("pack/index.mjs"));
+  const { keepLastResults } = await import(here("report/last-results.mjs"));
+  const pack = await loadPack(ROOT);
+  // Without a failed test, a rerun of the last failures would run every test.
+  if (what === "failed" && !pack.lastFailed()) {
+    console.log("The last run left no failures — nothing to rerun");
+    process.exit(0);
+  }
+  clearAllureResults();
+  if (run.browser) pack.ensureBrowsers({ others: Boolean(run.otherBrowsers) && !run.extra.includes("--list") });
+  process.env.AQA_RUNNER = "scripts/run-tests.mjs";
+  const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
+  // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
+  keepLastResults(ROOT, { since: STARTED });
+  process.exit(status);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));

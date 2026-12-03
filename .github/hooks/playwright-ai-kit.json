@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "agentStop": [
+      {
+        "type": "command",
+        "command": "node scripts/agent/stop-check.mjs --agent copilot",
+        "timeoutSec": 120
+      }
+    ]
+  }
+}

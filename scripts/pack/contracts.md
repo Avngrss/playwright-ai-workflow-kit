@@ -1,0 +1,108 @@
+# Pack contracts
+
+Core never parses test source and never runs a runner. It reads two JSON contracts that the active pack writes.
+The active pack is named in package.json as `"kit": { "language": "ts" }`, and `ts` is used when the field is missing.
+`scripts/pack/index.mjs` `loadPack()` loads `scripts/pack/<language>.mjs`. Lines are 1-based everywhere.
+`bin/test/pack-contract.test.mjs` checks both contracts.
+
+## Test list: `pack.listTests({ files?, sources? })`, `npm run test:list -- --json [<spec>…]`
+
+The list is static. It reads the source alone, so it works on a spec that does not compile. `sources` (`{ "<file>": "<text>" }`) lists a file at another git revision.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `version`, `language` | `1`, string | contract version, active pack |
+| `files[].file` | string | from the test home, `/` separators |
+| `files[].layer` · `app` · `area` · `feature` · `journey` | string \| null | the place under `tests/`; `journey` for an E2E spec only |
+| `files[].plan` | string \| null | the feature or journey plan under `specs/` |
+| `files[].caseFolder` | string \| null | the `{folder}` the spec's case links take (the map's `- case link`), when the source spells it |
+| `files[].imports` | string[] | support files under `src/` the spec imports itself |
+| `tests[].title` | string | as the runner names it, escapes read; a title built in code keeps `${…}` |
+| `tests[].line` · `column` · `endLine` | number | the test call: its line and column as the runner gives them, and the line it closes on |
+| `tests[].tags` · `describeTags` | string[] | every tag it runs with · those its describes give |
+| `tests[].cases[]` | `{ key, written, url, dynamic }` | `key` = the case number (`"101"`); `written` = as in the source; `url` when spelled out; a link built in code: `{ key: null, url: null, dynamic: true }` |
+| `tests[].scenario` · `role` · `quarantineReason` | string \| null | `S2` from the title · the role it signs in as · the reason of `@flaky` / `@wip` |
+| `tests[].locks` | string[] | its own and its describes' locks |
+| `tests[].visualCheckpoint` · `dynamicTitle` | boolean | a screenshot checkpoint · a title built in code |
+| `tests[].declaredAs` | `"skip"` · `"fixme"` \| null | a test declared switched off (`test.skip("…", …)` / `test.fixme("…", …)`): the runner lists it, so coverage counts it; the gate's rules leave it out |
+| `tests[].steps[]` | `{ title, line, endLine }` | every step, nested ones too, in source order |
+| `tests[].checks[]` | `{ line, endLine }` | every check with its matcher chain, and an answer checked where the action runs (`answerTo(…)` with its options) |
+
+verify (`scripts/agent/verify.mjs`) takes the list before it spoils a line, because a spoiled line may not parse. The test,
+step and check spans it reads a spoil by (`scripts/agent/spoil-reading.mjs`) are the ones written.
+
+## Run summary: `reports/run-summary.json`
+
+The pack's reporter writes this file after every run. It holds today's summary (`counts`, `tests[]`, `slow[]`,
+`next`, …) plus `version: 1`, `results[]` and `errors[]`. `results[]` has one row per test per project, passes included. A second pass keeps the first pass's rows for tests it did not run again.
+After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows that ran into `reports/last-results.json`
+(`scripts/report/last-results.mjs`), which suite:coverage and plan:confirm read. A spoiled run (`AQA_SPOILED_RUN`) adds none.
+
+| `results[]` field | Type | Meaning |
+|---|---|---|
+| `id` · `file` · `line` · `title` · `project` | | the runner's id; file from the test home; the project, for example `ui:shop` |
+| `app` · `layer` · `browser` | string \| null | the project's app; the folder under `tests/`; `firefox` / `webkit` / `mobile`, or null |
+| `status` | `passed` · `failed` · `skipped` | as the report shows it: a known bug still failing is `skipped` |
+| `ran` | boolean | false when the test was skipped with no reason, so it was never run |
+| `passedOnRetry` | boolean | passed only on a retry after a failed try; `cause` is that try's, and `last-results.json` keeps the test as failed |
+| `cause` | string \| null | a `label` from `scripts/report/causes.json` |
+| `failedSteps` | string[] | the test's own failed steps, outermost first |
+| `frameLine` | number \| null | the innermost stack line inside the test's own span |
+| `message` · `at` | string \| null · ISO time | the failure as the report reads it, or the skip reason · when it ended |
+
+`errors[]` (`{ file, line, message }`) lists the errors outside any test, each with the file it points at (or null). A spec
+that does not load runs no test, so its tests have no `results[]` row. The summary is still written, and `errors[]` names
+the spec. verify reads a spoil whose test has no row and whose spec is named here as "not run — the spoiled spec does not load".
+
+`scripts/report/causes.json` is core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`) and a `verdict`. The verdicts are listed in report order. A pack maps its own error text to these causes and never adds a cause of its own.
+
+## The gate: `pack.gateRules`, `pack.sourceGroups()`, `pack.layout`
+
+`scripts/gate/check.mjs` builds the test list once and gives every rule `rule(files, report, ctx)`, with
+`ctx = { testList, pack, routedTests }`. Core's rules read only the test list, the plans, the map and git.
+
+| Member | What core does with it |
+|---|---|
+| `sourceGroups()` | gives the `files` argument: the pack's source files by kind, which only its own rules read |
+| `layout.specSuffix(layer)` · `layout.smokeFile` | checks a spec's file name and the one smoke file |
+| `layout.isSpec(file)` · `layout.nameOf(stem)` · `layout.stemOf(fileName, layer)` | tells a spec file (verify's arguments, the repeats rule); a file name's feature or journey as its folders spell it — `nameOf` the part before the suffix, `stemOf` the whole file name (the journey plan, `planOf`) |
+| `gateRules` | runs them after its own rules. They read the source, for example a test's body against its routes |
+| `sourceDirs` | names the folders of the pack's source (`tests`, `src`) |
+
+`ctx.routedTests()` returns each listed test of a routed ready scenario, matched by core: `{ spec, file, layer, owner,
+test, index, scenario, written }`. `index` is the test's place in its file's `tests[]`.
+
+## Runs: `pack.runTests(…)`, `scripts/pack/cli.mjs`
+
+Every npm test script goes through `scripts/run-tests.mjs` (and `auth:sign-in` through `scripts/auth.mjs`), which says
+what to run as a selection and leaves the runner's options to the pack. The second pass (which failures, the merge,
+the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass`, and the causes verify
+never reads as the check are `notTheCheck`.
+
+| Member | What core asks |
+|---|---|
+| `runTests({ selection, locations, projects, workers, retries, secondPass, env, extra })` | one run, its exit status; the reporter writes the run summary. `selection` = `{ layers, browsers, apps, tags, exclude, feature, lastFailed }` (layers `smoke·api·ui·e2e`, browsers `firefox·webkit·mobile`); `extra` = the person's own runner options, last |
+| `lastFailed()` · `dropFromLastFailed(ids)` | how many tests the last run failed · the second pass's passes leave that list |
+| `ensureBrowsers({ others, check, postinstall })` | the browsers a run needs; `check` → `{ ready, line }` |
+| `installBrowsers({ all })` · `typecheck()` · `dataSweep()` | `npm run browsers:install[:all]`, `typecheck`, `data:sweep` (through `scripts/pack/cli.mjs`) |
+| `standFind({ env })` → `{ status, output }` | `npm run stand:find`: the search in `env.AQA_STAND_FIND` run with the tests' own sign-in, no test, no sweep; it writes the findings to the file the search names |
+| `printRunnerList(args)` | `npm run test:list` without `--json` |
+
+## Hooks, help, agent texts
+
+| Member | Used by |
+|---|---|
+| `draftSpec({ draft, place, plan, app, defaultRole })` → `{ spec, text, where, test, notes, routeNotes }` or `{ stop }` | `npm run spec:draft` (core reads the block, the map and the test list) |
+| `addApp(app)` → lines to print | `npm run app:add` (core checks the map) |
+| `apiTypes.{ fileOf, prepare, write }` | `npm run api:types` (core reads the map and the OpenAPI contract) |
+| `helpRows` | `npm run help` — the pack's words for the rows that are its own |
+| `scripts/pack/<language>/agents/` | `npm run agents:sync` merges each `<!-- pack:<name> -->` section of a pack text at its `{{pack:<name>}}` marker in agents/, a pack text with no core text is one of its own, `globs.json` gives each rule's `globs: {{pack:globs}}` |
+
+## The language of a test home
+
+`package.json` `"kit": { "language": … }` names it; the installer records it (`--language ts|python`). The TypeScript
+pack lives at the kit's root; another lives in `packs/<language>/` (kit-only) laid out as in a home. `npm run kit:use --
+<language>` (a home with no tests of its own) takes away the files `scripts/pack/<language>.files` lists and copies the
+new pack's; an update maps `packs/<language>/X` to `X` for such a home (`bin/ownership.mjs` `languageTree`), and deletes
+the files the split moved (`MOVED`, the same file) — each only when the home has it as the kit had it; a changed one
+stays, and the update names where its code lives now.
