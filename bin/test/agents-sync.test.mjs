@@ -54,3 +54,22 @@ test("a marker with no section, a section with no marker, globs the pack does no
   assert.equal(fs.existsSync(path.join(dir, ".claude")), false);
   assert.equal(sync("--check").status, 1);
 });
+
+test("a Python home's copies: every marker filled from the Python pack's texts, no TypeScript left in its rules", (t) => {
+  const kit = path.resolve(path.dirname(SYNC), "..", "..");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-agents-sync-python-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(path.join(kit, "agents"), path.join(dir, "agents"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "agents", "agents.json"), '{ "agents": ["cursor", "claude", "copilot"] }\n');
+  fs.cpSync(path.join(kit, "packs", "python", "scripts", "pack", "python", "agents"), path.join(dir, "scripts", "pack", "python", "agents"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "home", "kit": { "language": "python" } }\n');
+  const result = spawnSync(process.execPath, [SYNC], { cwd: dir, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const filesUnder = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder, { withFileTypes: true, recursive: true }).filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)) : []);
+  const copies = [".claude", ".cursor", ".github"].flatMap((folder) => filesUnder(path.join(dir, folder)));
+  assert.ok(copies.length > 20, "the copies are written");
+  for (const copy of copies) assert.doesNotMatch(fs.readFileSync(copy, "utf8"), /\{\{pack:/, `${path.relative(dir, copy)} keeps a marker`);
+  for (const rule of filesUnder(path.join(dir, ".claude", "rules"))) {
+    assert.doesNotMatch(fs.readFileSync(rule, "utf8"), /\bawait |\.spec\.ts\b|test\.step\(|\bconst /, `${path.relative(dir, rule)} reads as TypeScript`);
+  }
+});

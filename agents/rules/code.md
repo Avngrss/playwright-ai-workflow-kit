@@ -19,9 +19,7 @@ sections its changed lines meet.
 
 - No `if`, ternary or `try/catch` choosing what the test does or checks — a test with two paths can pass on
   the wrong one. A table-driven `for` is fine.
-- Nothing focused or skipped in a spec, locally too: no `.only` (`test.only`, `test.describe.only`) and no
-  `test.step.skip` (`qa:gate` fails them). A test switched off for a missing setup is
-  `test.skip(condition, "<why>")`.
+{{pack:nothing-focused}}
 
 {{pack:locators}}
 
@@ -30,31 +28,16 @@ sections its changed lines meet.
 ## The spec owns the scenario
 
 Action, then verification, visible in the test body. Reusable technical logic (parsing, comparison, polling,
-request building) never lives as a local function in a `.spec.ts`:
+request building) never lives as a local function in {{pack:a-spec}}:
 
-```ts
-// bad — the steps, actions and checks are hidden in a local function
-async function runSearchScenario(catalogPage, query) { … }
-// good — the scenario stays in the test
-await test.step("Search for shoes", async () => { await catalogPage.search("shoes"); });
-await test.step("Verify every result matches", async () => { expect(itemsNotMatching(await catalogPage.results.items(), namedShoes), "Results not named shoes").toEqual([]); });
-```
+{{pack:spec-owns-example}}
 
 The narrow exception: a helper used once in the same file, ≤ ~3 lines, hiding no action under test and no
 parsing, sync or comparison. In doubt, it goes to its home.
 
 ## One home per kind
 
-| Responsibility | Lives in |
-|---|---|
-| reusable checks, invariants, `shown<Block>` expectations, display helpers, stand-data rules handed to `answerTo(…, { check })` | `src/assertions/<app\|shared>/` |
-| locators, actions, readers | `src/pages/<app>/`, `src/components/<app>/` |
-| what a page sends or receives, when a test checks it | the spec: the action's answer via `answerTo` / `answersTo`, sent requests via `captureRequests`; other request patterns in `src/setup/<app>/` |
-| preparing the browser before a page opens; stand lookups, multi-step preparation without teardown | `src/setup/<app>/` |
-| payloads, form values, datasets, unique values | `src/data/builders\|datasets\|generators/` |
-| an API area's requests, their answer schemas (`json(…, schema)`) and the answer paths the page sends (`answerPath("POST", …, schema)`); the app's types from `npm run api:types` (`contract.client.ts`) | `src/api/clients/<app>/` |
-| what two or more tests stand on, disposable records, bound clients, a rule's oracle | `src/fixtures/<app>/data.fixture.ts`; made through the page (a `UI setup`) → `pages.fixture.ts` |
-| logging (the only allowed console output) / redaction beyond `maskSecrets` | `src/logging/safe-logger.helper.ts` / `src/security/` |
+{{pack:homes-table}}
 
 No second helper for the same responsibility — extend the existing one. An assertion helper computes from
 data the spec already has; its only request is its rule's oracle, handed in — one that fetches anything else
@@ -66,14 +49,7 @@ Written in a **second** test, the same preparation or check becomes a named help
 method, below); a `Setup:` step two tests share is then an app fixture calling it (`data-and-fixtures.md`
 §Disposable data and what tests stand on):
 
-| The repeated piece | Its home | Example |
-|---|---|---|
-| a lookup or constant over one resource (an id by name) | that resource's client file | `searchOptions(criteria).category("Books")` |
-| a default request body | the builder, called inside the client | `productSearch.search({ categoryIds: [id] })` |
-| the answer's schema (`json<T>(…)` only in an app without generated types) | the client | ``json(request.get(`orders/${id}`, { headers }), order)``, no `answerOf<T>(…)` in specs |
-| reading, acting on or addressing a page (its URL and query format) | the Page Object | `productSearchPage.open({ categoryIds: [id] })` |
-| how a block shows data, a rule its figures follow — even in one test | `src/assertions/<app>/` | `shownDelivery(order)`, `rowsNotAddingUp(figures)` |
-| a check used by 2+ specs | `src/assertions/<shared\|app>/` | `itemsNotMatching(…)` |
+{{pack:repeats-table}}
 
 ## No repeats
 
@@ -84,7 +60,7 @@ parts a Page Object composes) are not copies. The fix is the smallest clear abst
 generic `utils` module, never a comment justifying the copy. Across apps, what no app owns has one copy in a
 shared home every app imports. One manual case, one test (`specs.md` §Titles).
 - **One way per operation**: once a helper exists every spec uses it — no hand-rolled variant beside it
-  (`options.find((o) => o.name === name)!` next to `searchOptions(…)`).
+  ({{pack:one-way-example}}).
 - **No workaround for instability** in a spec: no fallback navigation, manual retry loops, broad `try/catch`
   swallowing a failure, or a comment explaining flakiness instead of fixing it.
 
@@ -122,13 +98,13 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
 
 - Actionable: the action, expected vs observed, the endpoint, element or fixture involved — never a broad
   `try/catch` that logs and continues, never a generic message instead of the real failure. The spec
-  contributes names only (`expect(x, "Add address button")`, `answer.says`: `/api/… answered 400` + the
-  body); missing stand data fails through `standDataMissing` / `expectStandData`.
-- The template adds (`src/reporting/readable-error.ts`, the `page` fixture): the call log dropped, the
+  contributes names only ({{pack:named-check-example}}, `answer.says`: `/api/… answered 400` + the
+  body); missing stand data fails through {{pack:stand-data-helpers}}.
+- The template adds ({{pack:readable-error-file}}, the `page` fixture): the call log dropped, the
   check's name first, Playwright phrases as sentences, long values by shape, codes and tokens in URLs masked,
   `Page: <url>`, **Background errors** (server 5xx, page and console errors — also on passing tests),
   "Messages the app showed", a new tab opened, "The shared session ended during the run".
-- `src/reporting/failure-cause.ts` opens each failure with its verdict and ends it with what to check by hand
+- {{pack:failure-cause-file}} opens each failure with its verdict and ends it with what to check by hand
   — a hint for the first look, never the answer; a bug is decided by a retest by hand:
 
 | Verdict | Causes | First look |
@@ -137,7 +113,7 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
 | Possible bug — retest by hand | check did not match · element not found · server error · request did not match (the page sent other data) · answer did not match (the server answered the action otherwise) · screenshot differs | the step by hand against the case (the Network tab on the action's request): as the run saw → a bug or a changed requirement; as the case expects → the test or its data; another element name → its Page Object |
 | Not a bug — the product changed: refresh the plan | API changed (the contract no longer lists the path; a field the tests read is missing or retyped) · screen changed (the text the test looks for, reworded) — only under a committed test | the finding it names; the summary's "Plans to refresh" |
 | Not a bug — the stand or its data | stand data · stand unavailable (no answer, 502–504) · sign-in or access (401/403) · out of time · cleanup | the item, page or request named; one sign-in by hand, never a retried password; restore the data or change the lookup; rerun once the stand is up |
-| Not a bug — the test needs fixing | test code (a TypeError in the suite's code) · element not found in a spec not committed yet (its locator not proven on the stand) · screenshot without a baseline | the test's own frame; the locator, live |
+| Not a bug — the test needs fixing | test code ({{pack:test-code-error}} in the suite's code) · element not found in a spec not committed yet (its locator not proven on the stand) · screenshot without a baseline | the test's own frame; the locator, live |
 | Known bug — waiting for the fix | a known-bug test failing at its step | nothing |
 
 - Three colours only: green passed, red failed, grey a known bug still failing at its step; a pass on the
@@ -148,7 +124,7 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
   `reports/run-summary.json` — lists possible bugs first, tests whose cleanup failed and the plans to refresh,
   and ends with the line to give the agent: one or two red tests → `heal the red tests: <spec>:<line> …`, three
   or more → `triage the run <link>` (`01-workflow.md` §Which path).
-- Intentional output only through `safeLogger`; never secrets, tokens, cookies or full payloads.
+- Intentional output only through {{pack:safe-logger}}; never secrets, tokens, cookies or full payloads.
 
 {{pack:the-allure-report}}
 
@@ -156,7 +132,7 @@ shared home every app imports. One manual case, one test (`specs.md` §Titles).
 
 A flaky test passes and fails on the same code and stand — a defect of the test, its data or the stand,
 never of the assertion, and never hidden by waits, retries in the test body or a softened check.
-- `playwright.config.ts` retries once locally, twice on CI, the E2E project once, smoke never; a pass on the
+- {{pack:retries}}; a pass on the
   retry is reported unstable. A test written or healed now passes without it (`npm run verify` runs once with
   `--retries=0`). `--repeat-each 3` only confirms, before its fix, a test that passed on a retry or fails now
   and then — never a plainly red one.
@@ -181,7 +157,7 @@ error excerpt (no secrets), the spec, the run summary and the failure's verdict;
 re-inspected live (`live-app.md`), never patched from a guess. **Allowed**: a locator in its Page Object, a
 real readiness wait, a payload matching the documented contract, fixture wiring, idempotent cleanup, a right
 answer moved (the same fields at another path: the client's answer path and the plan's route). **Forbidden**:
-`waitForTimeout`, a timeout or retries as the only change, softening a check, a `try/catch` around a check, new
+{{pack:fixed-wait}}, a timeout or retries as the only change, softening a check, a `try/catch` around a check, new
 coverage, a guessed status or text, tidying files unrelated to the failure. "The test needs fixing" changes no
 plan line. Done = `npm run verify -- <app> <spec>:<line>` green (`--can-fail` only for a changed check,
 `02-guardrails.md` §Never fitted to the product). `npm run test:failed` only reproduces before a change.

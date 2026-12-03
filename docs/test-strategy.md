@@ -10,8 +10,8 @@ relate to manual QA, stories and CI. For QA engineers, developers and leads.
 
 Scope: the apps registered in `specs/project-map.md` — each with its own addresses, sign-in, smoke,
 report and tag, its tests under its own folders.
-Stack: TypeScript +
-Playwright (API, UI, E2E), Allure reports, one convention gate (`npm run qa:gate`).
+Stack: Playwright (API, UI, E2E) in the language chosen at install — TypeScript (Playwright Test) or Python
+(pytest) — Allure reports, one convention gate (`npm run qa:gate`). The rules below are the same in both.
 
 ## 1. Goals and principles
 
@@ -89,7 +89,7 @@ and in the regression; a red one never stops the others.
 
 A tag says only when a test runs: its scope (`@regression`), a quarantine (`@wip` / `@flaky`) and
 `@smoke`; `@visual`, `@cross-browser`, `@responsive` add their own runs. No layer, feature or area tags — the
-folder carries them; select by path (`npx playwright test tests/ui/<platform>/<area>`). No severity in a test
+folder carries them; select by path (`npm run test:app -- <platform> tests/ui/<platform>/<area>`). No severity in a test
 either — the report takes it from the plan. A cross-cutting tag (e.g. `@permissions`) exists only when registered
 in `specs/project-map.md` §Allowed tags with its meaning.
 
@@ -118,6 +118,14 @@ scripts/gate/                                       the gate (qa:gate): check.mj
 scripts/agent/                                      what the kit's skills run: verify, plan:block, spec:draft, stand:find,
                                                     api:types, suite:coverage, env:prepare, app:add
 ```
+
+File names above are TypeScript's; Python keeps the folders and changes the names:
+
+| | TypeScript | Python |
+|---|---|---|
+| a spec | `<feature>.<api\|ui>.spec.ts`, `<journey>.e2e.spec.ts`, `sign-in.smoke.spec.ts` | `<feature>_<api\|ui>_test.py`, `<journey>_e2e_test.py`, `sign_in_smoke_test.py` |
+| support code | `src/<kind>/<app>/<name>.<kind>.ts` | `src/<kind>/<app_snake>/<name>_<kind>.py` |
+| configuration | `playwright.config.ts`, `tsconfig.json` | `conftest.py`, `pyproject.toml` (pytest, pyright) |
 
 Folders are by **feature**, never by ticket: stories come and go, features stay; tickets are links.
 
@@ -233,9 +241,9 @@ the stand — never hidden with waits, retries in the test body or a softened as
 |---|---|
 | **Detect** | A failed test is retried once locally, twice on CI (smoke never); one that passed on the retry shows as unstable (flaky) in the report and the run's summary, not red. A new or healed test passes without a retry (`npm run verify` runs once with `--retries=0`); `--repeat-each 3` confirms a suspected flaky test before its fix. |
 | **Heal** | Classify the cause first — timing / locator, data collision, the stand — and fix only that cause, keeping the assertion. |
-| **Quarantine** | A cause that cannot be fixed now (it needs data, the stand or a team decision) → `@flaky` instead of `@regression`, with a reason comment (`// flaky: <cause> — <ticket or plan note>`); it leaves regression (and smoke) and runs in its own nightly job. |
+| **Quarantine** | A cause that cannot be fixed now (it needs data, the stand or a team decision) → `@flaky` instead of `@regression`, with a reason comment (`// flaky: <cause> — <ticket or plan note>`; Python `# flaky: …`); it leaves regression (and smoke) and runs in its own nightly job. |
 | **Exit** | 5 consecutive green runs in that job (or `--repeat-each 5` after the fix) → back to `@regression`, the fix noted in the plan. |
-| **Never** | `@flaky` without a reason, a fixed wait, a `try/catch` around an assertion, a quarantine older than two sprints without a ticket. |
+| **Never** | `@flaky` without a reason, a fixed wait, a `try/catch` (`try/except`) around an assertion, a quarantine older than two sprints without a ticket. |
 
 ### 8b. Known bugs — a test failing on a filed bug
 

@@ -88,3 +88,9 @@ its tests read, typed from the app's contract. No schema-only tests — the sche
 - **Shape vs behaviour**: the schema proves the fields are there and typed; values, sorted order, filters,
   access and business outcomes stay checks in the spec (`code.md` §Checks), never restated field by field.
   A schema contradicting an assertion is Critical.
+
+<!-- pack:http-checks -->
+- HTTP checks in the step: `const order = await answerOf(orders.create(payload))` reads `{ status, body, says }`
+  without judging, then `expect(order.status, order.says).toBe(201)` and checks of `order.body` (`code.md`
+  §Checks in the step). Never `expect(res.status())` + `res.json()` + checks; the older `expectJson` /
+  `expectStatus` stay only in older tests.

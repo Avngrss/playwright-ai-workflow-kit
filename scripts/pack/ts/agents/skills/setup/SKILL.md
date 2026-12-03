@@ -111,3 +111,25 @@ before the user decides on the lists; then `npm run test:list` and `npm run qa:g
 become blank templates, `src/data/sweeps.ts` an empty list; `docs/test-strategy.md` is the kit's own file, kept
 as the kit ships it (a product fact written into it goes, never a blank to fill). Report Removed · Preserved
 · Unsure · Verification · Remaining risks; not complete while unsure files remain unless the user accepted it.
+
+<!-- pack:smoke-trial -->
+`npx playwright
+test --project=smoke:<app> --no-deps -g "data requests"`
+
+<!-- pack:smoke-trial-borrowed -->
+`npx playwright test --project=smoke:<app> -g "web app"`
+
+<!-- pack:use-role -->
+`test.use({ role: "<role>" })`
+
+<!-- pack:auth-config-file -->
+`src/setup/auth/auth-config.ts`
+
+<!-- pack:project-file -->
+`project.ts`
+
+<!-- pack:runner-config -->
+`playwright.config.ts`
+
+<!-- pack:app-wide-file -->
+`src/setup/app-wide.ts`

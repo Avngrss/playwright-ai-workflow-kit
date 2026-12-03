@@ -1,0 +1,110 @@
+{
+  "about": "R7 drift guard (a): what the reporter knows of a failure → its cause, verdict, check by hand and note (failure-cause.ts explainFailure, failure_cause.py explain_failure). `facts` as the TypeScript pack names them (the Python run turns them to snake_case); `message` is the readable text both read, or `ts` / `python` give a raw error the pack reads first (readable_error); a locator each language spells its own way is compared as its `<L…>` placeholder. `verdict` only where it is not the cause's own (scripts/report/causes.json). bin/test/drift.test.mjs runs every case against both packs and checks that every cause of causes.json is reached.",
+  "cases": [
+    { "name": "a setting the run lacks", "facts": { "message": "SHOP_URL is not set in .env — the address of the web app (specs/project-map.md §Apps and services, .env.example)" }, "cause": "setting missing" },
+    {
+      "name": "a path the contract no longer lists, one like it there",
+      "facts": { "message": "/api/orders/42/notes answered 404", "contract": { "path": "/api/orders/42/notes", "similar": "/api/orders/{id}/comments", "docs": "https://shop.test/swagger.json" } },
+      "cause": "API changed"
+    },
+    {
+      "name": "a path the contract no longer lists, nothing like it",
+      "facts": { "message": "/api/orders/42/notes answered 404", "contract": { "path": "/api/orders/42/notes", "docs": "https://shop.test/swagger.json" } },
+      "cause": "API changed"
+    },
+    {
+      "name": "a path the contract still lists through an id",
+      "facts": { "message": "/api/orders/42 answered 404", "contract": { "path": "/api/orders/42", "listed": "/api/orders/{id}", "docs": "https://shop.test/swagger.json" } },
+      "cause": "check did not match"
+    },
+    {
+      "name": "the page shows the text reworded",
+      "facts": { "message": "Page title\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"", "screen": { "expected": "Orders in Progress", "shown": "Orders in progress" } },
+      "cause": "screen changed"
+    },
+    {
+      "name": "a reworded text under a new test is a lead, not a product change",
+      "facts": { "message": "Page title\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"", "screen": { "expected": "Orders in Progress", "shown": "Orders in progress" }, "unproven": true },
+      "cause": "check did not match"
+    },
+    {
+      "name": "a field the tests read is gone",
+      "facts": { "message": "GET /api/orders answered, but a field the tests read is missing or retyped:\n- total: missing" },
+      "cause": "API changed"
+    },
+    {
+      "name": "a known bug that passes",
+      "facts": { "message": "The test passed, though SHOP-2 made it fail at step \"Read the cart\".", "passed": true, "knownBug": { "ticket": "SHOP-2", "step": "Read the cart" } },
+      "cause": "known bug looks fixed"
+    },
+    {
+      "name": "a known bug failing at its step",
+      "facts": { "message": "Total shown\nExpected: 13\nReceived: 12", "knownBug": { "ticket": "SHOP-1", "step": "Pay and verify the total" }, "step": "Pay and verify the total" },
+      "cause": "known bug"
+    },
+    {
+      "name": "a known bug's test failing elsewhere",
+      "facts": { "message": "The cart opened", "knownBug": { "ticket": "SHOP-3", "step": "Pay and verify the total" }, "step": "Open the cart", "caseId": "TC-103" },
+      "cause": "check did not match"
+    },
+    { "name": "the stand-data helper", "facts": { "message": "Stand data: order #1042 is gone\nNeeded: an order in status Paid" }, "cause": "stand data" },
+    { "name": "a request refused", "facts": { "message": "GET /api/orders answered 403" }, "cause": "sign-in or access" },
+    { "name": "the shared session ended", "facts": { "message": "Could not click the element within 10 s", "sessionEnded": true }, "cause": "sign-in or access" },
+    {
+      "name": "the stand refused the connection",
+      "ts": "apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9\nCall log:\n  - → GET http://127.0.0.1:9/api/orders\n",
+      "python": "APIRequestContext.get: connect ECONNREFUSED 127.0.0.1:9\nCall log:\n  - → GET http://127.0.0.1:9/api/orders\n",
+      "cause": "stand unavailable"
+    },
+    {
+      "name": "the page did not open",
+      "ts": "page.goto: Timeout 15000ms exceeded.\nCall log:\n  - navigating to \"https://shop.test/orders\", waiting until \"load\"\n",
+      "python": "Page.goto: Timeout 15000ms exceeded.\nCall log:\n  - navigating to \"https://shop.test/orders\", waiting until \"load\"\n",
+      "facts": { "page": "https://shop.test/orders" },
+      "cause": "stand unavailable"
+    },
+    { "name": "a gateway that answered 503", "facts": { "message": "POST /api/orders answered 503", "step": "Pay" }, "cause": "stand unavailable" },
+    { "name": "a server error", "facts": { "message": "POST /api/orders answered 500", "step": "Pay", "caseId": "TC-101" }, "cause": "server error" },
+    { "name": "a server error in the background", "facts": { "message": "Order row \"#1042\"\nExpected: visible\nReceived: not there", "background": "Server 500: GET /api/orders" }, "cause": "server error" },
+    { "name": "a status a check compares is the case's data", "facts": { "message": "Statuses listed\nExpected: \"answered 503\"\nReceived: \"answered 200\"" }, "cause": "check did not match" },
+    { "name": "a failed cleanup", "facts": { "message": "the coupon could not be removed", "step": "Cleanup: remove the coupon" }, "cause": "cleanup" },
+    {
+      "name": "the test's own code",
+      "ts": "TypeError: Cannot read properties of undefined (reading 'id')",
+      "python": "KeyError: 'id'",
+      "facts": { "ownFrame": "at tests/ui/shop/orders/cart/cart.ui.spec.ts:12" },
+      "cause": "test code"
+    },
+    { "name": "a screenshot with no baseline", "facts": { "message": "A snapshot doesn't exist at tests/ui/shop/orders/cart/__screenshots__/cart-ui-shop-win32.png, writing actual." }, "cause": "screenshot without a baseline" },
+    { "name": "a screenshot that differs", "facts": { "message": "Screenshot comparison failed:\n\n  1200 pixels (ratio 0.02 of all image pixels) are different.", "step": "Cart looks as approved" }, "cause": "screenshot differs" },
+    { "name": "a screenshot of another size", "facts": { "message": "Expected an image 1280px by 720px, received 1280px by 800px." }, "cause": "screenshot differs" },
+    { "name": "out of time", "facts": { "message": "The test ran out of time (limit 30 s)\nCould not click the element within 10 s", "step": "Pay" }, "cause": "out of time" },
+    {
+      "name": "an element not found",
+      "ts": "locator.click: Timeout 500ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Pay' })\n",
+      "python": "Locator.click: Timeout 500ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"Pay\")\n",
+      "facts": { "page": "https://shop.test/cart" },
+      "locators": { "<L>": { "ts": "getByRole('button', { name: 'Pay' })", "python": "get_by_role(\"button\", name=\"Pay\")" } },
+      "cause": "element not found"
+    },
+    {
+      "name": "an element a new test cannot find is its own locator first",
+      "facts": { "message": "Could not click the element within 10 s\nElement: the Pay button", "unproven": true },
+      "cause": "element not found",
+      "verdict": "Not a bug — the test needs fixing"
+    },
+    { "name": "a locator that found two elements", "facts": { "message": "locator.click: Error: strict mode violation: the Save button resolved to 2 elements" }, "cause": "element not found" },
+    {
+      "name": "the request the action sent",
+      "facts": { "message": "The request the action sent — POST /api/orders — did not hold what the case expects:\n- items: 1, expected 2", "step": "Pay", "caseId": "TC-101" },
+      "cause": "request did not match"
+    },
+    {
+      "name": "the server's answer to the action",
+      "facts": { "message": "The server's answer to the action — POST /api/orders — answered 200, expected 201", "step": "Pay" },
+      "cause": "answer did not match"
+    },
+    { "name": "the page's request answered otherwise", "facts": { "message": "The page's request /api/orders answered 200 without the new order" }, "cause": "answer did not match" },
+    { "name": "a check that did not match", "facts": { "message": "Total shown\nExpected: 13\nReceived: 12", "step": "Pay and verify the total", "caseId": "TC-101" }, "cause": "check did not match" }
+  ]
+}

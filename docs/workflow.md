@@ -4,6 +4,10 @@ How to work with the kit once the app is added and signs in ([Getting started](g
 the eight slash commands, the everyday path, which command after a run, the other paths, where
 reviews, audits and refactors live, what you will see in the chat, and example prompts.
 
+The examples below are a TypeScript home's. A Python home has the same commands and npm scripts; only its file
+names (`<feature>_ui_test.py`, `cart_page.py`), its type check (pyright) and the runner's own options (pytest's;
+`--retries`, `--repeat-each`, `-g` are said for it) differ.
+
 ## 1. Commands
 
 Eight slash commands live in `agents/commands/`. Seven open the four skills in `agents/skills/`

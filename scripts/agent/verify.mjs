@@ -50,7 +50,7 @@ import dotenv from "dotenv";
 import { CASE_PREFIX } from "../gate/plans.mjs";
 import { loadPack } from "../pack/index.mjs";
 import { appsOfMap } from "../run-tests.mjs";
-import { browserOf, ran, readSpoil, resultOf, smokeFailed } from "./spoil-reading.mjs";
+import { browserOf, ran, readSpoil, resultOf, smokeFailed, spoiledLine } from "./spoil-reading.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
 
 const ROOT = process.cwd();
@@ -117,7 +117,7 @@ function parse(argv) {
   if (!app || !apps.includes(app)) wrong(`which app? apps in specs/project-map.md: ${apps.join(", ") || "none yet"}`);
   if (!call.specs.length) wrong("name the specs this run wrote or changed");
   for (const { file } of [...call.specs, ...call.also, ...call.spoils]) {
-    if (!/^tests\/(api|ui|e2e)\/[^/]+\/.+\.spec\.ts$/.test(file)) wrong(`${file} is not a spec of tests/<api|ui|e2e>/<app>/`);
+    if (!/^tests\/(api|ui|e2e)\/[^/]+\/./.test(file) || !pack.layout.isSpec(file)) wrong(`${file} is not a spec of tests/<api|ui|e2e>/<app>/`);
     if (!fs.existsSync(path.join(ROOT, file))) wrong(`no such file: ${file}`);
   }
   for (const { file } of call.specs) if (appOf(file) !== app) wrong(`${file} is ${appOf(file)}'s, not ${app}'s — another app's specs go after --also`);
@@ -219,7 +219,7 @@ function holders(spoils) {
     seen.set(key, spoil.line);
     // The innermost step around the line: the fallback when a helper's await loses the spec's own frame.
     const step = held[0].steps.filter(({ line, endLine }) => line <= spoil.line && spoil.line <= endLine).at(-1);
-    return { ...spoil, original, tests: held.map((test) => ({ ...test, end: test.endLine })), step };
+    return { ...spoil, text: spoiledLine(original.replace(/\r$/, ""), spoil.text), original, tests: held.map((test) => ({ ...test, end: test.endLine })), step };
   });
 }
 

@@ -36,16 +36,21 @@ Prevention comes first. The scrubbing is a safety net. The rules are in
 
 ## No secrets in code — the gate
 
-`npm run qa:gate` fails these:
+`npm run qa:gate` fails these (names per language below):
 
-- `process.env` in specs, Page Objects, components or clients. Settings reach tests only through
-  `playwright.config.ts` and fixtures (`baseURL`, `authHeaders`).
+- reading the environment in specs, Page Objects, components or clients. Settings reach tests only
+  through the config and fixtures.
 - a token, or a path to `.env`, in a spec.
-- a session file (`storageState`-like) outside `state/`.
-- an attachment without `maskSecrets`.
-- raw `console.*`. Intentional output goes only through `safeLogger`
-  (`src/logging/safe-logger.helper.ts`), and never carries bodies, headers, tokens, cookies or
-  storage.
+- a session file (storage-state-like) outside `state/`.
+- an attachment without the masking call.
+- raw console output. Intentional output goes only through the safe logger, and never carries bodies,
+  headers, tokens, cookies or storage.
+
+| | TypeScript | Python |
+|---|---|---|
+| environment / settings | `process.env` / `playwright.config.ts`, fixtures `baseURL`, `authHeaders` | `os.environ`, `os.getenv` / the kit's plugin, fixtures `base_url`, `auth_headers` |
+| session file / masking | `storageState` / `maskSecrets` | `storage_state` / `mask_secrets` |
+| console / safe logger | `console.*` / `safeLogger` (`src/logging/safe-logger.helper.ts`) | `print`, `logging.*` / `safe_logger` (`src/logging/safe_logger.py`) |
 
 ## Saved sessions — `state/`
 
@@ -57,7 +62,8 @@ See [Auth strategy](auth-strategy.md).
 
 ## Artifacts — what the template scrubs
 
-- **`src/reporting/secret-scrub.reporter.ts`** runs first among the reporters. It replaces
+- **`src/reporting/secret-scrub.reporter.ts`** runs first among the reporters (Python:
+  `secret_scrub.py` in the kit's pytest plugin, after each test's teardown, before any report copies it). It replaces
   every `.env` value of at least 4 characters with `[secret]`, when its name contains `PASSWORD`,
   `SECRET` or `TOKEN`, or ends in `_KEY`:
   - where: each test's trace and its text attachments, and the test's errors and output before the
@@ -69,9 +75,9 @@ See [Auth strategy](auth-strategy.md).
   its Authorization header in the call log). It also sweeps `test-results/`, `playwright-report/` and
   the Allure results at the start and end of every run, even when a `--reporter` is given on the
   command line.
-- **Before the trace:** the shared session signs in before a test's trace starts. `signIn()` takes
+- **Before the trace:** the shared session signs in before a test's trace starts. `signIn()` (`sign_in()`) takes
   the values it typed out of the trace.
-- **`maskSecrets`** (`src/reporting/readable-error.ts`) covers readable errors, the run
+- **`maskSecrets`** (`src/reporting/readable-error.ts`; Python `mask_secrets`, `readable_error.py`) covers readable errors, the run
   summary and extra attachments. Sign-in codes and tokens in URLs become `***`, session tokens
   `[token]`.
 - **Background errors** record the method and path, never the query.

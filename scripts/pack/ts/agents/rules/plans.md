@@ -8,3 +8,10 @@ the bound client, `answerOf` + `expect` in the step
 
 <!-- pack:known-bug-mark -->
 (`src/fixtures/reporting.fixture.ts`)
+
+<!-- pack:answer-to-routes -->
+| `intercept <METHOD> <path> → <status>? (sent: … ·)? (query: … ·)? <fields> · screen <token>=<kind>, …` | the gesture's answer holds the result | `answerTo(<answer path>, () => <page>.<action>(…), { has, sent, query, status })`, then the screen |
+| `… → <status>? check: <rule>[(<args>)] · screen …` | stand data nobody knows beforehand | `answerTo(…, { check: <rule> })` (an API scenario: the rule called on its answer) |
+
+<!-- pack:rule-name-example -->
+`totalsAddUp`

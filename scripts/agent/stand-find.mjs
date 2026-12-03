@@ -28,7 +28,7 @@
  * --account  the accounts searched — roles of the app's ```auth block; without it every account. An app that
  *            signs in with none is searched signed out.
  *
- * Each account signs in as the tests do (src/setup/auth/, run through src/setup/stand-find.config.ts —
+ * Each account signs in as the tests do (src/setup/auth/, run by the pack: TypeScript src/setup/stand-find.config.ts, Python src/setup/stand_find.py —
  * no test, no sweep): a sign-in the server refused before is never tried again — that account is reported, the
  * others searched. Each request times out as a page load does (playwright.config.ts navigationTimeout); a place
  * that fails is reported, never fatal. Nothing is written but this output, test-results/stand-find.json and the
@@ -37,9 +37,7 @@
  * Exit: 0 found somewhere · 1 found nowhere — every place searched printed, then the `searched:` line a Blocked
  * case's reason ends with · 2 a wrong call (nothing sent), or a search that could not run at all.
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { loadPack } from "../pack/index.mjs";
 import { appsOfMap } from "../run-tests.mjs";
@@ -47,7 +45,6 @@ import { appsOfMap } from "../run-tests.mjs";
 const ROOT = process.cwd();
 const MAP = path.join(ROOT, "specs", "project-map.md");
 const RESULT = path.join(ROOT, "test-results", "stand-find.json");
-const CONFIG = path.join(ROOT, "src", "setup", "stand-find.config.ts");
 const USAGE = 'npm run stand:find -- <app> --in "GET /api/<…>/{tenant}/<…>" [--where "<condition> && …"] [--account <role>…]';
 
 function wrongCall(message) {
@@ -135,19 +132,15 @@ function tenantsLine(app) {
   return { path: listPath, list: id.list, id: id.field, name: name?.field };
 }
 
-/** Runs the search through Playwright (stand-find.config.ts) and returns its findings. */
+/** Runs the search through the pack (`pack.standFind`: TypeScript's stand-find.config.ts, Python's src/setup/stand_find.py) and returns its findings. */
 async function searchStand(query) {
   fs.mkdirSync(path.dirname(RESULT), { recursive: true });
   fs.rmSync(RESULT, { force: true });
-  (await loadPack()).ensureBrowsers();
-  const cli = createRequire(path.join(ROOT, "package.json")).resolve("@playwright/test/cli");
-  const run = spawnSync(process.execPath, [cli, "test", "-c", CONFIG, "--pass-with-no-tests"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env: { ...process.env, AQA_STAND_FIND: JSON.stringify({ ...query, result: RESULT }) },
-  });
+  const pack = await loadPack();
+  pack.ensureBrowsers();
+  const run = pack.standFind({ env: { AQA_STAND_FIND: JSON.stringify({ ...query, result: RESULT }) } });
   if (!fs.existsSync(RESULT)) {
-    console.error(`${run.stdout ?? ""}${run.stderr ?? ""}`.trim());
+    console.error(run.output.trim());
     console.error("stand:find could not run the search — the output above says why");
     process.exit(2);
   }

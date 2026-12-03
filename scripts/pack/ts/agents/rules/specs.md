@@ -167,3 +167,74 @@ test("A customer places an order, a manager approves it", { tag: ["@regression"]
 ```
 
 An action's answer on another role's page: `answerToOn(<that page>)` — `answerTo` hears only the test's own page.
+
+<!-- pack:case-link -->
+- A case link: `const tms = caseLinks(<folder>)` once per spec from the app's `test.ts` (the folder only when
+  the case link has `{folder}`), then `annotation: tms(101)` — one `tms(…)` per merged case
+  (`[tms(101), tms(102)]`); the URL is built from the map, never spelled in a spec.
+
+<!-- pack:switched-off -->
+- `test.skip(condition, "<why>")` only; never an unconditional `test.skip()` / `test.fixme()`.
+
+<!-- pack:module-state -->
+- A file's top level lives as long as its worker: a `let` / `var` there, or an array, object, `Map` or `Set`
+  the file changes, is shared by every test the worker runs — in specs and in `src/` alike. The value goes
+  into the test, a fixture, or `oncePerWorker` for a stand lookup; only a read-only memo of a file or the map
+  stays, marked on its line `// memo: <what>`. `qa:gate` fails the rest:
+
+  ```ts
+  let placedOrderId: string; // bad — the next test of the worker reads the last one's order
+  const placedOrderId = await test.step("Setup: place an order", () => placeOrder(orders)); // good — the test's own
+  ```
+
+<!-- pack:describe-configure -->
+- No `test.describe.configure` line: `mode: "default"` (the whole file in one worker) fails the gate; `mode:
+  "serial"` only together with `beforeAll`/`afterAll`, and those only for a one-time read-only bootstrap.
+
+<!-- pack:locks-example -->
+  ```ts
+  test("Collapsing the filter panel is remembered", { tag: ["@regression"], lock: "order-filter-panel" }, async ({ ordersPage }) => { … });
+  test.describe("Order board settings (UI)", { lock: "board-settings" }, () => { … });
+  ```
+
+<!-- pack:shared-items -->
+- A lookup finds items by their data, so it may return an item another feature's tests change: every
+  `oncePerWorker` result is checked against the Stand item column, and a test reading a listed item without
+  its lock fails at once, saying what to do (`src/setup/shared-state.ts`); a finder not going through
+  `oncePerWorker` calls `checkSharedItems(lookup, found)`. The plan's `Data:` line says the choice: leave the
+  item out of the lookup, take its lock, or ask for another item on the stand.
+
+<!-- pack:masks -->
+- Masks are required when a filled form or profile, a generated email, phone, name, id, order number or
+  timestamp, a password or token field, or a field the UI brief names is visible; omitted only for an empty
+  default state (the plan says so). `mask:` sits in the spec's `toHaveScreenshot`, taking the Page Object's
+  `visualMaskTargets` locators (plan-backed fields only); a helper reusing masks lives in
+  `src/assertions/<app>/` (`screenshot-masks.ts`), never with guessed default selectors. Cannot be
+  stabilized safely → postpone the checkpoint and say why.
+
+<!-- pack:step-call -->
+`test.step`
+
+<!-- pack:error-code-check -->
+`expect(body, "Error").toMatchObject({ error: { code: "BadArgument" } })`
+
+<!-- pack:tags-example -->
+`{ tag: ["@regression"], annotation: tms(101) }`
+
+<!-- pack:older-severity -->
+ An older `annotation: severity.<…>` still wins until the test is changed.
+
+<!-- pack:lock-option -->
+`lock: "<name>"`
+
+<!-- pack:expected-failure -->
+`test.fail`
+
+<!-- pack:screenshot-call -->
+`toHaveScreenshot`
+
+<!-- pack:visual-spec-file -->
+`<feature>-visual.ui.spec.ts`
+
+<!-- pack:fixed-wait -->
+`waitForTimeout`

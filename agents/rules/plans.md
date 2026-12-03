@@ -123,8 +123,7 @@ never changes it.
 | Route | When | The test |
 |---|---|---|
 | `api <METHOD> <path> → <status>? <fields>` | an API scenario | {{pack:api-route-check}} |
-| `intercept <METHOD> <path> → <status>? (sent: … ·)? (query: … ·)? <fields> · screen <token>=<kind>, …` | the gesture's answer holds the result | `answerTo(<answer path>, () => <page>.<action>(…), { has, sent, query, status })`, then the screen |
-| `… → <status>? check: <rule>[(<args>)] · screen …` | stand data nobody knows beforehand | `answerTo(…, { check: <rule> })` (an API scenario: the rule called on its answer) |
+{{pack:answer-to-routes}}
 | `… → empty · read <METHOD> <path> → <fields>` / `… → empty · until <helper> → <fields>` | the answer is not the new state (204, 202, an echo, a job id) — a reload decides | one client read, or the registered helper, in the check step |
 | `… → (query: … ·)? input · screen …` | the answer only feeds a later step (a list the browser then searches) | nothing checked on that answer |
 | `no-request · screen …` / `screen-only · screen …` | the browser decides alone / the fact exists only on screen | nothing listened to |
@@ -157,7 +156,7 @@ never changes it.
 | `exact` | a value known before the run: the case's own data, a kept item's facts, a baseline period, an outside source | nothing of what it compares |
 
 A route's fields, status, `read` or `until` fields are `exact`; a `check:` rule is what its `- Rules:` line declares —
-`` `totalsAddUp` (consistency) — PRD §Reports `` — (undeclared counts `consistency`; `qa:gate` fails it in a block being
+`` {{pack:rule-name-example}} (consistency) — PRD §Reports `` — (undeclared counts `consistency`; `qa:gate` fails it in a block being
 written); no check of an answer → `display`. A scenario is as strong as its weakest check, a case as its weakest
 scenario. **Stand figures people decide on** (a report's totals, a dashboard's counts, durations) want `exact` — a
 baseline period or an outside source; `consistency` alone is said on `Data:` as a choice ("baseline period: none —

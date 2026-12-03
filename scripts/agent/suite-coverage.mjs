@@ -82,7 +82,7 @@ for (const spec of listed.files) {
     for (const link of test.cases) {
       const key = link.url ? keyFromUrl(link.url, app) : link.key;
       if (link.dynamic || !key) {
-        linkUnread.push({ title: test.title, layer: layer?.toUpperCase() ?? "?", app, file: spec.file, line: test.line, written: link.written });
+        linkUnread.push({ title: test.title, layer: layer?.toUpperCase() ?? "?", app, file: spec.file, line: test.line, plan: spec.plan, written: link.written });
         continue;
       }
       const id = `${key}|${spec.file}|${test.title}`;

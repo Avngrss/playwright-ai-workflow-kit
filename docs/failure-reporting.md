@@ -1,8 +1,9 @@
 # Failure reporting
 
 How to read a red run. Readable failures are built in, so there is nothing to configure. The code is
-`src/reporting/failure-cause.ts`, `product-change.ts`, `readable-error.ts` and `run-summary.ts`,
-behind the reporters in `playwright.config.ts`. The rules are in `agents/rules/code.md` (§Failures
+`src/reporting/failure-cause.ts`, `product-change.ts`, `readable-error.ts` and `run-summary.ts`, behind the
+reporters in `playwright.config.ts` (Python: `failure_cause.py`, `product_change.py`, `readable_error.py`,
+`run_summary.py` in the same folder, behind the kit's pytest plugin). The rules are in `agents/rules/code.md` (§Failures
 explain themselves, §The Allure report, §Flaky tests) and `plans.md` §Known bugs; the verify skill §8.1
 explains a failure, §8 heals one or two, §10 triages a red run.
 
@@ -40,7 +41,7 @@ slow, and the run is not red for it; failed again → red, as the first pass sai
 says which: `passed on its second pass`, `failed again on its second pass` (with the new cause when
 it differs) or `no second pass — <why>` — the sign-in smoke never runs again (a dead stand stops the
 run), `setting missing`, `stand data`, `sign-in or access`, `server error` and `cleanup` are never rerun, and a run
-started with `npx playwright test` gets none. Its traces and HTML report go to
+started without npm (`npx playwright test`, `pytest`) gets none. Its traces and HTML report go to
 `test-results/second-pass/` and `playwright-report/second-pass/`, so the first pass's stay.
 `npm run test:failed` reruns only the last run's failures and the tests it left unrun (after their
 app's smoke); a test the second pass passed is no longer among them. It reproduces a failure before a
@@ -56,7 +57,7 @@ Every failure opens with two lines: the verdict, and `Cause: <cause>`.
 | **Possible bug — retest by hand** | `check did not match` · `element not found` · `server error` (a 5xx, also one in the background; a mocked one is not) · `request did not match` (the page sent other data than the case expects) · `answer did not match` (the server answered the action with another status or other data) · `screenshot differs` |
 | **Not a bug — the product changed: refresh the plan** | `API changed`: a 404/405 on a path the app's contract (the Docs cell of its API row in `specs/project-map.md`) no longer lists — with the path most like it — or a field the tests read missing or retyped in the answer (its schema names it; `npm run api:types`, then `npm run typecheck` names every place) · `screen changed`: the page shows the expected text reworded (another case or spacing, a letter or two). Read only under a committed spec: a new or changed one cannot see the product change under it, so its failure keeps its usual verdict with the finding as a note |
 | **Not a bug — the stand or its data** | `setting missing` (an app's address empty: `<NAME> is not set in .env` — set it in `.env`, or as the CI's variable of that name; the run summary's last line says so, never "heal") · `stand data` · `stand unavailable` (no answer, 502–504) · `sign-in or access` (401/403, session ended) · `out of time` · `cleanup` |
-| **Not a bug — the test needs fixing** | `test code` (a TypeError or similar in the suite's own code) · `element not found` in a spec not committed yet — a new or changed test has not been green on the stand, so its locator is the first suspect (read from git; without git the failure reads as a possible bug) · `screenshot without a baseline` (look at the image; right → `/implement <plan> Layer: visual · Approve baseline: yes`) |
+| **Not a bug — the test needs fixing** | `test code` (a TypeError or similar in the suite's own code; Python also AttributeError, KeyError) · `element not found` in a spec not committed yet — a new or changed test has not been green on the stand, so its locator is the first suspect (read from git; without git the failure reads as a possible bug) · `screenshot without a baseline` (look at the image; right → `/implement <plan> Layer: visual · Approve baseline: yes`) |
 | **Known bug — waiting for the fix** | `known bug`: a test in `specs/known-bugs.md` still failing at its step |
 
 A verdict is a hint for where to look first, never the answer. Only a retest by hand decides
@@ -85,7 +86,7 @@ trace. A failed test also gets Playwright's own artifacts:
 - a screenshot, a trace and a video;
 - a page snapshot in `test-results/**/error-context.md`.
 
-Open a trace with `npx playwright show-trace <trace.zip>`. The call log stays in the trace and in the
+Open a trace with `npx playwright show-trace <trace.zip>` (Python: `.venv`'s python `-m playwright show-trace <trace.zip>`). The call log stays in the trace and in the
 Playwright HTML report (`playwright-report/`).
 
 ## 4. Colours, retries, known bugs
@@ -108,7 +109,8 @@ Playwright HTML report (`playwright-report/`).
   - when it fails anywhere else, it is red with the real cause, plus a note that the known bug is
     not what failed it this time.
 
-  Never use `test.fail`, `test.skip` or `@flaky` for a known bug; `qa:gate` fails `test.fail`. The
+  Never mark a known bug in code (`test.fail`, `test.skip`; Python `pytest.mark.xfail`, `pytest.skip`) or
+  with `@flaky`; `qa:gate` fails `test.fail` and `xfail`. The
   row leaves once the ticket is retested and closed.
 
 ## 5. The Allure report
@@ -124,8 +126,8 @@ npm run allure:report   # only writes reports/allure/html
 - **Several apps in one run** produce one report per app (`reports/allure/html/awesome-<app>/`),
   next to the all-apps report.
 - **Two traps:**
-  - A `--reporter` on the command line replaces the configured reporters, and Allure results
-    silently stop being written.
+  - A `--reporter` on the command line (Python: `--alluredir`, `-p no:…`) replaces the configured
+    reporters or results folder, and Allure results silently stop being written.
   - Every npm test script clears the last run's results. To see API and UI side by side, run them in
     one command: `npm run verify -- <app> <api spec> <ui spec>` to check them, or `npm run test:app --
     <app> <api spec> <ui spec>` to only run them.
@@ -134,18 +136,18 @@ The report shows real stand data, so share it only with restricted access.
 
 ## 6. What a spec adds
 
-Only names, stand-data checks and the shared HTTP checks:
+Only names, stand-data checks and the shared HTTP checks (files under `src/assertions/shared/`):
 
-- `expect(value, "Add address button")`: the name leads the failure text.
-- `standDataMissing(…)` / `expectStandData(…)` from `src/assertions/shared/stand-data.ts`: these
-  turn missing stand data into the `stand data` cause, with what to check by hand.
-- `answerOf` (`src/assertions/shared/http.ts`) and the step's `expect(answer.status, answer.says)`: an HTTP
-  mismatch then reads `/api/… answered 400`, with the body. A client's answer schema adds "a field the
-  tests read is missing or retyped", naming the field.
-- `answerTo` / `answersTo` (the `pages` fixture): the answer a UI action got, checked as its route
-  says. A mismatch reads `The server's answer to the action — …` or `The request the action sent — …`,
-  so the run tells the server's part (`answer did not match`) from the page's (`request did not
-  match`).
+| What | TypeScript | Python | What the failure gets |
+|---|---|---|---|
+| a named check | `expect(value, "Add address button")` | `assert value == …, "Add address button"`, `expect(locator, "…")` | the name leads the failure text |
+| stand data | `standDataMissing` / `expectStandData` (`stand-data.ts`) | `stand_data_missing` / `expect_stand_data` (`stand_data.py`) | the `stand data` cause, with what to check by hand |
+| a client's answer | `answerOf` (`http.ts`), then `expect(answer.status, answer.says)` | `answer_of` (`http.py`), then `assert answer.status == 201, answer.says` | `/api/… answered 400`, with the body |
+| a UI action's answer | `answerTo` / `answersTo` (the `pages` fixture) | `answer_to` / `answers_to` (the same fixtures) | checked as its route says (below) |
+
+A client's answer schema adds "a field the tests read is missing or retyped", naming the field. An action's
+mismatch reads `The server's answer to the action — …` or `The request the action sent — …`, so the run tells
+the server's part (`answer did not match`) from the page's (`request did not match`).
 
 ## Next step
 

@@ -24,10 +24,7 @@ alwaysApply: false
   the data". Its route names the fields to check; a `check: <rule>` route calls that rule on the answer.
 - One primary API action per test; setup and cleanup calls are fine and stay visibly setup. Several business
   actions in one test only when the workflow itself is the case, named so.
-- HTTP checks in the step: `const order = await answerOf(orders.create(payload))` reads `{ status, body, says }`
-  without judging, then `expect(order.status, order.says).toBe(201)` and checks of `order.body` (`code.md`
-  §Checks in the step). Never `expect(res.status())` + `res.json()` + checks; the older `expectJson` /
-  `expectStatus` stay only in older tests.
+{{pack:http-checks}}
 - Check the case's essential fields with real expected values (`code.md` §Checks; a rejection:
   `specs.md` §One step proves one thing).
 

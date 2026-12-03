@@ -76,7 +76,8 @@ export const ciNote = (prefix) => `# The tests live ${prefix ? `in ${prefix}/` :
 
 /**
  * The kit's GitHub workflow for a kit in a folder of the repository: every `run` in that folder, setup-node's cache
- * keyed by its lock, and the paths GitHub reads from the repository's root (hashFiles, artifacts) under it.
+ * keyed by its lock, and the paths GitHub reads from the repository's root (hashFiles, artifacts, caches,
+ * setup-python's version file) under it.
  */
 export function githubWorkflow(text, prefix) {
   const body = text.replace(/^# The test home in a folder[\s\S]*?\n\n/m, ciNote(prefix));
@@ -91,10 +92,10 @@ export function githubWorkflow(text, prefix) {
     }
     block = null;
     if (/^jobs:/.test(line)) out.push("defaults:", "  run:", `    working-directory: ${prefix}`, "");
-    const pathLine = /^(\s*)path: (.+)$/.exec(line);
+    const pathLine = /^(\s*)(?:path|python-version-file): (.+)$/.exec(line);
     if (pathLine && pathLine[2].trim() === "|") block = pathLine[1].length;
     else if (pathLine) {
-      out.push(`${pathLine[1]}path: ${prefixed(prefix, pathLine[2].trim())}`);
+      out.push(`${pathLine[1]}${line.trim().split(":")[0]}: ${prefixed(prefix, pathLine[2].trim())}`);
       continue;
     }
     out.push(line.replace(/hashFiles\(([^)]*)\)/g, (_, args) => `hashFiles(${args.replace(/'([^']+)'/g, (__, file) => `'${prefixed(prefix, file)}'`)})`));
@@ -103,6 +104,9 @@ export function githubWorkflow(text, prefix) {
   }
   return out.join("\n");
 }
+
+// The caches GitLab's variables keep at the repository's root ($CI_PROJECT_DIR): npm's and pip's downloads.
+const ROOT_CACHES = new Set([".npm/", ".cache/pip/"]);
 
 /**
  * The kit's GitLab CI for a kit in a folder of the repository: `cd` into it before each job's scripts (the secret
@@ -121,7 +125,7 @@ export function gitlabCi(text, prefix) {
     if (list !== null) {
       if (line.trim().startsWith("- ") && indent >= list) {
         const item = line.trim().slice(2);
-        out.push(item === ".npm/" || item.startsWith("#") ? line : `${" ".repeat(indent)}- ${prefixed(prefix, item)}`);
+        out.push(ROOT_CACHES.has(item) || item.startsWith("#") ? line : `${" ".repeat(indent)}- ${prefixed(prefix, item)}`);
         continue;
       }
       if (line.trim().startsWith("#") && indent >= list) {
@@ -145,8 +149,7 @@ export function gitlabCi(text, prefix) {
 
 /**
  * The kit's CI template of a test language, by its path in the kit: TypeScript's .github/workflows/playwright.yml and
- * ci/gitlab/gitlab-ci.yml; another language's in its pack (packs/<language>/ci/github|gitlab/ — the Python pack's are
- * placeholders it fills in).
+ * ci/gitlab/gitlab-ci.yml; another language's in its pack (packs/<language>/ci/github|gitlab/).
  */
 export const ciTemplate = (ci, language = "ts") =>
   language === "ts" ? (ci === "github" ? ".github/workflows/playwright.yml" : "ci/gitlab/gitlab-ci.yml") : `packs/${language}/ci/${ci === "github" ? "github/playwright.yml" : "gitlab/gitlab-ci.yml"}`;
@@ -158,7 +161,7 @@ export function writeCi(ci, source, repoRoot, target, language = "ts") {
   const shown = (file) => path.relative(process.cwd(), file).split(path.sep).join("/");
   if (ci === "github") {
     const file = at(".github", "workflows", "playwright.yml");
-    if (fs.existsSync(file)) return `! CI: ${shown(file)} is there already — not touched; the kit's workflow: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/.github/workflows/playwright.yml`;
+    if (fs.existsSync(file)) return `! CI: ${shown(file)} is there already — not touched; the kit's workflow: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/${ciTemplate("github", language)}`;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, githubWorkflow(fs.readFileSync(path.join(source.root, ciTemplate("github", language)), "utf8"), prefix));
     return `✓ CI: ${shown(file)} — add the app's addresses and logins in GitHub (Settings → Secrets and variables → Actions) and to its env: block`;
@@ -166,7 +169,7 @@ export function writeCi(ci, source, repoRoot, target, language = "ts") {
   const template = gitlabCi(fs.readFileSync(path.join(source.root, ciTemplate("gitlab", language)), "utf8"), prefix);
   const root = at(".gitlab-ci.yml");
   if (!prefix) {
-    if (fs.existsSync(root)) return `! CI: ${shown(root)} is there already — not touched; the kit's: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/ci/gitlab/gitlab-ci.yml`;
+    if (fs.existsSync(root)) return `! CI: ${shown(root)} is there already — not touched; the kit's: github.com/Avngrss/playwright-ai-workflow-kit/blob/main/${ciTemplate("gitlab", language)}`;
     fs.writeFileSync(root, template);
     return `✓ CI: ${shown(root)} — add the app's addresses and logins as GitLab CI/CD variables`;
   }

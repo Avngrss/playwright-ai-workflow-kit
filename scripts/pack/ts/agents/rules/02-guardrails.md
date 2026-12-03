@@ -20,3 +20,6 @@ without `tsc`
 <!-- pack:own-files -->
 an app's `src/setup/<app>/`, `src/fixtures/<app>/`, `src/assertions/<app>/`, and a new helper
 several apps need in `src/assertions/shared/` or `src/data/**/shared/`
+
+<!-- pack:env-read -->
+`process.env`

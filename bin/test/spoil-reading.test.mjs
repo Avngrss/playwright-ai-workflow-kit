@@ -53,8 +53,26 @@ test("a stand cause or a missing screenshot baseline is never the check; a pass 
 
 test("not run: the spoiled spec does not load (errors[] names it), the sign-in smoke failed, a row that never ran", () => {
   const syntax = { tests: [], errors: [{ file: FILE, line: 4, message: "SyntaxError: Unexpected token ','" }], out: "" };
-  assert.deepEqual(readSpoil(spoil(4), syntax), { result: "not run", why: "the spoiled spec does not load (a syntax error) — give the whole line, its brackets kept" });
+  assert.deepEqual(readSpoil(spoil(4), syntax), { result: "not run", why: "the spoiled spec does not load (a syntax error) — give the whole line as written, its brackets and indentation kept" });
   const smoke = row({ id: "s1", file: "tests/smoke/sign-in.smoke.spec.ts", title: "shop signs in", layer: "smoke", project: "smoke:shop" });
   assert.equal(readSpoil(spoil(4), run(smoke, row({ status: "skipped", ran: false, cause: null, message: null }))).why, "the app's sign-in smoke failed");
   assert.equal(readSpoil(spoil(4), run(row({ status: "skipped", ran: false, cause: null, message: null }))).why, "it did not run — test-results/verify.log says why");
+});
+
+test("a spoiled line given without its indentation keeps the original's: TypeScript as before, Python still loads", async () => {
+  const { spoiledLine } = await import("../../scripts/agent/spoil-reading.mjs");
+  // TypeScript: indentation is only looks — the line reads the same; a text given with its own indentation stays as typed.
+  assert.equal(spoiledLine("    await expect(total, \"The total\").toHaveText(\"$12\");", "await expect(total, \"The total\").toHaveText(\"$99\");"), "    await expect(total, \"The total\").toHaveText(\"$99\");");
+  assert.equal(spoiledLine("    expect(a).toBe(1);", "  expect(a).toBe(2);"), "  expect(a).toBe(2);");
+  // Python: the dedented `assert` would end the `with` block and break the spec; it keeps the block's indentation.
+  const original = "        assert cart.total() == 12, \"The total\"";
+  const spoiled = spoiledLine(original, "assert cart.total() == 99, \"The total\"");
+  assert.equal(spoiled, "        assert cart.total() == 99, \"The total\"");
+  const { pythonCommand } = await import("../../packs/python/scripts/pack/python/reader.mjs");
+  const python = pythonCommand();
+  if (!python) return;
+  const { spawnSync } = await import("node:child_process");
+  const spec = (line) => ["def test_total(cart):", "    with step(\"Read the total\"):", line, ""].join("\n");
+  const loads = (line) => spawnSync(python[0], [...python.slice(1), "-c", "import sys; compile(sys.stdin.read(), 'spec', 'exec')"], { input: spec(line), encoding: "utf8" }).status === 0;
+  assert.ok(loads(spoiled) && !loads("assert cart.total() == 99, \"The total\""));
 });

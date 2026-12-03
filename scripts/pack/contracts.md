@@ -65,6 +65,7 @@ the spec. verify reads a spoil whose test has no row and whose spec is named her
 |---|---|
 | `sourceGroups()` | gives the `files` argument: the pack's source files by kind, which only its own rules read |
 | `layout.specSuffix(layer)` · `layout.smokeFile` | checks a spec's file name and the one smoke file |
+| `layout.isSpec(file)` · `layout.nameOf(stem)` · `layout.stemOf(fileName, layer)` | tells a spec file (verify's arguments, the repeats rule); a file name's feature or journey as its folders spell it — `nameOf` the part before the suffix, `stemOf` the whole file name (the journey plan, `planOf`) |
 | `gateRules` | runs them after its own rules. They read the source, for example a test's body against its routes |
 | `sourceDirs` | names the folders of the pack's source (`tests`, `src`) |
 
@@ -84,6 +85,7 @@ never reads as the check are `notTheCheck`.
 | `lastFailed()` · `dropFromLastFailed(ids)` | how many tests the last run failed · the second pass's passes leave that list |
 | `ensureBrowsers({ others, check, postinstall })` | the browsers a run needs; `check` → `{ ready, line }` |
 | `installBrowsers({ all })` · `typecheck()` · `dataSweep()` | `npm run browsers:install[:all]`, `typecheck`, `data:sweep` (through `scripts/pack/cli.mjs`) |
+| `standFind({ env })` → `{ status, output }` | `npm run stand:find`: the search in `env.AQA_STAND_FIND` run with the tests' own sign-in, no test, no sweep; it writes the findings to the file the search names |
 | `printRunnerList(args)` | `npm run test:list` without `--json` |
 
 ## Hooks, help, agent texts

@@ -146,3 +146,69 @@ template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in
   on the command line — it replaces the config's reporters and Allure results silently stop. History:
   `reports/allure/history.jsonl` (git-ignored), trends need two generates. The report shows real stand data:
   publish it with restricted access.
+
+<!-- pack:nothing-focused -->
+- Nothing focused or skipped in a spec, locally too: no `.only` (`test.only`, `test.describe.only`) and no
+  `test.step.skip` (`qa:gate` fails them). A test switched off for a missing setup is
+  `test.skip(condition, "<why>")`.
+
+<!-- pack:spec-owns-example -->
+```ts
+// bad — the steps, actions and checks are hidden in a local function
+async function runSearchScenario(catalogPage, query) { … }
+// good — the scenario stays in the test
+await test.step("Search for shoes", async () => { await catalogPage.search("shoes"); });
+await test.step("Verify every result matches", async () => { expect(itemsNotMatching(await catalogPage.results.items(), namedShoes), "Results not named shoes").toEqual([]); });
+```
+
+<!-- pack:homes-table -->
+| Responsibility | Lives in |
+|---|---|
+| reusable checks, invariants, `shown<Block>` expectations, display helpers, stand-data rules handed to `answerTo(…, { check })` | `src/assertions/<app\|shared>/` |
+| locators, actions, readers | `src/pages/<app>/`, `src/components/<app>/` |
+| what a page sends or receives, when a test checks it | the spec: the action's answer via `answerTo` / `answersTo`, sent requests via `captureRequests`; other request patterns in `src/setup/<app>/` |
+| preparing the browser before a page opens; stand lookups, multi-step preparation without teardown | `src/setup/<app>/` |
+| payloads, form values, datasets, unique values | `src/data/builders\|datasets\|generators/` |
+| an API area's requests, their answer schemas (`json(…, schema)`) and the answer paths the page sends (`answerPath("POST", …, schema)`); the app's types from `npm run api:types` (`contract.client.ts`) | `src/api/clients/<app>/` |
+| what two or more tests stand on, disposable records, bound clients, a rule's oracle | `src/fixtures/<app>/data.fixture.ts`; made through the page (a `UI setup`) → `pages.fixture.ts` |
+| logging (the only allowed console output) / redaction beyond `maskSecrets` | `src/logging/safe-logger.helper.ts` / `src/security/` |
+
+<!-- pack:repeats-table -->
+| The repeated piece | Its home | Example |
+|---|---|---|
+| a lookup or constant over one resource (an id by name) | that resource's client file | `searchOptions(criteria).category("Books")` |
+| a default request body | the builder, called inside the client | `productSearch.search({ categoryIds: [id] })` |
+| the answer's schema (`json<T>(…)` only in an app without generated types) | the client | ``json(request.get(`orders/${id}`, { headers }), order)``, no `answerOf<T>(…)` in specs |
+| reading, acting on or addressing a page (its URL and query format) | the Page Object | `productSearchPage.open({ categoryIds: [id] })` |
+| how a block shows data, a rule its figures follow — even in one test | `src/assertions/<app>/` | `shownDelivery(order)`, `rowsNotAddingUp(figures)` |
+| a check used by 2+ specs | `src/assertions/<shared\|app>/` | `itemsNotMatching(…)` |
+
+<!-- pack:a-spec -->
+a `.spec.ts`
+
+<!-- pack:named-check-example -->
+`expect(x, "Add address button")`
+
+<!-- pack:stand-data-helpers -->
+`standDataMissing` / `expectStandData`
+
+<!-- pack:readable-error-file -->
+`src/reporting/readable-error.ts`
+
+<!-- pack:failure-cause-file -->
+`src/reporting/failure-cause.ts`
+
+<!-- pack:test-code-error -->
+a TypeError
+
+<!-- pack:safe-logger -->
+`safeLogger`
+
+<!-- pack:retries -->
+`playwright.config.ts` retries once locally, twice on CI, the E2E project once, smoke never
+
+<!-- pack:fixed-wait -->
+`waitForTimeout`
+
+<!-- pack:one-way-example -->
+`options.find((o) => o.name === name)!` next to `searchOptions(…)`

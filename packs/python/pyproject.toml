@@ -1,0 +1,58 @@
+# The Python test home: its packages, pytest's settings and the type check's. npm install builds .venv from it
+# (scripts/pack/python/run.mjs: uv when it is on PATH, else venv + pip) — the dependencies below, never the home itself.
+[project]
+name = "aqa-tests"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  # The same minor as the kit's Node Playwright: both use one browser build from the ms-playwright cache.
+  "playwright>=1.64,<1.65",
+  "pytest>=8.3",
+  "pytest-playwright>=0.7",
+  # One minor: the report is rewritten from its result files (src/reporting/allure_post.py), whose shape a minor may change.
+  "allure-pytest>=2.16,<2.17",
+  "pytest-xdist>=3.6",
+  "pytest-rerunfailures>=15.0",
+  # `--repeat-each N` (a suspected flaky test confirmed before its fix): the run says it as pytest-repeat's --count.
+  "pytest-repeat>=0.9.3",
+  "pydantic>=2.9",
+  # The visual checkpoint (src/reporting/visual.py) and the dates and numbers "as shown" (src/assertions/shared/display.py).
+  "Pillow>=10.4",
+  "pixelmatch>=0.3",
+  "babel>=2.14",
+  # The IANA time zones (the app's `timezone:`): Windows has no system database.
+  "tzdata>=2024.1",
+  # npm run api:types: the app's answer models from its contract. One minor: its output and flags change between them.
+  "datamodel-code-generator>=0.107,<0.108",
+]
+
+[tool.pytest.ini_options]
+# Specs sit in kebab folders (tests/ui/order-desk/…), never packages: importlib imports them by path; src/ from the root.
+# A spec that does not load leaves the others running (the run summary's errors[] names it); a failure keeps its
+# trace, screenshot and video in test-results/ (and in the Allure report).
+addopts = [
+  "--import-mode=importlib",
+  "--continue-on-collection-errors",
+  "--tracing=retain-on-failure",
+  "--screenshot=only-on-failure",
+  "--video=retain-on-failure",
+  "--alluredir=reports/allure/results",
+]
+# pytest-playwright's own base_url fixture (a method of its plugin class) warns on every test: not the suite's.
+filterwarnings = ["ignore:Session-scoped fixtures defined as instance methods"]
+pythonpath = ["."]
+testpaths = ["tests"]
+python_files = ["*_test.py"]
+python_classes = ["Test"]
+python_functions = ["test_"]
+
+[tool.pyright]
+include = ["src", "tests", "conftest.py"]
+pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
+reportUnusedImport = "error"
+reportUnusedVariable = "error"
