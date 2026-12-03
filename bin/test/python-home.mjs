@@ -11,6 +11,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+// The run summary's Next line links the CI run when it runs in one (CI_JOB_URL, GITHUB_RUN_ID): the kit's Python tests
+// read the local form, so they hold the same words on a machine and in the kit's own CI.
+for (const name of ["CI_JOB_URL", "GITHUB_RUN_ID"]) delete process.env[name];
 export const PACK = path.join(KIT, "packs", "python");
 const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
 const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
