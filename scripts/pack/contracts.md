@@ -16,7 +16,7 @@ The list is static. It reads the source alone, so it works on a spec that does n
 | `files[].layer` · `app` · `area` · `feature` · `journey` | string \| null | the place under `tests/`; `journey` for an E2E spec only |
 | `files[].plan` | string \| null | the feature or journey plan under `specs/` |
 | `files[].caseFolder` | string \| null | the `{folder}` the spec's case links take (the map's `- case link`), when the source spells it |
-| `files[].imports` | string[] | support files under `src/` the spec imports itself |
+| `files[].imports` | string[] | support files under `src/` the spec imports itself (what-moved reads them as the test's own) |
 | `tests[].title` | string | as the runner names it, escapes read; a title built in code keeps `${…}` |
 | `tests[].line` · `column` · `endLine` | number | the test call: its line and column as the runner gives them, and the line it closes on |
 | `tests[].tags` · `describeTags` | string[] | every tag it runs with · those its describes give |
@@ -55,6 +55,38 @@ that does not load runs no test, so its tests have no `results[]` row. The summa
 the spec. verify reads a spoil whose test has no row and whose spec is named here as "not run — the spoiled spec does not load".
 
 `scripts/report/causes.json` is core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`) and a `verdict`. The verdicts are listed in report order. A pack maps its own error text to these causes and never adds a cause of its own.
+
+## Product since: `reports/product-since.json`
+
+Core writes it before a `test:regression` run (`scripts/run-tests.mjs` `lookAtProduct`) and names it in `AQA_PRODUCT_SINCE`
+for the pack's reporter: each app's merges since its last green run (`state/last-green.json`; none → 7 days back), from
+the map's `product source:` lines (`scripts/agent/product-since.mjs`; the packs read the same lines: TS
+`src/setup/app-wide.ts` `productSourcesOf`, Python `src/setup/app_wide.py` `product_sources_of`). An app with no source
+read is left out; no app read → no file.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `version` | `1` | contract version |
+| `apps.<app>.since` · `sinceGreen` | `YYYY-MM-DD` · boolean | the day looked from · whether it is the last green run |
+| `apps.<app>.sources[]` | `{ name, repo, folder, ref, sha }` | each source read: `repo` absolute, `folder` null for the whole repo |
+| `apps.<app>.keyed[]` | `{ key, subject, count, latest, paths, repos }` | the commits per ticket key, newest first |
+| `apps.<app>.unkeyed[]` | `{ date, subject, paths, repos }` | commits naming no ticket key |
+
+## What moved: `scripts/report/what-moved.mjs`
+
+What moved under a red test since its app's last green run, for the pack's reporter to read the failure by. The pack
+takes the **needles** out of its own error text — `{ texts, testIds, apiPaths }`: quoted texts, test ids and API paths
+the failure names — core searches them (`searchNeedles`: at most `MAX_NEEDLES`, each `git log -S` with a timeout).
+
+| Call | |
+|---|---|
+| `whatMoved({ home, file, plan, imports, needles, sources, since })` | one test; `file` · `plan` · `imports` as the test list's `files[]` gives them |
+| `whatMovedOfRun(home, tests)` | `tests` = `[{ id, app, file, plan, imports, needles }]` → `[{ id, moved }]`, `moved` null for an app `product-since.json` lacks |
+| `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node) |
+
+`moved` = `{ since, sources: [names], test, product, searched }`: `test` `{ commit, local, files }` — the spec, its plan or an
+import changed (`local`: not committed) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
+newest commit that added or removed a needle, test files left out — or null; `searched` false when no needle was given.
 
 ## The gate: `pack.gateRules`, `pack.sourceGroups()`, `pack.layout`
 

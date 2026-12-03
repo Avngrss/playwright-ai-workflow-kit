@@ -7,7 +7,10 @@
  *   npm test                                          api, ui and e2e of every app (each app's smoke first)
  *   npm run test:api | test:ui | test:e2e             one layer of every app
  *   npm run test:smoke                                every app's smoke: the sign-in check and each feature's @smoke test
- *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app
+ *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app. test:regression first looks
+ *                                                     at each app's product (lookAtProduct): its merges since the last green run,
+ *                                                     kept in reports/product-since.json; a full one, green, becomes the apps'
+ *                                                     last green run (state/last-green.json)
  *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
@@ -149,6 +152,55 @@ export function featureRun([feature, ...rest]) {
   return { selection: { layers: ["api", "ui"], feature }, extra: rest, browser: true };
 }
 
+// The product before a regression run: each app's merges since its last green run (state/last-green.json; none
+// yet → the last 7 days), from its `product source:` lines (its web app, its API, its services) — one line per app,
+// no AI. A source not readable (no repo, git refusing, out of time) is said in that line, never a failed run. The
+// file AQA_PRODUCT_SINCE names (reports/product-since.json) is what the run's reporters hold each red test to
+// (scripts/report/what-moved.mjs, scripts/pack/contracts.md §Product since).
+const NO_GREEN_YET_DAYS = 7;
+
+/** Looks at every app's product before a regression run; writes reports/product-since.json when any source was read. */
+export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
+  const { dayOf, lastGreenDays, mergesOfSources, productSourcesOf, ticketKeyPattern } = await import(here("agent/product-since.mjs"));
+  // reports/, not test-results/: the runner empties test-results/ as the run starts.
+  const file = path.join(root, "reports", "product-since.json");
+  fs.rmSync(file, { force: true });
+  const green = lastGreenDays(root);
+  const keyPattern = ticketKeyPattern(root);
+  const looked = {};
+  for (const app of apps) {
+    const sources = productSourcesOf(root, app);
+    if (!sources.length) {
+      console.log(`Product ${app}: not looked at — no \`product source:\` line in its app-wide block`);
+      continue;
+    }
+    const since = green[app] ?? dayOf(new Date(Date.now() - NO_GREEN_YET_DAYS * 86_400_000));
+    const merges = mergesOfSources(sources, since, { timeout: 60_000, keyPattern });
+    const read = merges.sources.filter(({ error }) => !error);
+    const failed = merges.sources.filter(({ error }) => error).map(({ name, error }) => `${name} not read — ${error}`);
+    const keys = merges.keyed.map(({ key }) => key);
+    const commits = merges.keyed.reduce((sum, { count }) => sum + count, 0) + merges.unkeyed.length;
+    const shown = keys.length > 8 ? `${keys.slice(0, 8).join(", ")} +${keys.length - 8}` : keys.join(", ");
+    const from = green[app] ? "the last green run" : `${NO_GREEN_YET_DAYS} days back, no green run kept yet`;
+    const what = commits ? `${shown || "no ticket key"} (${commits} commit${commits === 1 ? "" : "s"})` : "no changes";
+    const at = read.map(({ name, ref, sha, fetched }) => `${name} ${ref} ${sha}${fetched ? "" : " (not fetched)"}`).join(", ");
+    console.log(`Product ${app} since ${since} (${from}): ${read.length ? `${what} — ${at}` : "not looked at"}${failed.length ? `; ${failed.join("; ")}` : ""}`);
+    if (read.length) looked[app] = { since, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed };
+  }
+  if (!Object.keys(looked).length) return undefined;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ version: 1, apps: looked }, null, 2)}\n`);
+  return file;
+}
+
+/** After a regression run: a full one (no selection of its own), green, makes today the apps' last green day. */
+export async function afterRegression(root, { rest, status, apps }) {
+  if (rest.length || status !== 0) return false;
+  const { markGreen } = await import(here("agent/product-since.mjs"));
+  markGreen(root, apps);
+  return true;
+}
+
 async function main([what, ...rest]) {
   if (what === "--browsers") {
     // The kit fetched as the installer's package (npx) holds no pack: the browser comes with the test home's own npm install.
@@ -174,7 +226,13 @@ async function main([what, ...rest]) {
   clearAllureResults();
   if (run.browser) pack.ensureBrowsers({ others: Boolean(run.otherBrowsers) && !run.extra.includes("--list") });
   process.env.AQA_RUNNER = "scripts/run-tests.mjs";
+  delete process.env.AQA_PRODUCT_SINCE;
+  if (what === "regression") {
+    const looked = await lookAtProduct();
+    if (looked) process.env.AQA_PRODUCT_SINCE = looked;
+  }
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
+  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap() });
   // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
   keepLastResults(ROOT, { since: STARTED });
   process.exit(status);

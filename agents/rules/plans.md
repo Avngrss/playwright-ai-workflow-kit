@@ -448,8 +448,8 @@ plan's: fix the plan, print it again — never edit the table. Added by hand:
   counted in the question's `<n>`. **A pass that only changes tests** shows the plan line and this table alone.
 - findings outside this plan (a possible bug, a screen oddity, the UI brief's missing test ids when their locator
   is fragile — a finding for the developers) — a word about another plan's test only after running it with `--retries=0`.
-- **case outdated: <text>** — first, `npm run case:texts -- <app> --repo <the product repo of its screens> [--path
-  <its web app folder>] --feature <slug>` looks for each quoted text of the planned cases at the product's default
+- **case outdated: <text>** — first, `npm run case:texts -- <app> --feature <slug>` (the map's `product source:`, else
+  `--repo <the product repo of its screens> [--path <its web app folder>]`) looks for each quoted text of the planned cases at the product's default
   branch. A text found nowhere: the case is likely older than the product — its source read, and when it says so a
   `## Manual case corrections` line before any test; a text the case quotes from data (a name, an amount) is
   missing by nature.

@@ -98,6 +98,10 @@ The run summary's last line names the one it needs: `Next — tell the agent in 
 red tests: <spec>:<line> …` or `… triage the run <link>`. `npm run test:failed` only reproduces a failure
 before a change; every rerun after one is `npm run verify` of the touched tests.
 
+`npm run test:regression` first prints one line per app: what its `product source:` repos merged since the last
+green run (none kept → 7 days back), kept in `reports/product-since.json`; a full run, green, becomes the apps' last
+green run (`state/last-green.json`).
+
 ### Plan: `/plan`
 
 Tell the agent what to cover: a TMS folder or case link, a ticket, a confirmed bug, a requirements doc,
@@ -105,6 +109,8 @@ an API collection, or the feature in your own words. Owners are not asked: every
 planned. A limit in your words ("only API tests for …") keeps that owner's scenarios; the cases that need
 another wait as `Needs <owner>`, and the confirm offers to drop the limit. The agent then:
 
+- first looks at the product: `npm run product:changes -- <app>` names what was merged since the tests' last green
+  run (the map's `product source:` lines), then one run of the feature's existing tests — red → triage or a refresh first;
 - checks every candidate case on the live stand, noting the requests each action sends;
 - splits each case into **scenarios** — one obligation that fails on its own — and gives each scenario
   **one owner** (API, UI or E2E: where its failure would point) and a **route**: how its test proves the
@@ -131,8 +137,8 @@ The plan ends with a confirm in the chat, printed from the plan by `npm run plan
 and what it checks), **Will be changed or removed** (on a refresh) and **Not now**, with the reason for
 each case (§5). Then it asks "Write these <n> now?": **Yes, write them** · **Drop the limit and write
 <k> more** · **Add them to <feature> instead** · **Let me adjust the plan first** (the middle two appear
-only when they apply). Nothing is written before you answer. Before the confirm, `npm run case:texts -- <app>
---repo <product repo>` looks for each quoted text of the cases in the product's source: a text found nowhere is a
+only when they apply). Nothing is written before you answer. Before the confirm, `npm run case:texts -- <app>`
+(the map's `product source:`, or `--repo <product repo>`) looks for each quoted text of the cases in the product's source: a text found nowhere is a
 "case outdated" row.
 
 ### Implement: `/implement`

@@ -1,0 +1,175 @@
+/**
+ * What was merged into an app's product since a day — core's reader of the map's `product source:` lines (the app's
+ * ```app-wide block: `<repo relative to the test home> [<folder>] [<ref>]`, its web app first, then its API and
+ * services), read at the ref — never the working tree. Shared by `npm run product:changes` (before a plan changes),
+ * scripts/run-tests.mjs (test:regression: the merges since the last green run, reports/product-since.json) and
+ * scripts/report/what-moved.mjs (what moved under a red test).
+ *
+ * The last green run: state/last-green.json — `{ "<app>": "<YYYY-MM-DD>" }`, written by a full green regression run
+ * (state/ is not committed).
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+export const dayOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** The map's text, "" before it exists. */
+const mapText = (root) => {
+  const file = path.join(root, "specs", "project-map.md");
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "";
+};
+
+/** The app's fenced block of a kind (```app-wide) as `key → values`: its own (`platform: <app>`), else the one without `platform:`. */
+export function mapBlockOf(root, kind, app) {
+  const blocks = [...mapText(root).matchAll(new RegExp("```" + kind + "\\n([\\s\\S]*?)```", "g"))].map(([, body]) => {
+    const entries = new Map();
+    for (const line of body.split("\n").map((entry) => entry.trim())) {
+      const at = line.indexOf(":");
+      if (!line || line.startsWith("#") || at === -1) continue;
+      const key = line.slice(0, at).trim();
+      entries.set(key, [...(entries.get(key) ?? []), line.slice(at + 1).trim()]);
+    }
+    return entries;
+  });
+  return blocks.find((each) => app !== undefined && each.get("platform")?.[0] === app) ?? blocks.find((each) => !each.has("platform"));
+}
+
+/**
+ * The app's `product source:` lines: [{ repo (absolute), folder?, ref, name }]. `folder` "." or none is the whole
+ * repo; `ref` none is the repo's default branch (`origin/HEAD`).
+ */
+export function productSourcesOf(root, app) {
+  return (mapBlockOf(root, "app-wide", app)?.get("product source") ?? []).map((line) => {
+    const [repo, folder, ref] = line.split(/\s+/);
+    const at = path.resolve(root, repo);
+    return { repo: at, folder: !folder || folder === "." ? undefined : folder, ref: ref ?? "origin/HEAD", name: path.basename(at) };
+  });
+}
+
+const GENERIC_KEY = "[A-Z][A-Z0-9]+-\\d+";
+
+/**
+ * The tracker's ticket keys as a pattern: the project keys the map names — specs/known-bugs.md `ticket link:` with
+ * its key before `{id}` (`…/browse/SHOP-{id}`), the map's §Tracker queue `project: SHOP` — else any `ABC-123`.
+ */
+export function ticketKeyPattern(root) {
+  const known = path.join(root, "specs", "known-bugs.md");
+  const link = fs.existsSync(known) ? /^- ticket link:\s*(\S+)/m.exec(fs.readFileSync(known, "utf8"))?.[1] : undefined;
+  const keys = new Set([/([A-Z][A-Z0-9]+)-\{id\}/.exec(link ?? "")?.[1], ...[...mapText(root).matchAll(/\bproject:\s*([A-Z][A-Z0-9]+)\b/g)].map(([, key]) => key)].filter(Boolean));
+  return keys.size ? `(?:${[...keys].join("|")})-\\d+` : GENERIC_KEY;
+}
+
+/** git in a repo: its output, throwing on a refusal or past the timeout. */
+export const gitIn = (repo, args, timeout = 60_000) =>
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+
+/** The ref as git reads it: `origin/HEAD` unset (a clone that never learnt its default) → origin/main, then origin/master. */
+export function refOf(source) {
+  for (const ref of source.ref === "origin/HEAD" ? ["origin/HEAD", "origin/main", "origin/master"] : [source.ref]) {
+    try {
+      gitIn(source.repo, ["rev-parse", "--verify", "-q", `${ref}^{commit}`], 20_000);
+      return ref;
+    } catch {
+      // the next one
+    }
+  }
+  return source.ref;
+}
+
+/** `git fetch -q origin` within the timeout: true when it fetched. */
+export function fetchSource(source, timeout = 30_000) {
+  try {
+    gitIn(source.repo, ["fetch", "-q", "origin"], timeout);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The product's commits since `since` (YYYY-MM-DD) in one source, grouped by the ticket keys their subjects name,
+ * newest first — each with the paths it touched (relative to the source's folder). Throws when git cannot read the
+ * ref. `fetch: false` reads as it is locally. Returns { sha, ref, fetched, keyed: [{ key, subject, count, latest, paths }], unkeyed }.
+ */
+export function mergesSince(source, since, { fetch = true, timeout = 60_000, keyPattern = GENERIC_KEY } = {}) {
+  const fetched = fetch ? fetchSource(source, Math.min(timeout, 30_000)) : false;
+  const ref = refOf(source);
+  const sha = gitIn(source.repo, ["rev-parse", "--short", ref], timeout).trim();
+  const log = gitIn(source.repo, ["log", ref, `--since=${since}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])], timeout);
+  const prefix = source.folder ? `${source.folder.replace(/\\/g, "/").replace(/\/$/, "")}/` : "";
+  const keyOf = new RegExp(`\\b${keyPattern}\\b`, "g");
+  const byKey = new Map();
+  const unkeyed = [];
+  for (const chunk of log.split("\x1e").filter((part) => part.trim())) {
+    const [head, ...files] = chunk.split("\n").map((line) => line.trim());
+    const [, date, subject] = /^\S+ (\S+) (.*)$/.exec(head) ?? [];
+    if (!date) continue;
+    const paths = files.filter(Boolean).map((file) => (file.startsWith(prefix) ? file.slice(prefix.length) : file));
+    const keys = [...new Set(subject.match(keyOf) ?? [])];
+    if (!keys.length) unkeyed.push({ date, subject, paths });
+    for (const key of keys) {
+      const entry = byKey.get(key) ?? { key, subject, count: 0, latest: date, paths: [] };
+      entry.count += 1;
+      entry.paths = [...new Set([...entry.paths, ...paths])];
+      byKey.set(key, entry);
+    }
+  }
+  return { sha, ref, fetched, keyed: [...byKey.values()], unkeyed };
+}
+
+/**
+ * Every source of an app since a day, as one list: a ticket merged into the web app and the API both is one entry
+ * with both repos. A source git cannot read is in `sources` with its `error`; the others are still read.
+ * Returns { sources: [{ name, repo, folder, ref, sha?, fetched?, error? }], keyed: [{ …, repos }], unkeyed }.
+ */
+export function mergesOfSources(sources, since, options) {
+  const read = [];
+  const byKey = new Map();
+  const unkeyed = [];
+  for (const source of sources) {
+    if (!fs.existsSync(source.repo)) {
+      read.push({ ...source, error: `no repo at ${source.repo}` });
+      continue;
+    }
+    try {
+      const merges = mergesSince(source, since, options);
+      read.push({ ...source, ref: merges.ref, sha: merges.sha, fetched: merges.fetched });
+      for (const entry of merges.keyed) {
+        const known = byKey.get(entry.key);
+        if (!known) byKey.set(entry.key, { ...entry, repos: [source.name] });
+        else Object.assign(known, { count: known.count + entry.count, latest: known.latest > entry.latest ? known.latest : entry.latest, paths: [...new Set([...known.paths, ...entry.paths])], repos: [...new Set([...known.repos, source.name])] });
+      }
+      unkeyed.push(...merges.unkeyed.map((entry) => ({ ...entry, repos: [source.name] })));
+    } catch (error) {
+      read.push({ ...source, error: error.code === "ETIMEDOUT" || error.signal ? "git: out of time" : `git: ${String(error.stderr || error.message).trim().split("\n")[0]}` });
+    }
+  }
+  const keyed = [...byKey.values()].sort((a, b) => (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0));
+  return { sources: read, keyed, unkeyed };
+}
+
+const LAST_GREEN = (root) => path.join(root, "state", "last-green.json");
+
+/** The day of each app's last full green regression run: { "<app>": "YYYY-MM-DD" }. */
+export function lastGreenDays(root) {
+  try {
+    return JSON.parse(fs.readFileSync(LAST_GREEN(root), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/** A full green regression run: today becomes the apps' last green day. */
+export function markGreen(root, apps, day = dayOf(new Date())) {
+  const file = LAST_GREEN(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ ...lastGreenDays(root), ...Object.fromEntries(apps.map((app) => [app, day])) }, null, 2)}\n`);
+}
+
+/** The newest day the product was looked at for an app (state/product-changes/<app>.md `## <day>`), or undefined. */
+export function lastLookDay(root, app) {
+  const file = path.join(root, "state", "product-changes", `${app}.md`);
+  if (!fs.existsSync(file)) return undefined;
+  return [...fs.readFileSync(file, "utf8").matchAll(/^## (\d{4}-\d{2}-\d{2})\b/gm)].map(([, day]) => day).sort().at(-1);
+}
