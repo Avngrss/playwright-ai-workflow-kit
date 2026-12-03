@@ -4,9 +4,16 @@ How to work with the kit once the app is added and signs in ([Getting started](g
 the eight slash commands, the everyday path, which command after a run, the other paths, where
 reviews, audits and refactors live, what you will see in the chat, and example prompts.
 
-The examples below are a TypeScript home's. A Python home has the same commands and npm scripts; only its file
-names (`<feature>_ui_test.py`, `cart_page.py`), its type check (pyright) and the runner's own options (pytest's;
-`--retries`, `--repeat-each`, `-g` are said for it) differ.
+Both test languages have the same commands, npm scripts and rules. Where a name differs, the text gives both; the
+shapes in §5 and §6 show a TypeScript home's paths, and a Python home reads them this way:
+
+| | TypeScript | Python |
+|---|---|---|
+| a spec | `<feature>.ui.spec.ts`, `<journey>.e2e.spec.ts`, `<feature>-visual.ui.spec.ts` | `<feature>_ui_test.py`, `<journey>_e2e_test.py`, `<feature>_visual_ui_test.py` |
+| a Page Object / client / app fixture | `addresses.page.ts` / `addresses.client.ts` / `pages.fixture.ts` | `addresses_page.py` / `addresses_client.py` / `pages.py` |
+| type check in `qa:gate` | `tsc` | pyright |
+| a role / an action's answer | `test.use({ role: "member" })` / `answerTo` | `@use(role="member")` / `answer_to` |
+| runner options (`--retries`, `--repeat-each`, `-g`) | Playwright Test's | the same words, said for pytest by the npm scripts |
 
 ## 1. Commands
 
@@ -129,14 +136,14 @@ After **Yes, write them**, the same run goes on by itself: the tests, then verif
 - **Every test starts as `npm run spec:draft -- <plan> <#>`**: its title, tags, case link and role, and
   one step per plan step holding the step's route and expectation as comments. The agent replaces the
   comments with code; the gate fails a test that still holds them.
-- **API:** `tests/api/<app>/<area>/<feature>/<feature>.api.spec.ts` — only what no screen shows. Bound
-  clients go in `src/api/clients/<app>/`; with a contract, the answer types come from `npm run api:types`
-  and each client's schema holds the fields its tests read. Created data is `AQA`-marked and removed by the
-  test.
-- **UI:** `tests/ui/<app>/<area>/<feature>/<feature>.ui.spec.ts`. Page Objects built from the live
-  app go in `src/pages/<app>/` and are wired in `src/fixtures/<app>/pages.fixture.ts`. A UI test
-  reads as its case: steps in plain words, named checks, the toast the app shows after the action, and
-  the answer its own action got from the server (`answerTo`) — so no API test checks it again.
+- **API:** `tests/api/<app>/<area>/<feature>/` (`<feature>.api.spec.ts` / `<feature>_api_test.py`) — only what no
+  screen shows. Bound clients go in `src/api/clients/<app>/`; with a contract, the answer types come from
+  `npm run api:types` and each client's schema holds the fields its tests read. Created data is `AQA`-marked and
+  removed by the test.
+- **UI:** `tests/ui/<app>/<area>/<feature>/` (`<feature>.ui.spec.ts` / `<feature>_ui_test.py`). Page Objects built
+  from the live app go in `src/pages/<app>/` and are wired in `src/fixtures/<app>/pages.fixture.ts` / `pages.py`.
+  A UI test reads as its case: steps in plain words, named checks, the toast the app shows after the action, and
+  the answer its own action got from the server (`answerTo` / `answer_to`) — so no API test checks it again.
 
 Only `ready to implement now` cases are written; scenarios already automated are skipped; each case is
 written whole — every scenario its one test in its owner's folder. The batch ends with `npm run
@@ -152,8 +159,8 @@ expected value spoiled; no second green run is asked for:
 npm run verify -- <app> <spec[:line]…> [--also <spec…>] [--can-fail <spec>:<line>=<the line spoiled>…] [--with-browsers]
 ```
 
-1. **The gate** — `qa:gate` with `tsc`. While it fails, nothing runs; its findings are fixed and the
-   command runs again.
+1. **The gate** — `qa:gate` with the type check (`tsc` / pyright). While it fails, nothing runs; its findings
+   are fixed and the command runs again.
 2. **Can fail** — for each test whose check the run wrote or changed, the expected value in that check is
    spoiled and the test runs once: it must go red at that line. Every line is put back and each file's
    hash proven. Green means the check is blind: it is fixed and proven again.
@@ -208,7 +215,7 @@ expected and received, what to check by hand, the next step.
 - **The test needs fixing** — the smallest fix at the layer where the problem is: a locator re-checked on
   the live app (a short script with the role's saved session first, the Playwright MCP to explore), a
   readiness wait, data, a fixture or a client. A heal never softens an assertion, adds a fixed wait or
-  uses `test.fail`.
+  uses `test.fail` (`pytest.mark.xfail`).
 - **The stand or its data** — the stand's second pass decides: passed → the stand was slow, nothing to
   do; failed again → no test change, rerun once the stand is up. A changed lookup goes into the plan's
   `Data:` line.
@@ -219,7 +226,7 @@ expected and received, what to check by hand, the next step.
   filed only on your yes.
 - **Unstable** (passed on a retry) — confirmed with `--repeat-each 3`, then classified by cause. If the
   cause cannot be fixed now, the test is quarantined with `@flaky` and a `// flaky: <cause> — <ticket>`
-  line, and runs only in `npm run test:flaky`.
+  line (Python `# flaky: …`), and runs only in `npm run test:flaky`.
 - **The same failure again and again** → the agent proposes the smallest change to a rule, a skill,
   the gate or the docs (`01-workflow.md` §Hardening rules); shared code changes only on your yes.
 
@@ -268,7 +275,7 @@ no case counts it until its link names the case number. **Proof** says how stron
 scenario's: `display` (the screen against the answer) < `structure` < `consistency` (parts add up) < `invariant`
 (two answers agree) < `exact` (a value known before the run). Report figures proven only by adding up can be
 checked exactly against a **baseline period** — a closed past period whose figures you checked once outside the app
-and signed off (`src/data/datasets/<app>/<feature>.baseline.ts`).
+and signed off (`src/data/datasets/<app>/<feature>.baseline.ts` / `<feature>_baseline.py`).
 
 ### Escaped bugs: `/escaped-bugs`
 
@@ -351,7 +358,7 @@ outcome only the journey produces. A page render or one form's validation is a U
 ```text
 /plan E2E: a customer places an order, a manager approves it, the customer sees "Approved"
 → specs/e2e/<app>/<area>/<journey>.md (with an E2E brief) → "Write this journey now?" → Yes
-→ tests/e2e/<app>/<area>/<journey>.e2e.spec.ts → verified in the same run
+→ tests/e2e/<app>/<area>/<journey>.e2e.spec.ts (<journey>_e2e_test.py) → verified in the same run
 (later, in a new chat: /implement specs/e2e/<app>/<area>/<journey>.md)
 ```
 
@@ -396,11 +403,11 @@ Browsers, phone, screenshots: #9 @cross-browser — the date of birth field is a
 
 When implementing, the agent checks the screens again; something the plan missed (the screen changed) is
 never tagged on its own — it is a line in the summary for you to decide. A `@visual` check is a test of its
-own in the feature's `<feature>-visual.ui.spec.ts`, never a second test of a scenario: it reaches the state
-through the Page Objects and checks it is ready first; dynamic and sensitive parts are masked; a baseline is
-created or updated only when you answer `Approve baseline: yes`. A baseline belongs to the OS it was made on
-(`…-win32.png` on Windows, `…-linux.png` in CI). CI runs these as separate jobs, and writes its own Linux
-baselines once you have approved the look: GitHub — Actions → Playwright Starter CI → **Run workflow** on your
+own in the feature's `<feature>-visual.ui.spec.ts` / `<feature>_visual_ui_test.py`, never a second test of a
+scenario: it reaches the state through the Page Objects and checks it is ready first; dynamic and sensitive parts
+are masked; a baseline is created or updated only when you answer `Approve baseline: yes`. A baseline belongs to
+the OS it was made on (`…-win32.png` on Windows, `…-linux.png` in CI). CI runs these as separate jobs, and writes
+its own Linux baselines once you have approved the look: GitHub — Actions → Playwright Starter CI → **Run workflow** on your
 branch (`baselines: missing`; `all` re-approves what differs), committed to the branch; GitLab — the manual
 `test:visual-baselines` job, its `*-linux.png` artifact to commit.
 
@@ -435,7 +442,7 @@ to the all-apps report. One app's broken sign-in stops only that app's tests.
   `AQA`-marked leftovers. The same sweep also runs before and after every test run.
 - `npm run api:types` again when the API changed; `npm run typecheck` then names every client and test
   to update.
-- Shared code (`src/setup/`, `src/reporting/`, `src/fixtures/*.ts`, `src/assertions/shared/`,
+- Shared code (`src/setup/`, `src/reporting/`, `src/fixtures/*.ts` / `*.py`, `src/assertions/shared/`,
   `scripts/`) is changed only when you ask for it, and the summary names every such change
   (`02-guardrails.md` §Shared code).
 
@@ -450,9 +457,9 @@ concern is covered here:
 | Independent review of new tests | `/review` in a new chat (verify §6.2, Full): only the cases, the plan's `Data:` and `Rules:` lines, the tests and the run's report; an edited test gets the light review in the same chat |
 | A red run | one or two red tests → `/heal` (verify §8); three or more, or a CI run → `/triage` (verify §10) |
 | Coverage of a TMS suite | `/coverage` (verify §9); the plan's part closes every `/verify` summary |
-| Stability: flaky patterns, weak waits, hidden flows | the gate (fixed waits, a test without a check, misused `beforeAll` or serial mode, UI login in `beforeEach`, quarantine without a reason); `npm run verify` runs once with `--retries=0` — a pass on a retry is unstable, not green; the stand's second pass tells a slow stand from a broken test; `/heal` classifies a flaky test and quarantines it with `@flaky`; the review's synchronisation line |
+| Stability: flaky patterns, weak waits, hidden flows | the gate (fixed waits, a test without a check, misused shared setup or serial mode (`beforeAll`; Python a class or module fixture), UI login before each test (`beforeEach`; an autouse fixture), quarantine without a reason); `npm run verify` runs once with `--retries=0` — a pass on a retry is unstable, not green; the stand's second pass tells a slow stand from a broken test; `/heal` classifies a flaky test and quarantines it with `@flaky`; the review's synchronisation line |
 | Test data: shared data, cleanup, isolation | the plan proves every case's `Data:` and setup on the stand before you confirm, and searches every account and tenant (`npm run stand:find`) before a case is blocked; the gate (a `disposable…` fixture without its undo or sweep, a UI/E2E spec shaping data, copied setup); `npm run data:sweep`; the review's data line |
-| Security: secrets and sensitive data | the gate (tokens, `process.env`, raw `console.*`, unmasked attachments); the CI secret scan (gitleaks) over the whole repository; the review's two security lines for changed code, config and CI ([Security and data](security-data-handling.md)) |
+| Security: secrets and sensitive data | the gate (tokens, `process.env` / `os.environ`, raw `console.*` / `print`, unmasked attachments); the CI secret scan (gitleaks) over the whole repository; the review's two security lines for changed code, config and CI ([Security and data](security-data-handling.md)) |
 | An API collection: inventory and coverage | `/plan <collection path>` (plan §4.4) |
 | Refactor: an over-abstraction, a Page Object grown too large, siblings repeating their base | on request only, usually after a gate warning: a behaviour-preserving refactor, then `npm run verify` of the impacted specs; a component split only for one of the three reasons (`ui.md` §Ownership decisions and refactoring) |
 | Hardening after a recurring failure or agent mistake | `/heal` (verify §8.9, `01-workflow.md` §Hardening rules) |
@@ -460,7 +467,8 @@ concern is covered here:
 
 ## 5. What you will see
 
-The shapes below are fixed; the rows are examples (a shop: addresses, orders).
+The shapes below are fixed; the rows are examples (a shop: addresses, orders); the paths are a TypeScript
+home's (Python: the table at the top).
 
 ### The plan's confirm
 
@@ -627,13 +635,13 @@ paths with your own.
 |---|---|---|
 | 1 | `/setup app https://qa.shop.example.com` | Registers `shop` in `specs/project-map.md`, saves the address to `.env`, creates `src/fixtures/shop/`, then asks how the app signs in. Ends with a green sign-in smoke, or a report of what is missing |
 | 2 | `ready` | After you typed `SHOP_LOGIN` and `SHOP_PASSWORD` into `.env` yourself: `npm run auth:check`, then one sign-in through the tests. A refused password is never retried — sign in by hand first, then reply again |
-| 3 | `/setup another account or role — shop: a member without admin rights` | Empty `SHOP_MEMBER_LOGIN` / `SHOP_MEMBER_PASSWORD` entries for you to fill and the role's lines in the ```auth block; after `ready`, `npm run auth:sign-in -- shop member`. Specs use it with `test.use({ role: "member" })` |
+| 3 | `/setup another account or role — shop: a member without admin rights` | Empty `SHOP_MEMBER_LOGIN` / `SHOP_MEMBER_PASSWORD` entries for you to fill and the role's lines in the ```auth block; after `ready`, `npm run auth:sign-in -- shop member`. Specs use it with `test.use({ role: "member" })` / `@use(role="member")` |
 | 4 | `/plan shop · Account → Addresses: add, edit and delete a delivery address` | Explores the screens live, splits the cases into scenarios with one owner and route each, tries the setups, writes `specs/shop/account/addresses/addresses.md`, shows the confirm table and asks "Write these <n> now?" |
 | 5 | `/plan https://tracker.example/issue/SHOP-123` or `/plan https://tms.example/p/1/folders/42` | A ticket's acceptance criteria become the requirements; a TMS folder's cases are the plan's set, each block drafted from its case. Cases already automated are skipped; a stand that contradicts the cases gets one question |
 | 6 | `/plan https://tracker.example/issue/SHOP-512` (a confirmed bug) | A block proving the result the bug says it should have, drafted by `plan:block --bug`; what the app does now is its `Seen:` line, never a check |
 | 7 | `1` | **Yes, write them**: each test from `spec:draft`, then one `npm run verify`, one automatic heal if a failure appears, a summary that leads with the verdict and gives the `/review` line |
 | 8 | `/implement specs/shop/account/addresses/addresses.md` | In a new chat: only cases `ready to implement now` and not automated yet; locators from the live app; ends with `npm run qa:gate` and verification |
-| 9 | `/implement specs/shop/account/addresses/addresses.md Layer: visual · the list with two addresses · Approve baseline: no` | A screenshot test of its own in `addresses-visual.ui.spec.ts`, masks for generated values; reports that the baseline needs your approval |
+| 9 | `/implement specs/shop/account/addresses/addresses.md Layer: visual · the list with two addresses · Approve baseline: no` | A screenshot test of its own in `addresses-visual.ui.spec.ts` / `addresses_visual_ui_test.py`, masks for generated values; reports that the baseline needs your approval |
 | 10 | `/verify shop tests/ui/shop/account/addresses/addresses.ui.spec.ts` | `npm run verify -- shop <spec paths>`: the gate, each new or changed check proven able to fail, one run with `--retries=0`, the block; then the Allure report at a local address, the reviews, a summary with one next command. "Verify the addresses tests." works too |
 | 11 | `/review specs/shop/account/addresses/addresses.md #1 #2 — tests/ui/shop/account/addresses/addresses.ui.spec.ts` | In a **new chat**: one line per finding, or "none". Paste the report back into the chat that wrote the tests: each finding fixed and verified again, or answered with the check that holds it |
 | 12 | `/heal explain`, then `/heal` | Both read `reports/run-summary.md` — `/heal` takes the tests its "heal the red tests" line names. `explain` stops at each failure's verdict, cause, expected and received, and what to check by hand. `/heal` acts on the verdict: possible bug → you retest by hand; stand or data → its second pass decides, or the data is restored or the lookup changed; the product changed → `/plan <plan> — <what changed>`; test needs fixing → the smallest fix, re-checked live. The assertion never changes |
