@@ -1,12 +1,14 @@
 """The Python pack's source reader: facts about test files, read with ast and tokenize, never judged here.
 
 Called once per command from Node (scripts/pack/python/reader.mjs) with every file at once:
-stdin  {"files": {"<file>": "<text>"}}  (texts with \\n line ends)
+stdin  {"files": {"<file>": "<text>"}, "collect": {"functions": […], "classes": […]}}  (texts with \\n line ends;
+       collect: pyproject's python_functions / python_classes — the pack's test_ / Test when not given)
 stdout {"<file>": <facts>}              (ASCII JSON; lines 1-based, as ast gives them)
 
 Facts of a file: its imports, its module-level assignments, its comments, and every test function (a function
-decorated with @test / @test.skip / @test.fixme, or named test… as pytest collects it) with its decorators, the
-classes around it (outermost first), its steps (`with step("…"):`) and its checks (`expect(…)` / `poll(…)` chains, `expect_screenshot(…)`,
+decorated with @test / @test.skip / @test.fixme, or named as python_functions says) with its decorators, the
+classes around it (outermost first), whether pytest collects it ("collected": its name matches python_functions and
+every class around it python_classes), its steps (`with step("…"):`) and its checks (`expect(…)` / `poll(…)` chains, `expect_screenshot(…)`,
 `assert`, `answer_to(…)`, `answers_to(…)`, `answer_to_on(p)(…)`). A value is written as a literal when the source
 spells it: {"value": …} for a text or a number, {"items": […]} for a list, {"call": name, "args", "kwargs"} for a
 call; anything built in code is {"dynamic": true}. Each keeps "written", the source as written. An f-string keeps
@@ -27,6 +29,7 @@ rest of it still lists; when even that fails, a line reader finds the tests by t
 Either way the file's facts say "partial" and the first error.
 """
 import ast
+import fnmatch
 import io
 import json
 import re
@@ -35,6 +38,13 @@ import tokenize
 
 CHECKS = {"expect", "expect_screenshot", "poll", "answer_to", "answers_to"}
 TEST_DECORATOR = re.compile(r"^test(?:\.(skip|fixme))?$")
+# What pytest collects (pyproject's python_functions / python_classes); main() sets them from the call.
+COLLECT = {"functions": ["test_"], "classes": ["Test"]}
+
+
+def collects(name, kind):
+    """pytest's own matching of a name to python_functions / python_classes: a prefix, or a glob when it has one."""
+    return any(name.startswith(option) or (any(char in option for char in "*?[") and fnmatch.fnmatchcase(name, option)) for option in COLLECT[kind])
 
 
 def dotted(node):
@@ -154,8 +164,9 @@ class Reader:
                 found.extend(self.tests_in(node.body, scopes + [scope]))
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 names = [self.decorator(each)["name"] or "" for each in node.decorator_list]
-                if node.name.startswith("test") or any(TEST_DECORATOR.match(name) for name in names):
-                    found.append(self.test(node, scopes))
+                named = collects(node.name, "functions")
+                if named or any(TEST_DECORATOR.match(name) for name in names):
+                    found.append({**self.test(node, scopes), "collected": named and all(collects(scope["name"], "classes") for scope in scopes)})
         return found
 
     def imports(self, tree):
@@ -246,7 +257,8 @@ def scanned(text):
                     head = re.match(r"([\w.]+)", expression)
                     decorators.append({"name": head.group(1) if head else None, "line": at + 1, "args": [], "kwargs": {}})
             names = [each["name"] or "" for each in decorators]
-            if match.group(1).startswith("test") or any(TEST_DECORATOR.match(name) for name in names):
+            named = collects(match.group(1), "functions")
+            if named or any(TEST_DECORATOR.match(name) for name in names):
                 end = index
                 for later in range(index + 1, len(lines)):
                     if lines[later].strip() and not lines[later].lstrip().startswith("#"):
@@ -254,7 +266,7 @@ def scanned(text):
                             break
                         end = later
                 first = pending[0] if pending else index
-                tests.append({"name": match.group(1), "line": first + 1, "column": indent_of(line) + 1, "endLine": end + 1, "defLine": index + 1, "decorators": decorators, "scopes": [], "steps": [], "checks": []})
+                tests.append({"name": match.group(1), "line": first + 1, "column": indent_of(line) + 1, "endLine": end + 1, "defLine": index + 1, "decorators": decorators, "scopes": [], "steps": [], "checks": [], "collected": named})
         if stripped and not stripped.startswith("#"):
             pending = []
     return {"imports": [], "assignments": [], "tests": tests}
@@ -657,6 +669,9 @@ def facts_of(text, gate=False):
 def main():
     given = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     gate = bool(given.get("gate"))
+    for kind in COLLECT:
+        if (given.get("collect") or {}).get(kind):
+            COLLECT[kind] = [str(each) for each in given["collect"][kind]]
     facts = {}
     for name, text in given.get("files", {}).items():
         try:

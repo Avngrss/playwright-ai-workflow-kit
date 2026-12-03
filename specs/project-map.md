@@ -150,8 +150,8 @@ the folder carries the feature name (select by path, filter in Allure by the tre
 |---|---|---|
 | `@smoke` | scope | the template's sign-in check (`tests/smoke/`), and besides `@regression` the one test of a feature that proves it works at all — its main scenario, first account (§Smoke); `test:smoke`, on every deploy to QA |
 | `@regression` | scope | every feature test (all of `tests/api`, `tests/ui`, `tests/e2e`), each test on its own; `test:regression`, nightly and before a release |
-| `@wip` | quarantine | the test is not finished; needs `// wip: <reason>` above it |
-| `@flaky` | quarantine | passes and fails on the same code and stand; needs `// flaky: <cause> — <ticket or plan note>`; runs only in `test:flaky` |
+| `@wip` | quarantine | the test is not finished; needs a `wip: <reason>` comment above it |
+| `@flaky` | quarantine | passes and fails on the same code and stand; needs a `flaky: <cause> — <ticket or plan note>` comment above it; runs only in `test:flaky` |
 
 A tag says only when a test runs: every test has one scope (`@regression`) or a quarantine; the others only when
 they apply. The folder says the layer (`tests/api`, `tests/ui`, `tests/e2e`) — no layer tag; the report reads a
@@ -162,7 +162,7 @@ Cross-cutting tags (properties that do not follow folders) are added here first,
 
 | Tag | Kind | Apply when |
 |---|---|---|
-| `@visual` | property | the test compares a screenshot (`toHaveScreenshot`) — volatile parts masked, the baseline approved by a person; `test:visual` runs only these |
+| `@visual` | property | the test compares a screenshot with its approved baseline — volatile parts masked, the baseline approved by a person; `test:visual` runs only these |
 | `@cross-browser` | property | a UI test whose risk differs by browser engine; it also runs in `firefox:<app>` and `webkit:<app>` — `test:cross-browser` |
 | `@responsive` | property | a UI test whose layout or controls change on a phone; it also runs in `mobile:<app>` — `test:responsive` |
 

@@ -41,7 +41,9 @@ const MINIMUM = [3, 11];
 /**
  * A selection as the plugin's options: each layer's and browser's projects (`--aqa-project=ui*`, or `ui:<app>` per
  * app asked), `--aqa-tags=` the tags it needs, `--aqa-exclude=` those it leaves out, a feature folder
- * (tests/<api|ui>/<app>/<area>/<feature>/ — an app or area folder of the same name does not match), pytest's `--lf`.
+ * (tests/<api|ui>/<app>/<area>/<feature>/ — an app or area folder of the same name does not match), the last run's
+ * failures (`--aqa-last-failed`: the ids pytest's cache holds that are tests now — never everything, as `--lf` runs
+ * when none of them is collected).
  */
 export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = [], feature, lastFailed } = {}) {
   const projectsOf = (kinds) => (apps?.length ? apps.flatMap((app) => kinds.map((kind) => `--aqa-project=${kind}:${app}`)) : kinds.map((kind) => `--aqa-project=${kind}*`));
@@ -51,12 +53,49 @@ export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = 
     ...(feature ? [`--aqa-feature=${feature}`] : []),
     ...(tags.length ? [`--aqa-tags=${tags.join("|")}`] : []),
     ...(exclude.length ? [`--aqa-exclude=${exclude.join("|")}`] : []),
-    ...(lastFailed ? ["--lf", "--last-failed-no-failures=none"] : []),
+    ...(lastFailed ? ["--aqa-last-failed"] : []),
   ];
 }
 
 const LOCATION = /^[^-].*\.py:\d+$/;
 const valueOf = (args, at, name) => (args[at].includes("=") ? args[at].slice(name.length + 1) : args[at + 1]);
+
+/**
+ * The options of pytest, its plugins and the kit's plugin that take a value: given as `--name value` (or `-k value`),
+ * the value is the next argument and stays with its option. `--name=value` and `-kvalue` are one argument already.
+ */
+const VALUE_OPTIONS = new Set([
+  // pytest
+  "-k", "-m", "-p", "-o", "-c", "-r", "-W", "--maxfail", "--deselect", "--ignore", "--ignore-glob", "--override-ini", "--rootdir", "--confcutdir", "--basetemp",
+  "--tb", "--durations", "--durations-min", "--capture", "--color", "--import-mode", "--junitxml", "--junit-xml", "--log-level", "--log-cli-level", "--log-file",
+  "--log-file-level", "--log-format", "--log-date-format", "--pythonwarnings", "--last-failed-no-failures", "--lfnf", "--config-file",
+  // pytest-playwright, allure-pytest, pytest-repeat, pytest-xdist, pytest-rerunfailures
+  "--browser", "--browser-channel", "--base-url", "--device", "--slowmo", "--tracing", "--video", "--screenshot", "--output", "--alluredir", "--count", "--repeat-scope",
+  "-n", "--numprocesses", "--dist", "--maxprocesses", "--reruns", "--reruns-delay", "--only-rerun",
+  // the kit's plugin
+  "--aqa-tags", "--aqa-exclude", "--aqa-project", "--aqa-at", "--aqa-feature", "--aqa-dead-apps", "--aqa-retries",
+]);
+/** The options that choose tests: the smoke's session never takes them (nor a path). */
+const SELECTION = new Set(["-k", "-m", "--deselect", "--ignore", "--ignore-glob", "--lf", "--last-failed", "--aqa-tags", "--aqa-exclude", "--aqa-project", "--aqa-at", "--aqa-feature", "--aqa-last-failed"]);
+
+/** pytest arguments as units: each option with its value (`["-k", "checkout"]`, `["--base-url=…"]`), each path alone. */
+export function unitsOf(args = []) {
+  const units = [];
+  for (let at = 0; at < args.length; at += 1) {
+    const arg = String(args[at]);
+    if (VALUE_OPTIONS.has(arg) && at + 1 < args.length) {
+      units.push([arg, String(args[at + 1])]);
+      at += 1;
+    } else units.push([arg]);
+  }
+  return units;
+}
+
+/** Whether a unit chooses tests: a path (or file:line), or a selection option in any of its forms (`-k x`, `-kx`, `--aqa-tags=x`). */
+function selects([arg]) {
+  if (!arg.startsWith("-")) return true;
+  return SELECTION.has(arg.startsWith("--") ? arg.split("=")[0] : arg.slice(0, 2));
+}
 
 /**
  * The person's own options, as typed for Playwright, in pytest's words: `--retries`, `--workers` / `-j`, `--grep` / `-g`,
@@ -86,6 +125,9 @@ export function translateExtra(extra = []) {
     else if (arg === "--list") out.list = true;
     // Playwright's bare flag means "changed"; said with its value, so pytest never reads the next argument as one.
     else if (arg === "--update-snapshots" || arg === "-u") out.args.push("--update-snapshots=changed");
+    else if (arg === "-n" || takes("--numprocesses")) out.workers = value(arg === "-n" ? "-n" : "--numprocesses");
+    // An option's value stays with it, even one that reads like a spec's file:line.
+    else if (VALUE_OPTIONS.has(arg) && at + 1 < extra.length) out.args.push(arg, String(value(arg)));
     else if (LOCATION.test(arg)) out.locations.push(arg);
     else out.args.push(arg);
   }
@@ -122,8 +164,11 @@ export function sessionsOf({ selection, locations = [], projects = [], workers, 
     ...((typed.retries ?? retries) !== undefined ? [`--aqa-retries=${typed.retries ?? retries}`] : []),
     ...(secondPass ? [`--output=${path.join("test-results", "second-pass")}`] : []),
   ];
-  const own = typed.args.filter((arg) => arg.startsWith("-"));
-  const paths = typed.args.filter((arg) => !arg.startsWith("-"));
+  // The person's options, each with its value: those that choose tests (-k, -m, --deselect, a path) are the run's own;
+  // the rest (-x, --headed, --browser-channel chrome, …) go to the smoke's session too.
+  const notSelecting = unitsOf(typed.args)
+    .filter((unit) => !selects(unit))
+    .flat();
   if (typed.list) {
     return [{ args: ["--collect-only", "-q", ...projects.map((p) => `--aqa-project=${p}`), ...(selection ? argsOf(selection) : []), ...locationArgs(where), ...typed.args], smoke: false, list: true }];
   }
@@ -133,13 +178,13 @@ export function sessionsOf({ selection, locations = [], projects = [], workers, 
   const smokeFirst = touchesMore && !secondPass && !typed.noDeps;
   const smokeProjects = apps.length ? apps.map((app) => `--aqa-project=smoke:${app}`) : ["--aqa-project=smoke"];
   const sessions = [];
-  if (smokeFirst) sessions.push({ args: [...common, ...smokeProjects, ...own.filter((arg) => !/^--aqa-(tags|exclude|project)=/.test(arg)), "tests/smoke"], smoke: true });
+  if (smokeFirst) sessions.push({ args: [...common, ...smokeProjects, ...notSelecting, "tests/smoke"], smoke: true });
   // The second session: the selection without the smoke project (run first), or as asked.
   const rest = smokeFirst ? { ...(selection ?? {}), layers: kindsOf(selection).filter((kind) => LAYER_KINDS.includes(kind) && kind !== "smoke"), browsers: kindsOf(selection).filter((kind) => BROWSER_KINDS.includes(kind)) } : selection;
   const restArgs = rest ? argsOf(rest) : [];
-  // `--lf` with no layer named: every project past the smoke.
+  // The last failures with no layer named: every project past the smoke.
   if (smokeFirst && !restArgs.some((arg) => arg.startsWith("--aqa-project="))) restArgs.unshift(...NOT_SMOKE.map((kind) => `--aqa-project=${kind}*`));
-  sessions.push({ args: [...common, ...projects.map((p) => `--aqa-project=${p}`), ...restArgs, ...locationArgs(where), ...own, ...paths], smoke: false });
+  sessions.push({ args: [...common, ...projects.map((p) => `--aqa-project=${p}`), ...restArgs, ...locationArgs(where), ...typed.args], smoke: false });
   return sessions;
 }
 
@@ -262,8 +307,18 @@ const readLastFailed = () => {
   }
 };
 
-/** How many tests the last run failed; 0 without a list. */
-export const lastFailed = () => Object.keys(readLastFailed()).filter((id) => id.includes("::")).length;
+/**
+ * How many of the last run's failures are tests now; 0 without a list. pytest's cache keeps the ids of tests renamed
+ * or deleted since: the plugin's `--aqa-last-failed` collects the ones still here (no test runs).
+ */
+export function lastFailed() {
+  const ids = Object.keys(readLastFailed()).filter((id) => id.includes("::"));
+  if (!ids.length || !fs.existsSync(venvPython())) return ids.length;
+  const done = spawnSync(venvPython(), ["-m", "pytest", "--collect-only", "-q", "--aqa-last-failed"], { cwd: ROOT, encoding: "utf8", windowsHide: true, env: { ...process.env, ...PYTHON_ENV } });
+  // 0 · 1 · 2 (a spec that does not load) · 5 (none collected): the list printed; anything else says nothing about it.
+  if (![0, 1, 2, 5].includes(done.status)) return ids.length;
+  return done.stdout.split(/\r?\n/).filter((line) => /^\S+\.py::\S/.test(line)).length;
+}
 
 /** Tests the second pass passed leave the list (npm run test:failed). */
 export function dropFromLastFailed(ids) {

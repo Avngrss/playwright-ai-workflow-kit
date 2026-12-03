@@ -9,6 +9,7 @@ locks and the test's deadline, and the run summary every run writes (scripts/pac
     pytest --aqa-feature=wishlist                     the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)
     pytest --aqa-retries=0                            every test's retries (else: smoke 0, e2e 1, the rest 2 in CI, 1 here)
     pytest --aqa-dead-apps=shop                       the apps whose sign-in smoke failed: their tests are not run
+    pytest --aqa-last-failed                          the last run's failures (pytest's cache) that are tests here now; none: nothing
     pytest --update-snapshots[=changed|all|missing|none]  what a screenshot checkpoint writes (src/reporting/visual.py)
 
 Give them with `=`: pytest reads a separate argument starting with @ as a file of arguments. `npm run test*` passes
@@ -66,6 +67,7 @@ MARKERS = {
 HOME = Path(__file__).resolve().parents[2]
 PLUGIN = Path(__file__).resolve()
 DEAD = "not run: its app's sign-in smoke failed"
+SERIAL = "not run: an earlier test of its serial describe failed"
 NODE_LABEL = "aqa-node"
 CASE_ID = re.compile(r"^((?:[A-Z][A-Z0-9]*-[A-Z]*|(?!S\d)[A-Z]+)\d+) · ")
 SKIP_TEXT = re.compile(r"^Skipped:\s*")
@@ -81,6 +83,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--aqa-at", action="append", default=[], help="run only the test written at <file>:<line>")
     group.addoption("--aqa-feature", default=None, help="run only the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)")
     group.addoption("--aqa-dead-apps", default="", help="apps whose sign-in smoke failed (comma-separated): their tests are not run")
+    group.addoption("--aqa-last-failed", action="store_true", default=False, help="run only the last run's failures that are tests here now (none: nothing)")
     group.addoption("--aqa-retries", type=int, default=None, help="every test's retries (default: per project)")
     group.addoption(
         "--update-snapshots",
@@ -115,6 +118,8 @@ def pytest_configure(config: pytest.Config) -> None:
 
         run_id()  # the run's name, before xdist starts its workers: they write their undos under it
         config.pluginmanager.register(RunSummary(), "aqa-run-summary")
+    if not config.pluginmanager.has_plugin("aqa-serial"):
+        config.pluginmanager.register(SerialDescribes(), "aqa-serial")
 
 
 def _sweep(config: pytest.Config, ending: bool) -> None:
@@ -245,6 +250,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         return (not wanted or any(each.search(text) for each in wanted)) and not any(each.search(text) for each in unwanted)
 
     kept = [item for item in items if keep(item)]
+    if config.getoption("aqa_last_failed"):
+        # pytest's own --lf runs every test when none of its ids is collected (a test renamed, a project's id changed).
+        failures = last_failures(config)
+        kept = [item for item in kept if item.nodeid in failures]
+        terminal = config.pluginmanager.get_plugin("terminalreporter")
+        if not kept and terminal is not None:
+            terminal.write_line("None of the last run's failures is a test here now — nothing to rerun")
     if len(kept) != len(items):
         config.hook.pytest_deselected(items=[item for item in items if item not in kept])
         items[:] = kept
@@ -261,6 +273,18 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if reruns:
             item.add_marker(pytest.mark.flaky(reruns=retries if retries is not None else projects.retries_of(project)), append=False)
     _group_by_locks(items)
+
+
+def last_failures(config: pytest.Config) -> set[str]:
+    """The tests the last run failed: pytest's cache (cache/lastfailed), read from its file when the cache plugin is off."""
+    cache = getattr(config, "cache", None)
+    found: Any = cache.get("cache/lastfailed", None) if cache is not None else None
+    if found is None:
+        try:
+            found = json.loads((Path(str(config.rootpath)) / ".pytest_cache" / "v" / "cache" / "lastfailed").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            found = {}
+    return {key for key in found if "::" in key} if isinstance(found, dict) else set()
 
 
 def _group_by_locks(items: list[pytest.Item]) -> None:
@@ -288,7 +312,6 @@ def _group_by_locks(items: list[pytest.Item]) -> None:
 
 
 # ── One test: its deadline, its serial describe, the facts of its report ──────────────────────────────
-_serial_failed: set[str] = set()  # memo: the serial describes of this process with a failed test
 
 
 def _serial_class(item: pytest.Item) -> str | None:
@@ -317,10 +340,28 @@ def pytest_runtest_setup(item: pytest.Item) -> Any:
     reset(item)
     if RAW_FAILURE in item.stash:
         del item.stash[RAW_FAILURE]
-    serial = _serial_class(item)
-    if serial and serial in _serial_failed:
-        pytest.skip("not run: an earlier test of its serial describe failed")
     return (yield)
+
+
+class SerialDescribes:
+    """A serial describe's tests after its failed one are not run. The skip is a plain setup hook (as pytest's own
+    skipping plugin's): raised in a wrapper before its `yield`, the inner wrappers (logging, Allure) never start and
+    their teardown breaks. A describe fails on a test's final failure only — a try pytest-rerunfailures runs again
+    ("rerun") leaves its retry to run."""
+
+    def __init__(self) -> None:
+        self.failed: set[str] = set()  # the serial describes of this process with a failed test
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_runtest_setup(self, item: pytest.Item) -> None:
+        serial = _serial_class(item)
+        if serial and serial in self.failed:
+            pytest.skip(SERIAL)
+
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        facts = _facts_of(report)
+        if facts and facts.get("serial") and report.outcome == "failed" and facts.get("when") != "teardown":
+            self.failed.add(str(facts["serial"]))
 
 
 @pytest.hookimpl(wrapper=True)
@@ -590,6 +631,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         "plan": plan_of(file, HOME),
         "at": datetime.fromtimestamp(call.stop, timezone.utc).isoformat().replace("+00:00", "Z"),
         "failedSteps": failed_steps,
+        "serial": _serial_class(item),
     }
     if call.when == "setup":
         facts["allure"] = _allure_facts(item, file)
@@ -603,12 +645,10 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         reason = SKIP_TEXT.sub("", str(longrepr[2] if isinstance(longrepr, tuple) else longrepr))
         facts["skip"] = reason
         facts["dead"] = reason == DEAD
+        facts["notRun"] = reason in (DEAD, SERIAL)
         facts["declared"] = bool(own and own.kwargs.get("declared")) and reason.startswith("declared ")
     elif report.failed and pending and call.when != "teardown":
         facts.update(_failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"], pending["trace"]))
-        serial = _serial_class(item)
-        if serial:
-            _serial_failed.add(serial)
     elif report.failed and call.excinfo is not None:
         frame_line, own_frame, trace = _frames(item, call.excinfo)
         facts.update(_failure(item, _raw(call.excinfo), frame_line, own_frame, failed_steps, trace=trace))
@@ -653,7 +693,9 @@ class RunSummary:
         facts = _facts_of(report)
         if facts is None:
             return
-        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None})
+        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False})
+        # An undo that failed on any try leaves its data behind, though a retry's phases replace the try's.
+        test["leftover"] = test["leftover"] or bool(facts.get("leftover"))
         if report.failed:
             self.failed_reports.setdefault(report.nodeid, []).append(report)
         if report.outcome == "rerun":
@@ -706,10 +748,11 @@ class RunSummary:
                 status, outcome, shown = "skipped", "skipped", None
             else:
                 status, outcome, shown = "passed", "flaky" if earlier else "expected", earlier
-            # Not run: skipped with no reason, or because its app's sign-in smoke failed (Playwright's dependency).
-            ran = bool(known) or not (skipped and not failed and (skipped.get("dead") or not skipped.get("skip")))
+            # Not run: skipped with no reason, because its app's sign-in smoke failed (Playwright's dependency) or an
+            # earlier test of its serial describe failed (Playwright's serial mode).
+            ran = bool(known) or not (skipped and not failed and (skipped.get("notRun") or not skipped.get("skip")))
             last = phases.get("teardown") or phases.get("call") or base
-            leftover = any(phase.get("leftover") for phase in phases.values())
+            leftover = test["leftover"]
             entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover}
             if shown:
                 entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator")})

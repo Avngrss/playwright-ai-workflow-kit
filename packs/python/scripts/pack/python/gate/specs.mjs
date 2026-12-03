@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { core } from "../core.mjs";
+import { collectRulesOf, collectsName } from "../reader.mjs";
 import { bodyOf, callsNamed, factsOf, gateOf, linesOf, runTestsOf, textsIn, titleOf } from "./facts.mjs";
 
 const { at, read, rel, uncommitted } = await core("gate/context.mjs");
@@ -311,4 +312,25 @@ function checkDraftLeftovers(files, report) {
   }
 }
 
-export const packSpecRules = [checkTags, checkSmokeGroups, checkRepeatedSetup, checkLocks, checkQuarantineReasons, checkHooksAndRunMode, checkUiSpecs, checkMocks, checkCaseLinks, checkSessionEndings, checkKnownBugs, checkDraftLeftovers];
+/**
+ * An @test pytest never collects: its function's name is off pyproject's python_functions, or a class around it off
+ * python_classes — pytest skips it without a word, so the test list and the run never see it.
+ */
+function checkCollected(files, report) {
+  const rules = collectRulesOf(at());
+  const renamed = (name, options, upper) => `${options[0].replace(/[*?[].*$/, "")}${upper ? name[0].toUpperCase() + name.slice(1) : name}`;
+  for (const spec of files.specs) {
+    const classes = new Map();
+    for (const test of factsOf(spec).tests.filter((each) => each.collected === false && each.decorators.some(({ name }) => TEST_CALLS.includes(name ?? "")))) {
+      if (!collectsName(test.name, rules.functions)) {
+        report.fail(spec, `@test on ${test.name} (line ${test.defLine}) — pytest never collects it, its name is off python_functions (${rules.functions.join(" ")}): rename it ${renamed(test.name, rules.functions, false)}`);
+      }
+      for (const scope of test.scopes.filter(({ name }) => !collectsName(name, rules.classes))) classes.set(`${scope.name}:${scope.line}`, scope);
+    }
+    for (const scope of classes.values()) {
+      report.fail(spec, `class ${scope.name} (line ${scope.line}) holds @test functions pytest never collects, its name is off python_classes (${rules.classes.join(" ")}): rename it ${renamed(scope.name, rules.classes, true)}`);
+    }
+  }
+}
+
+export const packSpecRules = [checkTags, checkSmokeGroups, checkRepeatedSetup, checkLocks, checkQuarantineReasons, checkHooksAndRunMode, checkUiSpecs, checkMocks, checkCaseLinks, checkSessionEndings, checkKnownBugs, checkDraftLeftovers, checkCollected];

@@ -50,7 +50,7 @@ import dotenv from "dotenv";
 import { CASE_PREFIX } from "../gate/plans.mjs";
 import { loadPack } from "../pack/index.mjs";
 import { appsOfMap } from "../run-tests.mjs";
-import { browserOf, ran, readSpoil, resultOf, smokeFailed } from "./spoil-reading.mjs";
+import { browserOf, ran, readSpoil, resultOf, smokeFailed, spoiledLine } from "./spoil-reading.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
 
 const ROOT = process.cwd();
@@ -219,7 +219,7 @@ function holders(spoils) {
     seen.set(key, spoil.line);
     // The innermost step around the line: the fallback when a helper's await loses the spec's own frame.
     const step = held[0].steps.filter(({ line, endLine }) => line <= spoil.line && spoil.line <= endLine).at(-1);
-    return { ...spoil, original, tests: held.map((test) => ({ ...test, end: test.endLine })), step };
+    return { ...spoil, text: spoiledLine(original.replace(/\r$/, ""), spoil.text), original, tests: held.map((test) => ({ ...test, end: test.endLine })), step };
   });
 }
 

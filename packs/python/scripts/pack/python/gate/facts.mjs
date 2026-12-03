@@ -33,7 +33,7 @@ export function factsOf(file) {
 export const gateOf = (file) => factsOf(file).gate;
 
 /** The tests a spec runs — its @test functions and plain test_… ones, those declared switched off (@test.skip / @test.fixme) left out, as the gate's test list does. */
-export const runTestsOf = (file) => factsOf(file).tests.filter((test) => !test.decorators.some((each) => /^test\.(skip|fixme)$/.test(each.name ?? "")));
+export const runTestsOf = (file) => factsOf(file).tests.filter((test) => test.collected !== false && !test.decorators.some((each) => /^test\.(skip|fixme)$/.test(each.name ?? "")));
 
 /** A test's title as its decorator spells it (the def's name for a plain test_…). */
 export function titleOf(test) {

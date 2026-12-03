@@ -15,7 +15,7 @@ import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
 import { gateRules, sourceTexts } from "./python/gate/index.mjs";
 import { addApp, apiTypes, draftSpec } from "./python/hooks.mjs";
-import { pythonCommand, readFacts } from "./python/reader.mjs";
+import { collectRulesOf, collectsFile, pythonCommand, readFacts } from "./python/reader.mjs";
 import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, standFind, typecheck } from "./python/run.mjs";
 
 const { listFiles } = await core("gate/context.mjs");
@@ -153,7 +153,8 @@ function moduleTagsOf(assignments) {
 function fileEntry(file, facts) {
   const { folder, helpers } = caseLinksOf(facts.assignments);
   const moduleTags = moduleTagsOf(facts.assignments);
-  const tests = facts.tests.map((test) => {
+  // Only what pytest collects (pyproject's python_functions / python_classes): an @test it never collects is the gate's finding, not a test.
+  const tests = facts.tests.filter((test) => test.collected !== false).map((test) => {
     // The kit's @test gives the title; a plain `def test_…` is listed by its name, as pytest runs it.
     const own = test.decorators.find((each) => /^test(?:\.(?:skip|fixme))?$/.test(each.name ?? ""));
     const titled = own ? (own.args[0] ?? own.kwargs.title) : undefined;
@@ -191,7 +192,8 @@ function fileEntry(file, facts) {
  */
 export function listTests({ files, sources } = {}) {
   const given = sources ? Object.keys(sources) : (files ?? listFiles(path.join(ROOT, "tests"), (file) => SPEC.test(file)));
-  const names = [...new Set(given.map(fromRoot))].filter((file) => SPEC.test(file)).sort();
+  const rules = collectRulesOf(ROOT);
+  const names = [...new Set(given.map(fromRoot))].filter((file) => SPEC.test(file) && collectsFile(file, rules)).sort();
   const textOf = (file) => sources?.[file] ?? sources?.[Object.keys(sources).find((name) => fromRoot(name) === file)] ?? fs.readFileSync(path.join(ROOT, file), "utf8");
   const texts = Object.fromEntries(names.map((file) => [file, textOf(file).replace(/\r\n?/g, "\n")]));
   // The whole list (the gate's) reads every source file with the gate's facts in the same call: its rules read them next.

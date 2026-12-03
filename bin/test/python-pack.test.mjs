@@ -147,3 +147,65 @@ test("each Python test's line is the one pytest reports, and its tags select as 
   assert.deepEqual(names(collect("--aqa-tags=@visual")), ["test_cart_look"]);
   assert.ok(collect("--aqa-exclude=@flaky|@smoke").every(([, , id]) => !/test_case_built_in_code|test_total_includes_delivery/.test(id)));
 });
+
+const UNCOLLECTED = `from src.fixtures.test import describe, test
+
+
+@test("Good one", tag="@regression")
+def test_good():
+    assert True, "Fine"
+
+
+@test("Totals add up", tag="@regression")
+def totals_add_up():
+    assert 1 == 2, "Totals"
+
+
+@describe("Orders — history")
+class OrderHistory:
+    @test("History lists the order", tag="@regression")
+    def test_history(self):
+        assert 1 == 2, "History"
+
+
+@test("Checks the stock", tag="@regression")
+def check_stock():
+    assert True, "Stock"
+`;
+
+test("the Python test list holds only what pytest collects: pyproject's python_functions / python_classes / python_files", { skip: NO_PYTHON, timeout: 600_000 }, (t) => {
+  const venv = pytestVenv(python);
+  if (!venv.python) return t.skip(venv.why);
+  const dir = pythonHome("kit-python-collected-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const spec = "tests/api/shop/orders/history/history_api_test.py";
+  fs.mkdirSync(path.join(dir, path.dirname(spec)), { recursive: true });
+  fs.writeFileSync(path.join(dir, spec), UNCOLLECTED);
+  const both = () => {
+    const listed = JSON.parse(listIn(dir)).files.flatMap(({ file, tests }) => tests.map(({ line }) => `${file}:${line}`)).sort();
+    const done = spawnSync(venv.python, ["-c", COLLECT], { cwd: dir, encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    const line = done.stdout.split("\n").find((each) => each.startsWith("@@LOCATIONS@@"));
+    assert.ok(line, `${done.stdout}\n${done.stderr}`);
+    const collected = [...new Set(JSON.parse(line.slice("@@LOCATIONS@@".length)).items.map(([file, at]) => `${file}:${at}`))].sort();
+    return { listed, collected };
+  };
+  // The pack's settings (test_ / Test): totals_add_up, OrderHistory and check_stock are never collected — nor listed.
+  const pack = both();
+  assert.deepEqual(pack.listed, [`${spec}:4`]);
+  assert.deepEqual(pack.listed, pack.collected);
+  // The home's own settings: check_ functions count too; a spec off python_files lists nothing.
+  const settings = path.join(dir, "pyproject.toml");
+  fs.writeFileSync(settings, fs.readFileSync(settings, "utf8").replace('python_functions = ["test_"]', 'python_functions = ["test_", "check_*"]'));
+  const own = both();
+  assert.deepEqual(own.listed, [`${spec}:21`, `${spec}:4`]);
+  assert.deepEqual(own.listed, own.collected);
+  fs.writeFileSync(settings, fs.readFileSync(settings, "utf8").replace('python_files = ["*_test.py"]', 'python_files = ["*_check.py"]'));
+  assert.deepEqual(JSON.parse(listIn(dir)).files, []);
+});
+
+test("the shared project map names no language's syntax: a quarantine comment and a screenshot check in neutral words", () => {
+  const map = fs.readFileSync(path.join(KIT, "specs", "project-map.md"), "utf8");
+  const rows = map.split(/\r?\n/).filter((line) => /^\| `@(wip|flaky|visual)` \|/.test(line));
+  assert.equal(rows.length, 3);
+  for (const row of rows) assert.doesNotMatch(row, /\/\/ |# (wip|flaky):|toHaveScreenshot|expect_screenshot/, row);
+});

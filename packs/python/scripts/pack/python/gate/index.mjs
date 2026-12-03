@@ -6,7 +6,8 @@
  *   patterns.mjs  one-line rules: what specs, Page Objects, clients and all test code may not do; no state at a
  *                 module's top level that its tests share
  *   layout.mjs    where support code lives: one home per kind, an app's code under it, its own fixtures, app boundaries
- *   specs.mjs     a tag anywhere in a spec, quarantine reasons, locks, hooks, mocks, case links, a skeleton left
+ *   specs.mjs     a tag anywhere in a spec, quarantine reasons, locks, hooks, mocks, case links, a skeleton left,
+ *                 an @test pytest never collects
  *   support.mjs   the fixture chain, each app's conftest, roles from the map, a sweep for every disposable fixture,
  *                 baseline periods
  *   models.mjs    Page Objects and components: size, state, second names, unused members, siblings repeating their base
@@ -42,7 +43,8 @@ export const PARITY = {
     "adviseCodeWeight", "adviseReadability", "adviseStructure", "adviseTunedFiles",
   ],
   // pytest sees an app's fixtures only through tests/<layer>/<app>/conftest.py: TypeScript imports them in the spec.
-  pythonOnly: ["checkAppConftests"],
+  // pytest collects only the names pyproject.toml says (python_functions, python_classes): TypeScript has no such names.
+  pythonOnly: ["checkAppConftests", "checkCollected"],
   // Ported, but no shared case can run in both packs: the finding names a file or setting only one language has.
   pythonFormOnly: { adviseTunedFiles: "tsconfig.json and playwright.config.ts are pyproject.toml here: the fix names another file and other settings" },
 };

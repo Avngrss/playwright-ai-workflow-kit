@@ -957,6 +957,52 @@
           ]
         }
       }
+    },
+    {
+      "rule": "checkCollected",
+      "name": "Python: an @test whose function or class name pytest never collects",
+      "expect": [
+        { "level": "fail", "file": "tests/api/shop/orders/cart/cart_api_test.py", "message": "@test on totals_add_up (line 5) — pytest never collects it, its name is off python_functions (test_): rename it test_totals_add_up" },
+        { "level": "fail", "file": "tests/api/shop/orders/cart/cart_api_test.py", "message": "class CartHistory (line 10) holds @test functions pytest never collects, its name is off python_classes (Test): rename it TestCartHistory" }
+      ],
+      "bad": {
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import describe, test",
+            "",
+            "",
+            "@test(\"Totals add up\", tag=\"@regression\")",
+            "def totals_add_up(carts):",
+            "    assert carts.total() == 3, \"The total\"",
+            "",
+            "",
+            "@describe(\"Cart history\")",
+            "class CartHistory:",
+            "    @test(\"History lists the order\", tag=\"@regression\")",
+            "    def test_history(self, carts):",
+            "        assert carts.history(), \"The history\""
+          ]
+        }
+      },
+      "good": {
+        "python": {
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import describe, test",
+            "",
+            "",
+            "@test(\"Totals add up\", tag=\"@regression\")",
+            "def test_totals_add_up(carts):",
+            "    assert carts.total() == 3, \"The total\"",
+            "",
+            "",
+            "@describe(\"Cart history\")",
+            "class TestCartHistory:",
+            "    @test(\"History lists the order\", tag=\"@regression\")",
+            "    def test_history(self, carts):",
+            "        assert carts.history(), \"The history\""
+          ]
+        }
+      }
     }
   ]
 }
