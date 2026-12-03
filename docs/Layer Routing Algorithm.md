@@ -4,6 +4,16 @@ A layer routing algorithm for the tests an agent writes. In this kit it is **swi
 
 The examples with an order, a payment and a discount are neutral. They hold the formula and do not describe a product. A real manual case is worked through in §18.
 
+The code is TypeScript; the rules are the same in Python, where the names are snake_case and a check is an `assert` or `expect` in a `with step()` block (§8 shows one test in both):
+
+| TypeScript | Python |
+|---|---|
+| `answerTo(path, () => page.act(), { has, check, sent, query, status })`, `answersTo` | `answer_to(path, lambda: page.act(), has=…, check=…, sent=…, query=…, status=…)`, `answers_to` |
+| `answerOf`, `answerPath`, `whenAnswered`, `captureRequests`, `toastWith`, `shownPaidSummary` | `answer_of`, `answer_path`, `when_answered`, `capture_requests`, `toast_with`, `shown_paid_summary` |
+| `await test.step("…", async () => { … })` | `with step("…"):` |
+| `expect(saved.status, saved.says).toBe(200)` · `expect(x, "name").toEqual(y)` | `assert saved.status == 200, saved.says` · `assert x == y, "name"` |
+| `src/fixtures/pages.fixture.ts`, `src/setup/request-capture.ts`, `*.ui.spec.ts` | `src/fixtures/pages.py`, `src/setup/request_capture.py`, `*_ui_test.py` |
+
 ## 1. What this solves
 
 A manual case is almost always written as behaviour on the screen: a person clicked "Pay" and saw that the order is paid. In automation such a step has two different goals, and they need different tools:
@@ -111,7 +121,7 @@ The truth comes in four kinds:
 
 A rule that only retells the answer ("the list has rows") proves nothing. Where the rule comes from and how strongly it proves is the plan's `- Rules:` line — `` `totalsAddUp` (consistency) — PRD §Reports `` (the case, the PRD, a document); a rule nobody wrote down is a guess. How strongly, weakest first: `display` (the screen against the answer) · `structure` (fields present, one row each) · `consistency` (parts add up inside one answer) · `invariant` (a relation between two answers) · `exact` (a value known before the run: the case's data, a kept item's facts, a baseline period, an outside source). A route's fields, status, `read` or `until` fields are `exact`; an undeclared `check:` counts `consistency` and `qa:gate` fails it in a block being written; a scenario is as strong as its weakest check, a case as its weakest scenario (`suite:coverage` `proof`, the confirm's and the coverage table's Proof column). Stand figures people decide on want `exact`: a baseline period (`agents/rules/data-and-fixtures.md` §A baseline period). The rule's oracle (another endpoint, a source system) is read by a fixture or the app's helper, not by a spec step.
 
-**Reflection.** A message appeared, the button became disabled, the summary shows the same status and amount. The proof is a block's reader or the message's exact text. The expectation is built from the case data (`shownPaidSummary(order)`), the same object the body was matched against. The spec does not format money and dates and does not pull out `(await answer).status` — `scripts/pack/ts/gate/reading.mjs` already forbids that, and the new algorithm does not weaken it.
+**Reflection.** A message appeared, the button became disabled, the summary shows the same status and amount. The proof is a block's reader or the message's exact text. The expectation is built from the case data (`shownPaidSummary(order)`), the same object the body was matched against. The spec does not format money and dates and does not pull out `(await answer).status` — the language pack's `gate/reading.mjs` (`scripts/pack/ts/` or `scripts/pack/python/`) already forbids that, and the new algorithm does not weaken it.
 
 Fields that are not in the case data, because only the server issued them (a new id, an assigned courier), are passed to the display helper whole, as the second argument: `shownSummary(order, paid)`. Picking the field stays in `src/assertions/<app>/`. The spec does not become a parser.
 
@@ -259,6 +269,17 @@ test(
 );
 ```
 
+The same test in Python:
+
+```python
+@test("TC-401 · Customer pays for the order and sees it as paid", tag=["@regression"], annotation=tms(401))
+def test_customer_pays_for_the_order(self, page, order, orders_page, answer_to):
+    with step("Pay for the order and verify it is paid"):
+        answer_to(pay_of(order.id), lambda: orders_page.pay(), has={"status": "Paid", "charged": order.total})
+        assert orders_page.summary.read() == shown_paid_summary(order), "Order summary"
+        expect(toast_with(page, "Payment successful"), 'Message "Payment successful"').to_be_visible()
+```
+
 `answerTo` checks the browser's answer the way an API test's step checks what `answerOf` read of a client's answer: the status (and `status:`), the schema of the fields the tests read (from the client's `answerPath`), `has:` / `check:` / `sent:` / `query:`; a miss names the request and starts with the words "The server's answer to the action —" (or "The request the action sent —"), by which the report sets the cause. The spec does not parse `response.json()` itself.
 
 The Page Object in this gesture only clicks. `whenAnswered` inside a Page Object stays for opening a page, when the screen has nothing to show that the data arrived and the case does not take those fields as its truth.
@@ -326,13 +347,13 @@ The plan (`checkOwners`, `checkPlanRoutes`, parsed by `parseRoute` in `plans.mjs
 
 The test. The gate checks the structure, not the meaning of the fields. It does not read the helpers' sources and does not look for the name `status` in the body of `shownSummary`: nested objects, a shared helper, an alias and a rename give false failures, and refactoring turns into fixing the gate.
 
-- One scenario — one hand-written test (`repeats.mjs`): the key is the app, the case id and `S<n>` from the title. The part of the title after ` — ` does not make a second test legal. Not counted as a second test: rows of one file built by a loop (the title holds `${`); the same test in another Playwright project (a browser, a shard); a repeated run; a screenshot in a separate `<feature>-visual.ui.spec.ts` with `@visual`. A case in two features is an error.
+- One scenario — one hand-written test (`repeats.mjs`): the key is the app, the case id and `S<n>` from the title. The part of the title after ` — ` does not make a second test legal. Not counted as a second test: rows of one file built by a loop (the title is built in code: `${…}` / an f-string); the same test in another Playwright project (a browser, a shard); a repeated run; a screenshot in a separate `<feature>-visual.ui.spec.ts` / `<feature>_visual_ui_test.py` with `@visual`. A case in two features is an error.
 - The file's folder matches `Level`.
 - `intercept`: the test has `answerTo` / `answersTo`; `check:`, `sent:`, `query:` and a status other than `200` from `Route` are passed in it (`{ check | sent | query | status }`).
 - `no-request` and `screen-only` (all of the scenario's routes): the test has neither `answerTo` nor `whenAnswered`.
 - Client reads (`answerOf(<client>.<call>(…))`, or the older `expectJson`) in check steps — no more than the `read`s in the routes; `Setup:` and `Cleanup:` do not count. A `Setup:` step that reads (`answerOf` on a call), registers nothing for cleanup, and whose result is then expected, is a check under another name.
 - `shown…(answer)`, where the answer is the result of `answerTo`, without a `check:` route — the screen compared with the answer where the case knew the values: the expectation is built from the case data (`shown…(case data, answer)` for server fields).
-- The screen kind is checked in each step with a route: `value` — `toEqual` / `toMatchObject` / `toContainEqual` with a call of `shown…`, or a named check; `text` — `toHaveText` / `toContainText` / `toHaveValue` (a field's text) / `toHaveURL`, `expect(toastWith(…)).toBeVisible()` or a named check (an app's rule the step expects); `state` — `toBeDisabled`, `toBeEnabled`, `toBeHidden`, `toHaveCount`, `toHaveAttribute` and the like; `visible` — `toBeVisible`. One check for all the steps does not count.
+- The screen kind is checked in each step with a route: `value` — `toEqual` / `toMatchObject` / `toContainEqual` with a call of `shown…`, or a named check; `text` — `toHaveText` / `toContainText` / `toHaveValue` (a field's text) / `toHaveURL`, `expect(toastWith(…)).toBeVisible()` or a named check (an app's rule the step expects); `state` — `toBeDisabled`, `toBeEnabled`, `toBeHidden`, `toHaveCount`, `toHaveAttribute` and the like; `visible` — `toBeVisible`. Python: `value` — `assert <reader> == shown_…(…)`; the others the same matchers in snake_case (`to_have_text`, `to_be_disabled`, `to_be_visible`), `state` also `assert … is True` or `assert len(…)`. One check for all the steps does not count.
 - `api`: the `check:` rule is called on the answer; a status other than `200` is checked.
 - A case is written whole (`cases.mjs`): a written case has a test for every ready scenario; a test does not link a case the plan keeps in *Not now* (except "Covered by …"); a `Blocked` line without a `· searched:` tail is a warning.
 - A mock does not stand in for a mutation's truth: `mocked` shows a state the stand cannot honestly be brought to, and is never the answer of the action under check (`data-and-fixtures.md`).
@@ -400,19 +421,19 @@ Next to this idea there was an adoption checklist. Only what matched the kit's d
 |---|---|
 | `agents/rules/plans.md` §Layers, §Routes, §A case is written whole or not at all | The scenario's owner and its reason, the `Route` line, a whole case; `Needs` and layer pairs are not written |
 | `agents/rules/specs.md`, `code.md`, `ui.md`, `api.md` | One manual case — one test per scenario (`TC-101 · S2 · …`, without ` — `); the gesture's answer — `answerTo` in the spec; the Page Object does not listen to it; answer paths and schemas — in the client |
-| `src/fixtures/pages.fixture.ts` | The `answerTo` / `answersTo` fixtures: the action, the answer, the checks `has` / `check` / `sent` / `query` / `status` |
-| `src/assertions/shared/http.ts` | `answerPath` (method, path, answer schema), `answerOf` reading the browser's answer or the client's, for the step's own `expect` (the older `expectAnswer` / `expectJson` kept for older tests) |
-| `src/setup/request-capture.ts` | `answersOf` — the listener behind `answerTo`; `whenAnswered` — the Page Object's wait for its own screen; `captureRequests` — "the request did not go out" |
-| `src/reporting/failure-cause.ts` | The causes "request did not match" (the frontend sent the wrong thing) and "answer did not match" (the server answered the wrong thing) |
+| `src/fixtures/pages.fixture.ts` (`pages.py`) | The `answerTo` / `answersTo` fixtures: the action, the answer, the checks `has` / `check` / `sent` / `query` / `status` |
+| `src/assertions/shared/http.ts` (`http.py`) | `answerPath` (method, path, answer schema), `answerOf` reading the browser's answer or the client's, for the step's own `expect` (the older `expectAnswer` / `expectJson` kept for older tests) |
+| `src/setup/request-capture.ts` (`request_capture.py`) | `answersOf` — the listener behind `answerTo`; `whenAnswered` — the Page Object's wait for its own screen; `captureRequests` — "the request did not go out" |
+| `src/reporting/failure-cause.ts` (`failure_cause.py`) | The causes "request did not match" (the frontend sent the wrong thing) and "answer did not match" (the server answered the wrong thing) |
 | `scripts/gate/plans.mjs` | `parseRoute`, `ownersOfRoute`, `scenarioOf`; a plan written before routing is read with its `Needs` |
-| `scripts/gate/routes.mjs` | The rules of §9 for the plan and the test's owner (the test list); the test's body against its routes in `scripts/pack/ts/gate/routes.mjs`; what was written before routing — a warning |
+| `scripts/gate/routes.mjs` | The rules of §9 for the plan and the test's owner (the test list); the test's body against its routes in the language pack's `gate/routes.mjs` (`scripts/pack/ts/`, `scripts/pack/python/`); what was written before routing — a warning |
 | `scripts/gate/cases.mjs` | A case is closed by the tests of all its ready scenarios; a link to a case from *Not now*; the `searched:` tail of `Blocked` |
 | `scripts/gate/repeats.mjs` | `checkCaseTwice`: the key is the app, the id and the scenario; the ` — ` suffix splits nothing |
 | `scripts/agent/suite-coverage.mjs` | `automated` — every scenario has one test in its owner's folder; two tests of a scenario or a plan without `Route` — `to rework`; another owner's folder, a missing scenario, a link from *Not now* — `inconsistent` |
 | `scripts/agent/plan-block.mjs`, `plan-draft.mjs` | A plan block in the template's shape with `Route:` lines (per step), from an empty call or from a saved TMS case or bug |
 | `scripts/agent/spec-draft.mjs` | A test skeleton from a filled block: steps with the route and `expect` in comments; the gate fails a skeleton left as it is |
 | `agents/skills/*`, `agents/commands/*` | Point to the rules and this document, never copy the grammar |
-| The smoke `tests/smoke/sign-in.smoke.spec.ts` | Not touched: it is the sign-in template, not a case with a `Route` |
+| The smoke `tests/smoke/sign-in.smoke.spec.ts` (`sign_in_smoke_test.py`) | Not touched: it is the sign-in template, not a case with a `Route` |
 
 ## 15. How to carry it to another project
 
