@@ -137,3 +137,6 @@ answer_to
 
 <!-- pack:case-links-call -->
 `case_links(<folder>)`
+
+<!-- pack:guessed-container -->
+`locator("div").last`

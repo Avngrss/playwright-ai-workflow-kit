@@ -152,6 +152,21 @@ const PATTERN_RULES = [
   },
 ];
 
+/** The file groups of a one-line rule → the group of `npm run qa:rules` its line is in, and who "it" is there. */
+const SAID_GROUP = { specs: ["spec", "a spec"], api: ["spec", "a spec"], ui: ["spec", "a spec"], e2e: ["spec", "a spec"], smoke: ["spec", "a spec"], uiModels: ["page-object", "a Page Object or client"], clients: ["page-object", "a Page Object or client"], testCode: ["code", "test code"] };
+
+/**
+ * What the one-line rules refuse, for `npm run qa:rules` (scripts/gate/said.mjs) — each rule's own message split at
+ * its first " — " into what it refuses and how it wants it, one line per group of `npm run qa:rules` it is in.
+ */
+export function patternRulesSaid() {
+  return PATTERN_RULES.flatMap((rule) => {
+    const [what, ...how] = rule.says.split(" — ");
+    const groups = [...new Map(rule.in.map((name) => SAID_GROUP[name]).filter(Boolean).map(([group, holder]) => [group, holder]))];
+    return groups.map(([group, holder]) => ({ group, what: `${/^(a|an|the) /.test(what) ? "" : `${holder} that `}${what}${rule.warn ? " (warning)" : ""}`, how: how.join(" — ") || "(see the message)" }));
+  });
+}
+
 function checkPatterns(files, report) {
   for (const rule of PATTERN_RULES) {
     const targets = new Set(rule.in.flatMap((group) => files[group]));

@@ -106,8 +106,13 @@ another wait as `Needs <owner>`, and the confirm offers to drop the limit. The a
 - before it calls a case blocked, searches three ways: the rule (the run's sources, the API docs, this
   repository's docs, the feature's tickets), the data (every account and tenant, `npm run stand:find`) and
   a way to make it. A `Blocked` line ends with where it searched (`· searched: …`);
-- writes each case block with `npm run plan:block` — empty, or drafted from a saved TMS case or confirmed
-  bug — and fills it from the live check;
+- holds every case to the map's `## Regression scope` (the suite keeps a risk, not a case list): a case outside
+  it stays manual, as *Not now* "not regression: …"; reads the map's `## Stand quirks` into the cases it touches;
+- starts a new plan with `npm run plan:block -- <plan> --new` (the template's sections, targets and roles from
+  the map) and writes each case block with `npm run plan:block` — empty, or drafted from a saved TMS case or
+  confirmed bug — and fills it from the live check;
+- moves a block to *Not now* with `npm run plan:not-now` (the blocks after it renumbered) and adds a change-log
+  or a manual case correction line with `npm run plan:log`;
 - gives each case a status (`ready to implement now`, `blocked`, `postponed`, `cannot be automated`) and a
   reason;
 - proposes at most one case as the feature's `@smoke` test, and decides browsers, phone and screenshots
@@ -119,13 +124,17 @@ The plan ends with a confirm in the chat, printed from the plan by `npm run plan
 and what it checks), **Will be changed or removed** (on a refresh) and **Not now**, with the reason for
 each case (§5). Then it asks "Write these <n> now?": **Yes, write them** · **Drop the limit and write
 <k> more** · **Add them to <feature> instead** · **Let me adjust the plan first** (the middle two appear
-only when they apply). Nothing is written before you answer.
+only when they apply). Nothing is written before you answer. Before the confirm, `npm run case:texts -- <app>
+--repo <product repo>` looks for each quoted text of the cases in the product's source: a text found nowhere is a
+"case outdated" row.
 
 ### Implement: `/implement`
 
 After **Yes, write them**, the same run goes on by itself: the tests, then verification. Use
 `/implement <plan>` to implement an existing plan later, for example in a new chat.
 
+- **The gate's rules first:** `npm run qa:rules -- spec` (`page-object`, `code`) prints what `qa:gate` refuses
+  and how it wants it, one line each.
 - **Every test starts as `npm run spec:draft -- <plan> <#>`**: its title, tags, case link and role, and
   one step per plan step holding the step's route and expectation as comments. The agent replaces the
   comments with code; the gate fails a test that still holds them.

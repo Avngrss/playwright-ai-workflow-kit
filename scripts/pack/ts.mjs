@@ -12,6 +12,7 @@ import { listFiles } from "../gate/context.mjs";
 import { CASE_PREFIX, planOf, scenarioOf } from "../gate/plans.mjs";
 import { collectFiles, PER_APP_KINDS } from "./ts/files.mjs";
 import { gateRules } from "./ts/gate/index.mjs";
+import { rulesSaid } from "./ts/gate/said.mjs";
 import { blankTexts, CHECK_CALL } from "./ts/gate/reading.mjs";
 import { closeOf, isVisualCheckpoint, locksOf, roleAt, tagsOf, testsOf } from "./ts/reader.mjs";
 import { addApp, apiTypes, draftSpec } from "./ts/hooks.mjs";
@@ -240,6 +241,7 @@ export default {
   listTests,
   printRunnerList,
   gateRules,
+  rulesSaid,
   helpRows,
   // Runs (ts/run.mjs): a selection said to Playwright, its list of the last failures, the browsers, tsc, the data sweep, stand:find.
   argsOf,

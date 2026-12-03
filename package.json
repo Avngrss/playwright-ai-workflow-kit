@@ -43,6 +43,9 @@
     "verify": "node scripts/agent/verify.mjs",
     "plan:block": "node scripts/agent/plan-block.mjs",
     "plan:confirm": "node scripts/agent/plan-confirm.mjs",
+    "plan:not-now": "node scripts/agent/plan-tools.mjs not-now",
+    "plan:log": "node scripts/agent/plan-tools.mjs log",
+    "case:texts": "node scripts/agent/case-texts.mjs",
     "spec:draft": "node scripts/agent/spec-draft.mjs",
     "stand:find": "node scripts/agent/stand-find.mjs",
     "env:prepare": "node scripts/agent/prepare-env.mjs",
@@ -58,6 +61,7 @@
     "browsers:install": "node scripts/pack/cli.mjs browsers",
     "typecheck": "node scripts/pack/cli.mjs typecheck",
     "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",
+    "qa:rules": "node scripts/gate/check.mjs --rules",
     "allure:report": "allure generate reports/allure/results --output reports/allure/html",
     "allure:open": "allure open reports/allure/results"
   },

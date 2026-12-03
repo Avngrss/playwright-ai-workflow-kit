@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn } from "./context.mjs";
+import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn, uncommitted } from "./context.mjs";
 import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
+import { registered } from "./specs.mjs";
 
 /**
  * A manual case is automated whole or not at all (the plan skill, "Whole case"): no test links a case
@@ -455,11 +456,90 @@ function checkRuleProofs(_files, report) {
   }
 }
 
+/**
+ * A lock the plan gives its cases — `- Locks: <lock> — <the shared state> — cases #1, #3` (several joined by " · ",
+ * `every case` for all) — is declared on their tests, the test's own or its describe's (`tests[].locks` of the test
+ * list), before any run: a test changing that state without it runs beside the others and breaks them a round later.
+ * A block's tests are those linking its case and scenario — a block without a case, the test of its title. Only the
+ * blocks being written; a lock the map does not register is checkLocks' finding, not this one.
+ */
+function checkPlannedLocks(_files, report, { testList }) {
+  const writing = plansInProgress().filter(({ touched }) => touched.length);
+  if (!writing.length) return;
+  const known = new Set(registered("Shared state (test locks)"));
+  const testsOf = new Map();
+  const add = (key, test) => testsOf.set(key, [...(testsOf.get(key) ?? []), test]);
+  for (const { path: spec, parts, tests } of specsIn(testList, "api", "ui", "e2e")) {
+    for (const test of tests) {
+      const entry = { spec, title: test.title, scenario: test.scenario ?? "", locks: test.locks ?? [] };
+      for (const id of caseIdsOf(test)) add(`${parts[1]}|${id}`, entry);
+      add(`${parts[1]}|title|${test.title}`, entry);
+    }
+  }
+  for (const { plan, app, file, cases, touched } of writing) {
+    const ready = cases.filter(({ status }) => /^ready/i.test(status));
+    const wanted = new Map();
+    for (const [, line] of read(file).replace(/\r\n/g, "\n").matchAll(/^- Locks:\s*(.+)$/gm)) {
+      for (const part of line.split(/\s+·\s+/)) {
+        const lock = /^`?([a-z0-9]+(?:-[a-z0-9]+)*)`?/.exec(part.trim())?.[1];
+        if (!lock || !known.has(lock)) continue;
+        const numbers = new Set();
+        if (/every case/i.test(part)) for (const block of ready) numbers.add(Number(block.number));
+        for (const [, from, to] of part.matchAll(/#(\d+)(?:\s*[–-]\s*#?(\d+))?/g)) {
+          for (let n = Number(from); n <= Number(to ?? from); n += 1) numbers.add(n);
+        }
+        for (const n of numbers) wanted.set(n, [...(wanted.get(n) ?? []), lock]);
+      }
+    }
+    const touchedNow = new Set(touched.map(keyOf));
+    for (const block of ready.filter((entry) => touchedNow.has(keyOf(entry)))) {
+      const tests = block.ids.length
+        ? block.ids.flatMap((id) => (testsOf.get(`${app}|${id}`) ?? []).filter(({ scenario }) => scenario === block.scenario))
+        : (testsOf.get(`${app}|title|${block.title}`) ?? []);
+      for (const lock of wanted.get(Number(block.number)) ?? []) {
+        for (const test of new Set(tests)) {
+          if (test.locks.includes(lock)) continue;
+          report.fail(
+            test.spec,
+            `"${test.title}" — ${plan} gives its case the lock "${lock}" (- Locks:), and the test does not declare it — declare it on the test or its describe before the first run (specs.md §Isolation and shared state)`,
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
+ * One walk of the stand serves the plan and the code (live-app.md §The screen map): a plan being typed now (changed
+ * in the working tree, not committed) with a new UI or E2E block ready to implement keeps what its walk saw in
+ * state/screen-map/<app>.md — an entry seen on or after the plan's newest change-log day. Without it implement walks
+ * the same screens again. Only for the writer's own working tree: state/ is git-ignored, CI and another machine have
+ * no map, and a committed plan is never judged.
+ */
+function checkScreenMap(_files, report) {
+  const typing = uncommitted("specs")?.changed;
+  if (!typing?.size) return;
+  for (const { plan, file, app, fresh, newestChange } of plansInProgress()) {
+    if (!typing.has(file)) continue;
+    const onScreen = fresh.filter(({ level, status }) => (level === "UI" || level === "E2E") && /^ready/i.test(status ?? ""));
+    if (!onScreen.length) continue;
+    const map = at("state", "screen-map", `${app}.md`);
+    const seen = fs.existsSync(map) ? [...read(map).matchAll(/— seen (\d{4}-\d{2}-\d{2})\b/g)].map(([, date]) => date).sort().at(-1) : null;
+    if (seen && (!newestChange || seen >= newestChange)) continue;
+    report.fail(
+      at(...plan.split("/")),
+      `${onScreen.length} new UI/E2E block(s) planned, but ${seen ? `state/screen-map/${app}.md was last written ${seen}, before this plan's change of ${newestChange}` : `state/screen-map/${app}.md is missing`} — the plan's live walk writes each screen its cases touch there (locators, test ids, the requests its routes read: live-app.md §The screen map), and implement takes them from it instead of walking again`,
+    );
+  }
+}
+
 export const caseRules = [
+  checkPlannedLocks,
   checkWholeCases,
   checkBrowsersPhoneScreens,
   checkBlockedSearched,
   checkPlanPlaceholders,
+  checkScreenMap,
   checkDraftedFromSource,
   checkAnswerSteps,
   checkExampleCorrections,

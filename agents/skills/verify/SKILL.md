@@ -251,8 +251,11 @@ collision is the usual one for API), or quarantine exactly as it says, noted in 
 ### 8.8 Finish
 
 1. Remove the scratch made while diagnosing (probe specs, scripts, dumps); say what was removed.
-2. A behaviour or data change the fix made → the plan's case and a `## Change log` line.
-3. The command again on the healed tests (§2 "A fix after it"), then §6.2 **Light**.
+2. A behaviour or data change the fix made → the plan's case and a `## Change log` line (`npm run plan:log`).
+3. **A stand quirk met on the way** (a list kept from an earlier load, a choice stored once a session, a layout at a
+   narrow width) → one line in the map's `## Stand quirks` at once — what, where, how the tests deal with it — and
+   the helper dealing with it says so in its comment: the next plan reads it, never a red run again.
+4. The command again on the healed tests (§2 "A fix after it"), then §6.2 **Light**.
 
 ### 8.9 When it keeps coming back — harden
 

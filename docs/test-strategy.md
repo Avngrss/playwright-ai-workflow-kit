@@ -114,9 +114,10 @@ src/                                           support code — clients, Page Ob
 src/data/sweeps.ts                             the marker sweep: what no undo journal knows
 src/data/datasets/<app>/<feature>.baseline.ts  a baseline period: a closed period's figures signed off by a person — the exact check of stand figures
 scripts/run-tests.mjs, auth.mjs                     running the tests (test:*, test:failed); the accounts (auth:check, auth:sign-in)
-scripts/gate/                                       the gate (qa:gate): check.mjs and its rules by topic
+scripts/gate/                                       the gate (qa:gate, qa:rules): check.mjs and its rules by topic
 scripts/agent/                                      what the kit's skills run: verify, plan:block, spec:draft, stand:find,
-                                                    api:types, suite:coverage, env:prepare, app:add
+                                                    plan:not-now, plan:log, case:texts, api:types, suite:coverage,
+                                                    env:prepare, app:add
 ```
 
 File names above are TypeScript's; Python keeps the folders and changes the names:

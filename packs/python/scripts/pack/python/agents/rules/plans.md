@@ -15,3 +15,6 @@ the bound client, `answer_of` + `assert … , answer.says` in the step
 
 <!-- pack:rule-name-example -->
 `totals_add_up`
+
+<!-- pack:group-spec-file -->
+`tests/<layer>/<app>/<area>/<feature>/<feature_snake>_<group>_<layer>_test.py`

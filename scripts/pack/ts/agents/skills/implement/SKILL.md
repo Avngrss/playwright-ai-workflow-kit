@@ -134,3 +134,6 @@ answerTo
 
 <!-- pack:case-links-call -->
 `caseLinks(<folder>)`
+
+<!-- pack:guessed-container -->
+`locator("div").last()`

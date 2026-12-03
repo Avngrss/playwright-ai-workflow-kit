@@ -67,6 +67,7 @@ the spec. verify reads a spoil whose test has no row and whose spec is named her
 | `layout.specSuffix(layer)` · `layout.smokeFile` | checks a spec's file name and the one smoke file |
 | `layout.isSpec(file)` · `layout.nameOf(stem)` · `layout.stemOf(fileName, layer)` | tells a spec file (verify's arguments, the repeats rule); a file name's feature or journey as its folders spell it — `nameOf` the part before the suffix, `stemOf` the whole file name (the journey plan, `planOf`) |
 | `gateRules` | runs them after its own rules. They read the source, for example a test's body against its routes |
+| `rulesSaid` | `npm run qa:rules -- <group>` prints them after core's: `{ <rule's function name>: [{ group, what, how }] }`, one line per finding a rule of `gateRules` gives (groups: `scripts/gate/said.mjs` `RULE_GROUPS`); `bin/test/rules-said.test.mjs` holds every rule to a line |
 | `sourceDirs` | names the folders of the pack's source (`tests`, `src`) |
 
 `ctx.routedTests()` returns each listed test of a routed ready scenario, matched by core: `{ spec, file, layer, owner,
