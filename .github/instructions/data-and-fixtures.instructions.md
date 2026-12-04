@@ -195,8 +195,11 @@ Then take the first source that fits:
   was hit (the handler counts its calls, checked after the action).
 - **A mocked failure looks like the real one**: a server error is a 500 (or the status the case names), never
   a 503 (the client may retry it); a lost connection is `route.abort()`, never `context.set_offline` or
-  throttling (the page may queue the save). A "saving…" state holds the real request until its check is done,
-  then releases it; a request still held when the test ends is aborted, never released.
+  throttling (the page may queue the save). The one exception: a case about the page's own offline state (one
+  page-level message instead of an error per section) — `context.set_offline(True)`, only after the page's code is
+  loaded (a page never opened hangs offline); still never offline to fail a save. A "saving…" state holds the real
+  request until its check is done, then releases it; a request still held when the test ends is aborted, never
+  released.
 - One source per case; needing two means two concerns — split the case or say why. One named exception
   needs no reason: real data with one load failed on purpose, then Retry, then the real rows shown.
 

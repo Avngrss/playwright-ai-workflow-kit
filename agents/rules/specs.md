@@ -58,7 +58,7 @@ alwaysApply: false
 ## Switched off or failing on purpose
 
 {{pack:switched-off}}
-- A bug confirmed by hand is a row of `specs/known-bugs.md`, never {{pack:expected-failure}} (`plans.md` §Known bugs).
+- A known bug — filed, not filed or a question (the verify skill §8.3) — is a row of `specs/known-bugs.md`, never {{pack:expected-failure}} (`plans.md` §Known bugs).
 
 ## Isolation and shared state
 

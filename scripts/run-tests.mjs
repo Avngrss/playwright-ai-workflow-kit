@@ -2,12 +2,15 @@
  * Runs the tests — every npm test script comes here, and the language pack runs them (scripts/pack/contracts.md
  * §Runs): this file says what to run, the pack how. Before a run, the last run's Allure results are cleared and
  * the browser the pack's runner needs is installed when missing; after it, the
- * tests it failed for the stand alone run again, one at a time (withStandSecondPass).
+ * red tests a second try can tell apart run again, one at a time (withStandSecondPass).
  *
  *   npm test                                          api, ui and e2e of every app (each app's smoke first)
  *   npm run test:api | test:ui | test:e2e             one layer of every app
  *   npm run test:smoke                                every app's smoke: the sign-in check and each feature's @smoke test
- *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app
+ *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app. test:regression first looks
+ *                                                     at each app's product (lookAtProduct): its merges since the last green run,
+ *                                                     kept in reports/product-since.json; a full one, green, becomes the apps'
+ *                                                     last green run (state/last-green.json)
  *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
@@ -70,20 +73,29 @@ function clearAllureResults() {
   if (count) console.log(`Cleared the last run's Allure results (${count} item(s))`);
 }
 
-// The stand's second pass: a test the run failed for the stand alone — no answer, out of time — runs
-// again at the end, alone (one worker, no retry, its own output folders, so the first pass's traces and
-// report stay), in the project it failed in only (a UI test is not sent to Firefox, WebKit and the phone
-// too). Passed now → "the stand was slow" in the run's summary, not red; failed again → red, as the
-// first pass said. Never the sign-in smoke: a dead stand stops the run on purpose. Which causes are the
-// stand's alone is core's list (scripts/report/causes.json `secondPass`) — the pack's summary reads the
-// same; AQA_RUNNER tells its first pass a second one follows, AQA_SECOND_PASS that this is the second.
+// The second pass: every red test whose failure a second try can tell apart — the stand's (no answer, out of time)
+// and the checks' (an element, a check, an answer, a request) — runs again at the end, alone (one worker, no retry,
+// its own output folders, so the first pass's traces and report stay), in the project it failed in only. Passed now →
+// not red: "the stand was slow" for the stand's causes, "unstable — passed alone" for the others, and it leaves the
+// list of the last run's failures; failed again → red, "failed twice". Never the sign-in smoke (a dead stand stops the
+// run on purpose), never a cause a second try only repeats. The causes are core's (scripts/report/causes.json
+// `secondPass`), at most `secondPassMax` tests — the first ones; past that many a second pass tells little, and the
+// pack's summary says so of the rest. AQA_RUNNER tells the first pass a second one follows, AQA_SECOND_PASS that this is it.
 const STARTED = Date.now();
 const fromRoot = (file) => path.relative(ROOT, path.resolve(ROOT, file)).split(path.sep).join("/");
+const vocabularyOf = (root) => JSON.parse(fs.readFileSync(path.join(root, "scripts", "report", "causes.json"), "utf8"));
 
-/** The causes a failure may be the stand's alone — scripts/report/causes.json `secondPass`, their labels. */
+/** The causes a second try can tell apart — scripts/report/causes.json `secondPass`, their labels. */
 export function slowCauses(root = ROOT) {
-  const { causes } = JSON.parse(fs.readFileSync(path.join(root, "scripts", "report", "causes.json"), "utf8"));
-  return new Set(causes.filter((cause) => cause.secondPass).map(({ label }) => label));
+  return new Set(vocabularyOf(root).causes.filter((cause) => cause.secondPass).map(({ label }) => label));
+}
+
+/** The red tests a second pass runs again: a `secondPass` cause, not the sign-in smoke — the first `secondPassMax`. */
+export function secondPassOf(summary, root = ROOT) {
+  const slow = slowCauses(root);
+  const fromHome = (file) => path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
+  const red = (summary?.tests ?? []).filter(({ outcome, cause, file }) => outcome === "unexpected" && slow.has(cause) && !fromHome(file).startsWith("tests/smoke/"));
+  return red.slice(0, vocabularyOf(root).secondPassMax ?? 20);
 }
 
 /** The run's exit status after the second pass; the first pass's when none was needed or anything else failed too. */
@@ -97,14 +109,13 @@ function withStandSecondPass(pack, status) {
     }
   };
   const first = read();
-  const slow = slowCauses();
-  const again = (first?.tests ?? []).filter(({ outcome, cause, file }) => outcome === "unexpected" && slow.has(cause) && !fromRoot(file).startsWith("tests/smoke/"));
+  const again = secondPassOf(first);
   if (status === 0 || !again.length) return status;
 
   const copy = path.join(ROOT, "test-results", "run-summary.first-pass.json");
   fs.mkdirSync(path.dirname(copy), { recursive: true });
   fs.writeFileSync(copy, JSON.stringify({ ...first, secondPass: again.map(({ id }) => id) }, null, 2));
-  console.log(`\n${again.length} test(s) failed for the stand alone — running them again, one at a time...`);
+  console.log(`\n${again.length} red test(s) — running them again, one at a time, to tell a repeatable failure from a passing one...`);
   process.env.AQA_SECOND_PASS = copy;
   const projects = [...new Set(again.flatMap(({ project }) => (project ? [project] : [])))];
   const locations = [...new Set(again.map(({ file, line }) => `${fromRoot(file)}:${line}`))];
@@ -114,7 +125,8 @@ function withStandSecondPass(pack, status) {
 
   const merged = read();
   // Tests the second pass passed leave the runner's list of the last run's failures (npm run test:failed).
-  pack.dropFromLastFailed((merged?.slow ?? []).map(({ id }) => id));
+  const passedAlone = [...(merged?.slow ?? []), ...(merged?.tests ?? []).filter(({ secondPass }) => secondPass === "passed on its second pass")];
+  pack.dropFromLastFailed(passedAlone.map(({ id }) => id));
   return secondStatus === 0 && merged?.counts?.needLook === 0 ? 0 : status;
 }
 
@@ -149,6 +161,57 @@ export function featureRun([feature, ...rest]) {
   return { selection: { layers: ["api", "ui"], feature }, extra: rest, browser: true };
 }
 
+// The product before a regression run: each app's merges since its last green run (state/last-green.json; none
+// yet → the last 7 days), from its `product source:` lines (its web app, its API, its services) — one line per app,
+// no AI. A source not readable (no repo, git refusing, out of time) is said in that line, never a failed run. The
+// file AQA_PRODUCT_SINCE names (reports/product-since.json) is what the run's reporters hold each red test to
+// (scripts/report/what-moved.mjs, scripts/pack/contracts.md §Product since).
+const NO_GREEN_YET_DAYS = 7;
+
+/** Looks at every app's product before a regression run; writes reports/product-since.json when any source was read. */
+export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
+  const { dayOf, lastGreenDays, mergesOfSources, productSourcesOf, ticketKeyPattern } = await import(here("agent/product-since.mjs"));
+  // reports/, not test-results/: the runner empties test-results/ as the run starts.
+  const file = path.join(root, "reports", "product-since.json");
+  fs.rmSync(file, { force: true });
+  const green = lastGreenDays(root);
+  const keyPattern = ticketKeyPattern(root);
+  const looked = {};
+  for (const app of apps) {
+    const sources = productSourcesOf(root, app);
+    if (!sources.length) {
+      console.log(`Product ${app}: not looked at — no \`product source:\` line in its app-wide block`);
+      continue;
+    }
+    // The moment the last green run started (git reads from it); its day for the people reading.
+    const sinceAt = green[app] ?? dayOf(new Date(Date.now() - NO_GREEN_YET_DAYS * 86_400_000));
+    const since = sinceAt.slice(0, 10);
+    const merges = mergesOfSources(sources, sinceAt, { timeout: 60_000, keyPattern });
+    const read = merges.sources.filter(({ error }) => !error);
+    const failed = merges.sources.filter(({ error }) => error).map(({ name, error }) => `${name} not read — ${error}`);
+    const keys = merges.keyed.map(({ key }) => key);
+    const commits = merges.keyed.reduce((sum, { count }) => sum + count, 0) + merges.unkeyed.length;
+    const shown = keys.length > 8 ? `${keys.slice(0, 8).join(", ")} +${keys.length - 8}` : keys.join(", ");
+    const from = green[app] ? "the last green run" : `${NO_GREEN_YET_DAYS} days back, no green run kept yet`;
+    const what = commits ? `${shown || "no ticket key"} (${commits} commit${commits === 1 ? "" : "s"})` : "no changes";
+    const at = read.map(({ name, ref, sha, fetched }) => `${name} ${ref} ${sha}${fetched ? "" : " (not fetched)"}`).join(", ");
+    console.log(`Product ${app} since ${since} (${from}): ${read.length ? `${what} — ${at}` : "not looked at"}${failed.length ? `; ${failed.join("; ")}` : ""}`);
+    if (read.length) looked[app] = { since, sinceAt, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed };
+  }
+  if (!Object.keys(looked).length) return undefined;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ version: 1, apps: looked }, null, 2)}\n`);
+  return file;
+}
+
+/** After a regression run: a full one (no selection of its own), green, makes the moment it started the apps' last green run. */
+export async function afterRegression(root, { rest, status, apps, startedAt = new Date() }) {
+  if (rest.length || status !== 0) return false;
+  const { markGreen, momentOf } = await import(here("agent/product-since.mjs"));
+  markGreen(root, apps, momentOf(startedAt));
+  return true;
+}
+
 async function main([what, ...rest]) {
   if (what === "--browsers") {
     // The kit fetched as the installer's package (npx) holds no pack: the browser comes with the test home's own npm install.
@@ -174,7 +237,13 @@ async function main([what, ...rest]) {
   clearAllureResults();
   if (run.browser) pack.ensureBrowsers({ others: Boolean(run.otherBrowsers) && !run.extra.includes("--list") });
   process.env.AQA_RUNNER = "scripts/run-tests.mjs";
+  delete process.env.AQA_PRODUCT_SINCE;
+  if (what === "regression") {
+    const looked = await lookAtProduct();
+    if (looked) process.env.AQA_PRODUCT_SINCE = looked;
+  }
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
+  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
   // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
   keepLastResults(ROOT, { since: STARTED });
   process.exit(status);

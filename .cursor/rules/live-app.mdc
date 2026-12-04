@@ -41,6 +41,9 @@ user, for a plan's live check (`plans.md`), and when healing a locator:
 - **No Playwright MCP in this agent** → the saved-session script explores too (signed out: no `storage_state`):
   `page.locator("body").aria_snapshot()` for the snapshot, `page.on("request", …)` for the network list,
   `page.evaluate(…)` for the probes this rule runs through the MCP's evaluate.
+- **`npm run probe -- <app> <role> <path> [--wait …] [--count …] [--texts …] [--testid] [--width <px>]`** — the
+  script's reads without writing one (counts, texts, test ids, the width; masked): a plan's live check and a heal
+  start here; a script only for a gesture the probe does not make.
 - **Dates seen live:** the MCP browser runs in the machine's time zone and language, the tests in the app's
   (`timezone:` / `locale:`, UTC / en-US by default). A date or number read through the MCP gives its format, not
   the value a test will see — the script above, pinned as the tests are, gives both.
@@ -79,7 +82,8 @@ features, never removed at cleanup; missing → the next live check writes it ag
 - **Written by the plan's walk** (`plans.md` §Sources of truth): read it first; on a screen it lacks, or whose
   entry a case's step does not find, add in the same pass the elements the case's steps touch (snapshot, the test
   id check of step 5 below) and each request read for its route (the cart's save, the order's create, the answer
-  a route checks). Only what the cases touch — never a whole page's inventory.
+  a route checks). Only what the cases touch — never a whole page's inventory. A screen's load requests:
+  `npm run screen:requests -- <app> <role> <path> --screen "<name>" --write` (masked, trimmed; the elements stay yours).
 - **Read by implement**: a Page Object's locators, a client's answer paths, builders and setup fixtures are
   written from it; the browser or a probe only for what it lacks or what fails its first run — the entry then
   corrected with the date. **A locator heal** corrects its entry too.

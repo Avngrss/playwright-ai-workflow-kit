@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -226,6 +227,72 @@ def screen_finding(message: str, context: str | None = None) -> Finding | None:
         if shown:
             return {"expected": text, "shown": shown}
     return None
+
+
+def _git(repo: str, *args: str) -> str:
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", check=True, timeout=20).stdout
+
+
+def _readable_ref(repo: str, ref: str) -> str | None:
+    """The ref as git reads it: `origin/HEAD` unset (a clone that never learnt its default) → origin/main, then origin/master."""
+    for each in [ref, "origin/main", "origin/master"] if ref == "origin/HEAD" else [ref]:
+        try:
+            _git(repo, "rev-parse", "--verify", "--quiet", f"{each}^{{commit}}")
+            return each
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return None
+
+
+# How far back a reworded text's commit is looked for.
+REWORDED_DAYS = 90
+
+
+def reworded_in_product(message: str, app: str) -> Finding | None:
+    """A text reworded in the product, not a broken page: the expected text is gone from the app's source (its
+    `product source:` lines, read at their ref) and the one shown is in it — the commit that took it out named. Anything
+    else (both there, neither, no source on this machine) says nothing: the failure stays what it was. No commit of the
+    last REWORDED_DAYS days took the expected text out (a test's typo the product never had) → nothing too; the search
+    stays in those days, so a long history costs no time."""
+    from src.setup.app_wide import product_sources_of
+
+    expected = re.search(r'^Expected(?: string)?: "(.+)"$', message, re.M)
+    shown = re.search(r'^Received(?: string)?: "(.+)"$', message, re.M)
+    if not expected or not shown or expected.group(1) == shown.group(1):
+        return None
+    for source in product_sources_of(app):
+        ref = _readable_ref(source.repo, source.ref) if Path(source.repo).exists() else None
+        if not ref:
+            continue
+        where = ["--", source.folder] if source.folder else []
+
+        def in_source(text: str, repo: str = source.repo, at: str = ref, folder: list[str] = where) -> bool:
+            try:
+                _git(repo, "grep", "-q", "-F", text, at, *folder)
+                return True
+            except (OSError, subprocess.SubprocessError):
+                return False
+
+        if in_source(expected.group(1)) or not in_source(shown.group(1)):
+            continue
+        try:
+            commit = _git(source.repo, "log", "-1", f"--since={REWORDED_DAYS} days ago", f"-S{expected.group(1)}", "--format=%h %s", ref, *where).strip() or None
+        except (OSError, subprocess.SubprocessError):
+            commit = None
+        if commit:
+            return {"expected": expected.group(1), "shown": shown.group(1), "commit": commit}
+    return None
+
+
+def open_dialog(context: str | None) -> str | None:
+    """The dialog open on the page at the failure, from the error context's page snapshot (error_context()): its name,
+    or "" for one without a name; None when none was open (or no snapshot). A test stuck waiting while a dialog is open
+    often met a step the product added (a new confirmation) — the run's summary reads it so."""
+    if not context:
+        return None
+    snapshot = "\n".join(re.findall(r"```yaml\r?\n([\s\S]*?)```", context))
+    found = re.search(r'^\s*- (?:alertdialog|dialog)\b(?: "((?:[^"\\]|\\.)*)")?', snapshot, re.M)
+    return (found.group(1) or "") if found else None
 
 
 def plan_of(file: str, home: Path) -> str | None:

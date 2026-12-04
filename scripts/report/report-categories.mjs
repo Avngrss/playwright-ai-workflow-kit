@@ -1,22 +1,18 @@
-// The report's Categories tab (allurerc.mjs imports it): every failure under its verdict — the first
-// line of its message (failure-cause.ts) — and inside it by its cause. A verdict is a hint for the first
-// look; a retest by hand decides. Part of the template, so a change here reaches every test home with
-// the template's other files. The verdicts are listed in failure-cause.ts's order: who acts first.
+// The report's Categories tab (allurerc.mjs imports it): every failure under its verdict — the first line of its
+// message — and inside it by its cause. The verdicts are core's (scripts/report/causes.json), in its order: who acts
+// first. A verdict says what moved under the test since its last green run (the test, the product where it failed,
+// nothing found — scripts/report/what-moved.mjs); whether a change was intended, its ticket decides.
+import fs from "node:fs";
 
-const VERDICTS = [
-  "Known bug looks fixed — retest the ticket",
-  "Possible bug — retest by hand",
-  "Not a bug — the product changed: refresh the plan",
-  "Not a bug — the stand or its data",
-  "Not a bug — the test needs fixing",
-  "Known bug — waiting for the fix",
-];
+const { verdicts } = JSON.parse(fs.readFileSync(new URL("./causes.json", import.meta.url), "utf8"));
+
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const categories = {
   rules: [
-    ...VERDICTS.map((verdict) => ({
+    ...verdicts.map((verdict) => ({
       name: verdict,
-      matchers: { message: new RegExp(`^${verdict}\\n`) },
+      matchers: { message: new RegExp(`^${escaped(verdict)}\\n`) },
       groupBy: [{ label: "cause" }],
       groupByMessage: false,
     })),

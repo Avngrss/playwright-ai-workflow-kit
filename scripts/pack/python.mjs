@@ -14,7 +14,10 @@ import path from "node:path";
 import { core } from "./python/core.mjs";
 import { collectFiles, PER_APP_KINDS } from "./python/files.mjs";
 import { gateRules, sourceTexts } from "./python/gate/index.mjs";
+import { rulesSaid } from "./python/gate/said.mjs";
 import { addApp, apiTypes, draftSpec } from "./python/hooks.mjs";
+import { lookAt } from "./python/look.mjs";
+import { expectationOf, spoilOf, statesExpected } from "./python/spoil.mjs";
 import { collectRulesOf, collectsFile, pythonCommand, readFacts } from "./python/reader.mjs";
 import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, installPythonLine, lastFailed, printRunnerList, runTests, standFind, typecheck } from "./python/run.mjs";
 
@@ -219,6 +222,7 @@ export default {
   layout,
   helpRows,
   gateRules,
+  rulesSaid,
   sourceGroups,
   listTests,
   printRunnerList,
@@ -234,4 +238,10 @@ export default {
   draftSpec,
   addApp,
   apiTypes,
+  // A look at a page (python/look.mjs): probe and screen:requests through the .venv's Python Playwright.
+  lookAt,
+  // can-fail:pick (python/spoil.mjs): a check's expectation, an expected-value line, a check line spoiled.
+  expectationOf,
+  statesExpected,
+  spoilOf,
 };

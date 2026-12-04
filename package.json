@@ -1,7 +1,7 @@
 {
   "name": "py-demo-release",
   "version": "0.1.0",
-  "description": "Playwright tests written with an AI agent — from the Playwright AI Workflow Kit 2.0.0",
+  "description": "Playwright tests written with an AI agent — from the Playwright AI Workflow Kit 2.1.0",
   "private": true,
   "kit": {
     "language": "python"
@@ -26,10 +26,18 @@
     "auth:sign-in": "node scripts/auth.mjs sign-in",
     "suite:coverage": "node scripts/agent/suite-coverage.mjs",
     "verify": "node scripts/agent/verify.mjs",
+    "can-fail:pick": "node scripts/agent/can-fail-pick.mjs",
     "plan:block": "node scripts/agent/plan-block.mjs",
     "plan:confirm": "node scripts/agent/plan-confirm.mjs",
+    "plan:not-now": "node scripts/agent/plan-tools.mjs not-now",
+    "plan:log": "node scripts/agent/plan-tools.mjs log",
+    "case:texts": "node scripts/agent/case-texts.mjs",
+    "product:changes": "node scripts/agent/product-changes.mjs",
+    "known-bugs": "node scripts/agent/known-bugs.mjs",
     "spec:draft": "node scripts/agent/spec-draft.mjs",
     "stand:find": "node scripts/agent/stand-find.mjs",
+    "probe": "node scripts/agent/page-probe.mjs",
+    "screen:requests": "node scripts/agent/screen-requests.mjs",
     "env:prepare": "node scripts/agent/prepare-env.mjs",
     "app:add": "node scripts/agent/add-app.mjs",
     "api:types": "node scripts/agent/api-types.mjs",
@@ -42,6 +50,7 @@
     "browsers:install": "node scripts/pack/cli.mjs browsers",
     "typecheck": "node scripts/pack/cli.mjs typecheck",
     "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",
+    "qa:rules": "node scripts/gate/check.mjs --rules",
     "allure:report": "allure generate reports/allure/results --output reports/allure/html",
     "allure:open": "allure open reports/allure/results"
   },
@@ -56,7 +65,7 @@
     "dompurify": "3.4.17"
   },
   "playwrightAiKit": {
-    "version": "2.0.0",
-    "commit": "d179306ba03e5f7cf635703d7dd96bf143ed91d2"
+    "version": "2.1.0",
+    "commit": "61d97873b47371d2010c66c6d565fd88e5f117bb"
   }
 }

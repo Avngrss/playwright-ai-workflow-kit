@@ -54,7 +54,7 @@ const PATTERN_RULES = [
   {
     in: ["specs"],
     forbid: /\bpytest\.mark\.xfail\b|\bpytest\.xfail\s*\(|(?<![.\w])xfail\s*\(/,
-    says: 'marks a known bug in the test\'s code (pytest.mark.xfail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), "A bug confirmed by hand")',
+    says: 'marks a known bug in the test\'s code (pytest.mark.xfail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill §8.3, "When the stand differs")',
   },
   {
     in: ["specs"],
@@ -151,6 +151,21 @@ const PATTERN_RULES = [
     says: "formats by the machine's language and time zone (strftime, locale) — an expected date or number comes from the app's display helper, built on date_as_shown / number_as_shown (src/assertions/shared/display.py)",
   },
 ];
+
+/** The file groups of a one-line rule → the group of `npm run qa:rules` its line is in, and who "it" is there. */
+const SAID_GROUP = { specs: ["spec", "a spec"], api: ["spec", "a spec"], ui: ["spec", "a spec"], e2e: ["spec", "a spec"], smoke: ["spec", "a spec"], uiModels: ["page-object", "a Page Object or client"], clients: ["page-object", "a Page Object or client"], testCode: ["code", "test code"] };
+
+/**
+ * What the one-line rules refuse, for `npm run qa:rules` (scripts/gate/said.mjs) — each rule's own message split at
+ * its first " — " into what it refuses and how it wants it, one line per group of `npm run qa:rules` it is in.
+ */
+export function patternRulesSaid() {
+  return PATTERN_RULES.flatMap((rule) => {
+    const [what, ...how] = rule.says.split(" — ");
+    const groups = [...new Map(rule.in.map((name) => SAID_GROUP[name]).filter(Boolean).map(([group, holder]) => [group, holder]))];
+    return groups.map(([group, holder]) => ({ group, what: `${/^(a|an|the) /.test(what) ? "" : `${holder} that `}${what}${rule.warn ? " (warning)" : ""}`, how: how.join(" — ") || "(see the message)" }));
+  });
+}
 
 function checkPatterns(files, report) {
   for (const rule of PATTERN_RULES) {

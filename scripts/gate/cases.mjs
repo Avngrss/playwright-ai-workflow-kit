@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn } from "./context.mjs";
+import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn, uncommitted } from "./context.mjs";
 import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
+import { lastLookDay, productSourcesOf } from "../agent/product-since.mjs";
+import { registered } from "./specs.mjs";
 
 /**
  * A manual case is automated whole or not at all (the plan skill, "Whole case"): no test links a case
@@ -114,6 +116,33 @@ function checkBlockedSearched(files, report) {
     report.warn(
       at(...plan.split("/")),
       `${unsearched.length} Blocked line(s) do not say where the tests looked (${named}) — end the reason with " · searched: <place>; <place>", or " · searched: none (<why>)" where no search lifts it (the plan skill, "Searched before blocked")`,
+    );
+  }
+}
+
+const BUG_CLAIM = /\b(stand is wrong|possible bug|a bug|the bug)\b/i;
+const TICKET = /\b[A-Z][A-Z0-9]+-\d+\b|#\d+\b/;
+const CODE_PATH = /[\w.-]+\/[\w./-]+\.\w{1,5}\b/;
+
+/**
+ * A case Blocked as the product's bug ("possible bug", "the stand is wrong") says what was read first (the verify skill,
+ * "When the stand differs"): its `searched:` names the decision behind the behaviour — a ticket (the story or design
+ * that set it, its comments) — and the product's code or its own tests — a file path. Blocking a right product as a
+ * bug costs a case and a developer's day. Only a Blocked line this branch or the working tree added: plans written
+ * before the rule keep what they had.
+ */
+function checkBugClaimSourced(_files, report) {
+  for (const { plan, file, notNow } of plansInProgress()) {
+    const before = atBase(file);
+    const old = new Set(before ? before.replace(/\r\n/g, "\n").split("\n") : []);
+    const unsourced = notNow.filter(
+      ({ status, line, reason, searched }) => status === "blocked" && !old.has(line) && BUG_CLAIM.test(reason ?? "") && !(searched && TICKET.test(searched) && CODE_PATH.test(searched)),
+    );
+    if (!unsourced.length) continue;
+    const named = unsourced.map(({ ids, title }) => (ids.length ? ids.join(", ") : `"${title}"`)).join("; ");
+    report.fail(
+      at(...plan.split("/")),
+      `${unsourced.length} case(s) Blocked as a bug without the sources read (${named}) — " · searched:" names the ticket that decided the behaviour (the story or design, its comments) and the product's code or its own tests (a file path); read them first: the product may be right (the verify skill, "When the stand differs")`,
     );
   }
 }
@@ -455,11 +484,115 @@ function checkRuleProofs(_files, report) {
   }
 }
 
+/**
+ * A lock the plan gives its cases — `- Locks: <lock> — <the shared state> — cases #1, #3` (several joined by " · ",
+ * `every case` for all) — is declared on their tests, the test's own or its describe's (`tests[].locks` of the test
+ * list), before any run: a test changing that state without it runs beside the others and breaks them a round later.
+ * A block's tests are those linking its case and scenario — a block without a case, the test of its title. Only the
+ * blocks being written; a lock the map does not register is checkLocks' finding, not this one.
+ */
+function checkPlannedLocks(_files, report, { testList }) {
+  const writing = plansInProgress().filter(({ touched }) => touched.length);
+  if (!writing.length) return;
+  const known = new Set(registered("Shared state (test locks)"));
+  const testsOf = new Map();
+  const add = (key, test) => testsOf.set(key, [...(testsOf.get(key) ?? []), test]);
+  for (const { path: spec, parts, tests } of specsIn(testList, "api", "ui", "e2e")) {
+    for (const test of tests) {
+      const entry = { spec, title: test.title, scenario: test.scenario ?? "", locks: test.locks ?? [] };
+      for (const id of caseIdsOf(test)) add(`${parts[1]}|${id}`, entry);
+      add(`${parts[1]}|title|${test.title}`, entry);
+    }
+  }
+  for (const { plan, app, file, cases, touched } of writing) {
+    const ready = cases.filter(({ status }) => /^ready/i.test(status));
+    const wanted = new Map();
+    for (const [, line] of read(file).replace(/\r\n/g, "\n").matchAll(/^- Locks:\s*(.+)$/gm)) {
+      for (const part of line.split(/\s+·\s+/)) {
+        const lock = /^`?([a-z0-9]+(?:-[a-z0-9]+)*)`?/.exec(part.trim())?.[1];
+        if (!lock || !known.has(lock)) continue;
+        const numbers = new Set();
+        if (/every case/i.test(part)) for (const block of ready) numbers.add(Number(block.number));
+        for (const [, from, to] of part.matchAll(/#(\d+)(?:\s*[–-]\s*#?(\d+))?/g)) {
+          for (let n = Number(from); n <= Number(to ?? from); n += 1) numbers.add(n);
+        }
+        for (const n of numbers) wanted.set(n, [...(wanted.get(n) ?? []), lock]);
+      }
+    }
+    const touchedNow = new Set(touched.map(keyOf));
+    for (const block of ready.filter((entry) => touchedNow.has(keyOf(entry)))) {
+      const tests = block.ids.length
+        ? block.ids.flatMap((id) => (testsOf.get(`${app}|${id}`) ?? []).filter(({ scenario }) => scenario === block.scenario))
+        : (testsOf.get(`${app}|title|${block.title}`) ?? []);
+      for (const lock of wanted.get(Number(block.number)) ?? []) {
+        for (const test of new Set(tests)) {
+          if (test.locks.includes(lock)) continue;
+          report.fail(
+            test.spec,
+            `"${test.title}" — ${plan} gives its case the lock "${lock}" (- Locks:), and the test does not declare it — declare it on the test or its describe before the first run (specs.md §Isolation and shared state)`,
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
+ * One walk of the stand serves the plan and the code (live-app.md §The screen map): a plan being typed now (changed
+ * in the working tree, not committed) with a new UI or E2E block ready to implement keeps what its walk saw in
+ * state/screen-map/<app>.md — an entry seen on or after the plan's newest change-log day. Without it implement walks
+ * the same screens again. Only for the writer's own working tree: state/ is git-ignored, CI and another machine have
+ * no map, and a committed plan is never judged.
+ */
+function checkScreenMap(_files, report) {
+  const typing = uncommitted("specs")?.changed;
+  if (!typing?.size) return;
+  for (const { plan, file, app, fresh, newestChange } of plansInProgress()) {
+    if (!typing.has(file)) continue;
+    const onScreen = fresh.filter(({ level, status }) => (level === "UI" || level === "E2E") && /^ready/i.test(status ?? ""));
+    if (!onScreen.length) continue;
+    const map = at("state", "screen-map", `${app}.md`);
+    const seen = fs.existsSync(map) ? [...read(map).matchAll(/— seen (\d{4}-\d{2}-\d{2})\b/g)].map(([, date]) => date).sort().at(-1) : null;
+    if (seen && (!newestChange || seen >= newestChange)) continue;
+    report.fail(
+      at(...plan.split("/")),
+      `${onScreen.length} new UI/E2E block(s) planned, but ${seen ? `state/screen-map/${app}.md was last written ${seen}, before this plan's change of ${newestChange}` : `state/screen-map/${app}.md is missing`} — the plan's live walk writes each screen its cases touch there (locators, test ids, the requests its routes read: live-app.md §The screen map), and implement takes them from it instead of walking again`,
+    );
+  }
+}
+
+/**
+ * The product looked at before new blocks are planned (the plan skill §2 "What changed in the product"): a plan being
+ * typed now with new ready blocks has state/product-changes/<app>.md (npm run product:changes) dated on or after its
+ * newest change-log day, or says why not in a `- Product source: none — <why>` line. Silent for an app with no
+ * `product source:` line and on CI: state/ is the writer's own, and a committed plan is never judged.
+ */
+function checkProductLooked(_files, report) {
+  if (process.env.CI) return;
+  const typing = uncommitted("specs")?.changed;
+  if (!typing?.size) return;
+  for (const { plan, file, app, fresh, newestChange } of plansInProgress()) {
+    if (!typing.has(file) || !productSourcesOf(ROOT, app).length) continue;
+    const ready = fresh.filter(({ status }) => /^ready/i.test(status ?? ""));
+    if (!ready.length || /^- Product source:\s*none\b/im.test(read(file))) continue;
+    const looked = lastLookDay(ROOT, app);
+    if (looked && (!newestChange || looked >= newestChange)) continue;
+    report.fail(
+      at(...plan.split("/")),
+      `${ready.length} new block(s) planned, but ${looked ? `the product was last looked at ${looked}, before this plan's change of ${newestChange}` : `state/product-changes/${app}.md is missing`} — look first: npm run product:changes -- ${app} (its merges since the tests' last green run), then one run of the feature's existing tests; no source readable here → a "- Product source: none — <why>" line in the plan`,
+    );
+  }
+}
+
 export const caseRules = [
+  checkPlannedLocks,
   checkWholeCases,
   checkBrowsersPhoneScreens,
   checkBlockedSearched,
+  checkBugClaimSourced,
   checkPlanPlaceholders,
+  checkScreenMap,
+  checkProductLooked,
   checkDraftedFromSource,
   checkAnswerSteps,
   checkExampleCorrections,

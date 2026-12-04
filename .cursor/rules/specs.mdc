@@ -160,7 +160,7 @@ Noun phrases, never personal data. An answer's check takes `answer.says` as its 
 ## Switched off or failing on purpose
 
 - `skip_if(condition, "<why>")` only; never `pytest.skip()` / `@pytest.mark.skip` without a reason.
-- A bug confirmed by hand is a row of `specs/known-bugs.md`, never `pytest.mark.xfail` (`plans.md` §Known bugs).
+- A known bug — filed, not filed or a question (the verify skill §8.3) — is a row of `specs/known-bugs.md`, never `pytest.mark.xfail` (`plans.md` §Known bugs).
 
 ## Isolation and shared state
 

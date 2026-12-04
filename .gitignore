@@ -37,6 +37,8 @@ reports/run-summary.md
 reports/run-summary.json
 # Each test's last result, merged by every run (scripts/agent/suite-coverage.mjs reads it)
 reports/last-results.json
+# The product's merges a regression run looked at first (scripts/run-tests.mjs lookAtProduct)
+reports/product-since.json
 # Lines a verify cut off left spoiled (npm run verify -- --restore puts them back)
 reports/verify-spoils.json
 # The last verify's result and its automatic-heal attempt (an agent's stop hook reads it)

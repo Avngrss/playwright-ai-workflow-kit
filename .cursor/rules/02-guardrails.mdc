@@ -69,8 +69,10 @@ question the user must answer → ask it and stop again.
 - **A test is never fitted to the product silently.** *How* it reaches the product (a path, a locator, a label's
   spacing) is fixed on evidence; *what* it expects (a step, a rule, a value) changes only with a source — the
   feature's ticket, the product's code, its history — quoted (a ticket's field, `file:line`, a commit). A change
-  with a source is followed through the plan; without one it is a question to the user ("is this intended?")
-  or a possible bug, and the test stays as it is.
+  with a source is followed through the plan; without one the sources decide (the verify skill §8.3): a bug or a
+  question, the test waiting grey in `specs/known-bugs.md`, its expectation as it is.
+- **The tracker is written only after the user's explicit yes.** A bug is searched for in the map's tracker first,
+  reproduced twice in a clean context, its text drafted without personal data, its row `not filed` until then.
 - **Every new or changed check proves it can fail**: `npm run verify -- <app> <spec…> --can-fail
   <spec>:<line>=<the line spoiled>` swaps the expected value of the check this run wrote or changed (the main
   one in a new test; a state → its opposite), runs only those tests once and puts every line back. A changed
