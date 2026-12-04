@@ -27,7 +27,7 @@ written or healed → required.
 From the repository root:
 
 ```bash
-npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--with-browsers]
+npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--fresh-role <role…>] [--with-browsers]
 ```
 
 - `<spec…>` — the app's specs this run wrote or changed; `:<line>` (any line inside a test) narrows to that test —
@@ -36,6 +36,7 @@ npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <
 - `--also` — other specs (other features' or apps') calling a member this run changed or removed (a method, reader,
   rule, answer path; its name searched in `tests/`), in this same run, never one before; none for an added member or
   a widened type (the type check proves every caller), but for a narrowed type or schema.
+- `--fresh-role <role…>` — a further role a written test signs in as (§3).
 - `--with-browsers` — a touched spec holds `@cross-browser` or `@responsive` tests: also Firefox, WebKit and the
   phone, same run (Firefox and WebKit downloaded once when missing: say so).
 
@@ -53,6 +54,9 @@ No other test command in a verification (no layer script, raw {{pack:raw-runner}
 Allure report) but §8.6's repeat.
 
 {{pack:can-fail}}
+
+`npm run can-fail:pick` names the changed tests that need one, with a ready spoiled line each: confirm it is the
+test's main check (the one its case is about), else spoil that one.
 
 **Reading can-fail** (the block's `Can fail:` line, as that section reads it) — **red elsewhere** (the test does not
 reach its check, or a spoiled `check:` whose answer failed its status first — the rule never ran; the error:
@@ -75,10 +79,11 @@ is left out, listed "not run — <why>".
 ## 3. A further role's sign-in, exercised once
 
 Saved sessions stay fresh while tests are written, so a test this run wrote or changed under a role other than the
-first account (the `role` option, a second account's fixture, a second browser context) signs it in afresh: right
-before the command, that role's existing `state/<app>.<role>.<host>.session.json`, `….api.json` (API modes) and
+first account (the `role` option, a second account's fixture, a second browser context) signs it in afresh: for the
+run, that role's existing `state/<app>.<role>.<host>.session.json`, `….api.json` (API modes) and
 `….refresh.json` (`refresh-token`) move to `<file>.aside`, never deleted, never a `….failed.json` (a refused
-sign-in stays paused). Not for a spec only trimmed.
+sign-in stays paused). Not for a spec only trimmed. `--fresh-role <role…>` does it: the files move aside after the
+gate, and what the run did not write again comes back at the end, however it ends (the block's `Fresh roles:`).
 
 ## 4. The report — open it for the user
 

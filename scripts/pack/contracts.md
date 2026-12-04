@@ -174,6 +174,39 @@ never reads as the check are `notTheCheck`.
 | `helpRows` | `npm run help` — the pack's words for the rows that are its own |
 | `scripts/pack/<language>/agents/` | `npm run agents:sync` merges each `<!-- pack:<name> -->` section of a pack text at its `{{pack:<name>}}` marker in agents/, a pack text with no core text is one of its own, `globs.json` gives each rule's `globs: {{pack:globs}}` |
 
+## A look at a page: `await pack.lookAt(request)`
+
+`npm run probe` and `npm run screen:requests` (`scripts/agent/page-look.mjs`): core reads the call, the map, `.env` and
+the role's `state/<app>.<role>.<host>.session.json`, then words and masks the result; the pack only opens the page,
+read-only, Chromium headless with the session as its storage state. TS: Node Playwright (`ts/look.mjs`). Python: the
+`.venv`'s Python Playwright (`python/look.mjs` runs `python/look_page.py`, JSON in on stdin, one JSON line out), so a
+Python home needs no Node Playwright. Timeouts: the load 30 s, `wait` 30 s, the network settling 10 s.
+
+| `request` field | Meaning |
+|---|---|
+| `url` · `session` · `width` | the page's full address · the session file's absolute path · the viewport width (height 720) |
+| `wait` | string \| null — after the load, wait for an XHR/fetch answer whose URL holds it |
+| `count` · `texts` | selector strings as `page.locator()` takes them in both languages |
+| `testIdAttribute` | string \| null — list every element carrying it |
+| `record` | string \| null — record every XHR/fetch whose URL starts with it |
+
+Result: `{ ok: false, error }` (the page could not be opened), or `{ ok: true, url, status, wait?, counts, texts, testIds,
+requests }` — `url` the final one, `status` the document's (null for a same-document navigation), `wait` `{ method, url,
+status }` or null (only when asked), `counts[]` `{ selector, count }` · `texts[]` `{ selector, texts }` (or `{ selector,
+error }` for a bad selector), `testIds` `[{ value, tag }]` or null, `requests[]` `{ method, url, sent, status, body }` in
+the order sent (`status` a number, `failed (<why>)` or `pending`). Never a header or a cookie.
+
+## can-fail:pick: `pack.expectationOf(check)`, `pack.statesExpected(line)`, `pack.spoilOf(line)`
+
+`npm run can-fail:pick` maps the git diff to tests and checks through the test list (`tests[]` spans, their
+`checks[]`, at the base read with `sources`); only these three read code.
+
+| Member | |
+|---|---|
+| `expectationOf(checkText)` → string | what a check (its lines joined) expects, whitespace dropped: the subject of `expect(…)` (a locator) aside — two checks with the same expectation are one moved |
+| `statesExpected(line)` → boolean | a line outside a check that states an expected value (TS `expected…` / `shown…(`, Python `expected_…` / `shown_…(`) |
+| `spoilOf(line)` → string \| undefined | one line spoiled by a swap (visible ↔ hidden, disabled ↔ enabled, true ↔ false, a count + 1, a plain quoted expected text + " (spoiled)"; Python also `assert … == <n or text>`), or undefined |
+
 ## The language of a test home
 
 `package.json` `"kit": { "language": … }` names it; the installer records it (`--language ts|python`). The TypeScript
