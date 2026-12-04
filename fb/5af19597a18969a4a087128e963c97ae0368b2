@@ -1,0 +1,125 @@
+.claude/commands/heal.md
+  s_d22d32a80340a3::t_61dec6b1a4f4d9 10
+.claude/rules/02-guardrails.md
+  s_d22d32a80340a3::t_7c61b466dee04c 68-71
+.claude/rules/plans.md
+  s_d22d32a80340a3::t_7d223870ae1988 77-79,507-510,514-519,521-526
+.claude/rules/specs.md
+  s_d22d32a80340a3::t_1fae32c118b172 159
+.claude/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_e19d8eed7f384e 212,220,235-238,242-269,377,387,406,409-411,418-419
+.cursor/commands/heal.md
+  s_d22d32a80340a3::t_27c34bfeef97cd 8
+.cursor/rules/02-guardrails.mdc
+  s_d22d32a80340a3::t_9ac7a87b9b6007 72-75
+.cursor/rules/plans.mdc
+  s_d22d32a80340a3::t_b3602569634a6b 78-80,508-511,515-520,522-527
+.cursor/rules/specs.mdc
+  s_d22d32a80340a3::t_ef2644e95e8bc3 160
+agents/commands/heal.md
+  s_d22d32a80340a3::t_630c52063aca90 9
+agents/rules/specs.md
+  s_d22d32a80340a3::t_711f8d1af3c92b 61
+agents/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_dcf3aa216bc78f 204,212,227-230,234-261,347,357,376,379-381,388-389
+bin/test/drift.test.mjs
+  s_3b9778f255cc90::t_a5f0e188d8e558 8-9,32,46-49,128-134,179
+bin/test/fixtures/drift/gate-patterns.json
+  s_d22d32a80340a3::t_1b20a7c337a44e 85
+bin/test/fixtures/drift/gate-specs.json
+  s_d22d32a80340a3::t_9b0656a7cb3fcc 843-959
+bin/test/fixtures/drift/summary.json
+  s_d22d32a80340a3::t_98b4225e60578a 376-436
+bin/test/known-bugs.test.mjs
+  s_d22d32a80340a3::t_a705ba9b818488 1-105
+bin/test/product-since.test.mjs
+  s_d22d32a80340a3::t_e1c9fc36409caf 5-6,9,125-141
+bin/test/python/drift_units_test.py
+  s_d22d32a80340a3::t_23e5c11b5bb1fa 19,23,64,75-82
+docs/failure-reporting.md
+  s_d22d32a80340a3::t_681e9f395c7a8f 37,116-119,121,126-127,176
+docs/test-strategy.md
+  s_d22d32a80340a3::t_b3a27d3d32e32a 119-120,249,251-254
+docs/workflow.md
+  s_d22d32a80340a3::t_0d57eb8cf67e89 241-248,273-275,280,373-374,698,700
+package.json
+  s_d22d32a80340a3::t_6b54380ea297c6 50
+packs/python/scripts/pack/python/gate/patterns.mjs
+  s_d22d32a80340a3::t_8653fca7edaf27 57
+packs/python/src/reporting/plugin.py
+  s_d22d32a80340a3::t_ae80e10c4c35a6 512-513,525,565
+scripts/agent/case-texts.mjs
+  s_d22d32a80340a3::t_2185230016d0f0 28,56-62
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_a32ac60067d38a 40
+scripts/gate/cases.mjs
+  s_d22d32a80340a3::t_38f997a91d4d54 123-149,592
+scripts/gate/said.mjs
+  s_d22d32a80340a3::t_23be0df1b60d5e 45
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_187f9334f13b84 69
+scripts/pack/ts/gate/patterns.mjs
+  s_d22d32a80340a3::t_15df776ee2ca37 27
+scripts/report/what-moved.mjs
+  s_d22d32a80340a3::t_3f8473f7801ae7 21,27
+src/reporting/readable-allure.reporter.ts
+  s_d22d32a80340a3::t_e4599c48f9d75a 8,92,350
+agents/rules/02-guardrails.md
+  s_d22d32a80340a3::t_c44600a3d02fa7 70-73
+agents/rules/plans.md
+  s_d22d32a80340a3::t_48f3878c872d74 77-79,506-509,513-518,520-525
+bin/test/fixtures/drift/causes.json
+  s_d22d32a80340a3::t_b74d9ecf92f724 45-48
+bin/test/fixtures/drift/known-bugs.json
+  s_d22d32a80340a3::t_94f1b53734f72b 1-39
+packs/python/scripts/pack/python/gate/said.mjs
+  s_d22d32a80340a3::t_ca81a56e6a47dc 35
+packs/python/scripts/pack/python/gate/specs.mjs
+  s_d22d32a80340a3::t_4b20194d28a35a 268-269,275,286
+packs/python/src/reporting/failure_cause.py
+  s_d22d32a80340a3::t_fcb52332954991 237-238,240-241,244,247-256
+packs/python/src/reporting/run_summary.py
+  s_d22d32a80340a3::t_2908d12be4b56a 262-279,302,440
+packs/python/src/setup/known_bugs.py
+  s_d22d32a80340a3::t_787f3e6b158b9f 1-4,9-10,12,22-24,32,42-71,73,79-81,85-88
+scripts/agent/known-bugs.mjs
+  s_d22d32a80340a3::t_7e8b9c8ade7a0e 1-201
+scripts/agent/product-since.mjs
+  s_d22d32a80340a3::t_ede33a2b0d6154 72-80,83,98-99,102-104,108-110,117-119
+scripts/pack/ts/gate/said.mjs
+  s_d22d32a80340a3::t_a2437248194b96 33
+scripts/pack/ts/gate/specs.mjs
+  s_d22d32a80340a3::t_b96e49cb6137df 267-268,274,285
+specs/known-bugs.md
+  s_d22d32a80340a3::t_04036d821d3bbe 3,7-8,11-19,25-33
+src/reporting/failure-cause.ts
+  s_d22d32a80340a3::t_8e0f681be61263 59-61,266-272,275-283
+src/reporting/run-summary.ts
+  s_d22d32a80340a3::t_4af82a078437fe 359,402-416,476
+src/setup/known-bugs.ts
+  s_d22d32a80340a3::t_73a20accec85d4 5-8,12-14,20,22,25,27,37-59,64-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fb5af19597a18969a4a087128e963c97ae0368b2",
+  "prompts": {},
+  "sessions": {
+    "s_3b9778f255cc90": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "36df8c9e-6653-4e6b-ae8a-850ec6c0314a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
