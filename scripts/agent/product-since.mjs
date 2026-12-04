@@ -69,9 +69,18 @@ export function ticketKeyPattern(root) {
   return keys.size ? `(?:${[...keys].join("|")})-\\d+` : GENERIC_KEY;
 }
 
+/**
+ * git here never waits for a person: no username or password prompt in the terminal, no credential manager's window —
+ * a remote that wants a login fails at once and its source reads "not read".
+ */
+export const NO_PROMPT = { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
+/** A fetch refused for want of a login (the prompt switched off above, or the credentials refused). */
+const LOGIN_NEEDED = /terminal prompts disabled|could not read (username|password)|authentication failed|permission denied \(publickey|interactive (logon|authentication)/i;
+export const LOGIN_WORDS = "the remote asks for a login and git here never prompts — sign in to it once in your own terminal";
+
 /** git in a repo: its output, throwing on a refusal or past the timeout. */
 export const gitIn = (repo, args, timeout = 60_000) =>
-  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout, maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: NO_PROMPT });
 
 /** The ref as git reads it: `origin/HEAD` unset (a clone that never learnt its default) → origin/main, then origin/master. */
 export function refOf(source) {
@@ -86,15 +95,18 @@ export function refOf(source) {
   return source.ref;
 }
 
-/** `git fetch -q origin` within the timeout: true when it fetched. */
-export function fetchSource(source, timeout = 30_000) {
+/** `git fetch -q origin` within the timeout: { fetched, login } — `login` when the remote refused for want of one. */
+export function fetchOf(source, timeout = 30_000) {
   try {
     gitIn(source.repo, ["fetch", "-q", "origin"], timeout);
-    return true;
-  } catch {
-    return false;
+    return { fetched: true, login: false };
+  } catch (error) {
+    return { fetched: false, login: LOGIN_NEEDED.test(String(error.stderr ?? "")) };
   }
 }
+
+/** `git fetch -q origin` within the timeout: true when it fetched. */
+export const fetchSource = (source, timeout = 30_000) => fetchOf(source, timeout).fetched;
 
 /**
  * The product's commits since `since` (YYYY-MM-DD) in one source, grouped by the ticket keys their subjects name,
@@ -102,7 +114,9 @@ export function fetchSource(source, timeout = 30_000) {
  * ref. `fetch: false` reads as it is locally. Returns { sha, ref, fetched, keyed: [{ key, subject, count, latest, paths }], unkeyed }.
  */
 export function mergesSince(source, since, { fetch = true, timeout = 60_000, keyPattern = GENERIC_KEY } = {}) {
-  const fetched = fetch ? fetchSource(source, Math.min(timeout, 30_000)) : false;
+  const { fetched, login } = fetch ? fetchOf(source, Math.min(timeout, 30_000)) : { fetched: false, login: false };
+  // A remote that wants a login: what is local may be months old — not read, said so.
+  if (login) throw new Error(LOGIN_WORDS);
   const ref = refOf(source);
   const sha = gitIn(source.repo, ["rev-parse", "--short", ref], timeout).trim();
   const log = gitIn(source.repo, ["log", ref, `--since=${gitSince(since)}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])], timeout);

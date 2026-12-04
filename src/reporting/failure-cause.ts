@@ -56,6 +56,9 @@ const MOVED = vocabulary.movedVerdicts as { test: Verdict; product: Verdict; not
 export interface KnownBugMark {
   ticket: string;
   step: string;
+  /** What it waits for: a filed ticket's fix (the default), the user's yes to file the bug, an answer. */
+  kind?: "filed" | "not filed" | "question";
+  since?: string;
 }
 
 /** What the reporter knows about one failure. */
@@ -260,10 +263,24 @@ const explained = (cause: Cause, checkByHand: string, note?: string): Explained 
 export function explainFailure(facts: FailureFacts): Explained {
   const bug = facts.knownBug;
   if (bug && facts.passed) {
-    return explained("known bug looks fixed", `Retest ${bug.ticket} by hand. Fixed → close it and remove its row from specs/known-bugs.md; not fixed → the test no longer catches the bug: fix the test.`);
+    const filed = bug.kind !== "question" && bug.kind !== "not filed";
+    const what = bug.kind === "question" ? `The product may have changed while "${bug.ticket}" waited` : filed ? `${bug.ticket} looks fixed` : "The bug, never filed, looks fixed";
+    const tracker = filed ? ` once ${bug.ticket} is closed in the tracker (still open → the row stays: say it can be closed)` : "";
+    return explained(
+      "known bug looks fixed",
+      `${what}. Run the test once more, alone: green again → npm run known-bugs -- close moves its row to "## Closed" of specs/known-bugs.md${tracker}; red → the test no longer catches the bug: fix the test.`,
+    );
   }
   if (bug && facts.step === bug.step) {
-    return explained("known bug", `Nothing to do while ${bug.ticket} is open: it still fails at step "${bug.step}". When this test passes, retest the ticket.`);
+    const since = bug.since ? ` since ${bug.since}` : "";
+    const waiting =
+      bug.kind === "question"
+        ? `Waiting for an answer${since} — ${bug.ticket.replace(/^question:\s*/i, "")}. The answer decides: a bug → its ticket in the row; as intended → the case and the test corrected, the row closed.`
+        : bug.kind === "not filed"
+          ? `A bug not filed yet${since}: its text is in the plan's change log — filed in the tracker only after the user's yes, then its ticket goes in the row.`
+          : `Nothing to do while ${bug.ticket} is open.`;
+    const next = bug.kind === "question" || bug.kind === "not filed" ? "" : " When this test passes, run it once more.";
+    return explained("known bug", `${waiting} It still fails at step "${bug.step}".${next}`);
   }
   const rule = RULES.find(({ matches }) => matches(facts)) ?? CHECK_DID_NOT_MATCH;
   const note = [bugElsewhere(facts), stillListed(facts), notGreenYet(facts)].filter(Boolean).join(" ") || undefined;

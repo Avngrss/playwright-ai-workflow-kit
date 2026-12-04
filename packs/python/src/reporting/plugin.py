@@ -509,6 +509,8 @@ def _failure(
     page = first_note(item, "page-at-failure")
     background = first_note(item, "background-errors")
     session_ended = first_note(item, "session-ended")
+    from src.setup.known_bugs import waiting_for
+
     bug = first_note(item, "known-bug")
     # A stand-data failure (expect_stand_data) says itself what to check by hand.
     details, _, own_check = readable_message(raw).partition("\nCheck by hand:")
@@ -520,7 +522,7 @@ def _failure(
         FailureFacts(
             message=details,
             passed=passed,
-            known_bug={"ticket": bug["ticket"], "step": bug["step"]} if bug else None,
+            known_bug={"ticket": bug["ticket"], "step": bug["step"], "kind": bug.get("kind") or "filed", "since": bug.get("since") or ""} if bug else None,
             step=step,
             case_id=case.group(1) if case else None,
             page=page,
@@ -560,7 +562,7 @@ def _failure(
         "check_by_hand": check_by_hand,
         "note": explained.note,
         "step": step,
-        "ticket": bug["ticket"] if bug else None,
+        "ticket": waiting_for(bug) if bug else None,
         "message": _scrubbed(mask_secrets("\n\n".join(parts))),
         "headline": _scrubbed(details.split("\n", 1)[0]),
         "trace": _scrubbed(trace) if trace else None,

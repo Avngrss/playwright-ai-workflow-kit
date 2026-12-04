@@ -32,7 +32,7 @@ export const rulesSaid = {
     ["spelled case URLs, a test not named after its case, a plan of TMS cases whose tests link none (warnings)", "tms = case_links(<folder>), annotation=tms(<case id>), title \"<case id> · <case title>\" / \"<case id> · S<n> · <what it proves>\""],
   ]),
   checkSessionEndings: saidIn("spec", [["a session ended (sign-out, password change, sessions ended) on the shared one", "@use(session=\"own\"), or \"signed-out\" then sign_in()"]]),
-  checkKnownBugs: saidIn("spec", [["a specs/known-bugs.md row naming no test, a wrong layer, no ticket or step", "a row whose Test is a test's title, Layer API | UI | E2E, its Ticket and the step it fails at"]]),
+  checkKnownBugs: saidIn("spec", [["a specs/known-bugs.md row (above ## Closed) naming no test, a wrong layer, no ticket or step, a question that asks nothing", "a row whose Test is a test's title, Layer API | UI | E2E, its Ticket (an id, not filed, or question: <what, of whom>) and the step it fails at — npm run known-bugs -- add"]]),
   checkDraftLeftovers: saidIn("spec", [["a spec:draft skeleton left (a # Route: or # expect: comment, an unnamed step)", "every step written and named"]]),
   checkCollected: saidIn("spec", [["an @test function or a class of them pytest never collects (its name off python_functions / python_classes)", "the name renamed to the pattern pyproject.toml gives"]]),
   checkFixtureChain: saidIn("code", [["a fixture chain out of order — the entry not exporting test and expect, the root conftest not registering the plugin and each layer after the one it builds on, Page Objects wired outside pages.py", "pytest_plugins = [\"src.reporting.plugin\", \"src.fixtures.<layer>\", …] in chain order; Page Objects in pages.py"]]),

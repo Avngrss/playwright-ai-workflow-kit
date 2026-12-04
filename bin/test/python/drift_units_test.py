@@ -16,10 +16,11 @@ from src.reporting.failure_cause import FailureFacts, explain_failure, verdict_o
 from src.reporting.readable_error import readable_message
 from src.reporting.run_summary import after_second_pass, from_home, rendered, rerun_causes, run_summary, second_pass_max
 from src.reporting.what_changed import needles_of
+from src.setup.known_bugs import known_bugs_in, waiting_for
 
 FIXTURES = Path(os.environ["AQA_DRIFT_FIXTURES"]) if os.environ.get("AQA_DRIFT_FIXTURES") else None
 SNAKE = {"knownBug": "known_bug", "caseId": "case_id", "ownFrame": "own_frame", "sessionEnded": "session_ended"}
-written: dict[str, dict] = {"readable": {}, "causes": {}, "needles": {}, "summaries": {}}  # memo: what this run read, for the Node side to compare
+written: dict[str, dict] = {"readable": {}, "causes": {}, "needles": {}, "summaries": {}, "knownBugs": {}}  # memo: what this run read, for the Node side to compare
 
 
 def _b64(text: str) -> str:
@@ -60,7 +61,7 @@ def test_a_failure_gets_the_typescript_pack_cause_and_verdict():
         written["causes"][case["name"]] = {"cause": explained.cause, "verdict": explained.verdict, "checkByHand": explained.check_by_hand, "note": explained.note}
         assert explained.cause == case["cause"], case["name"]
         assert explained.verdict == case.get("verdict", verdict_of(case["cause"])), case["name"]
-        assert not re.search(r"None", explained.check_by_hand), f"{case['name']}: {explained.check_by_hand}"
+        assert not re.search(r"\bNone\b", explained.check_by_hand), f"{case['name']}: {explained.check_by_hand}"
 
 
 def test_a_failure_names_the_typescript_pack_needles():
@@ -69,6 +70,14 @@ def test_a_failure_names_the_typescript_pack_needles():
         written["needles"][case["name"]] = got
         if "needles" in case:
             assert got == case["needles"], case["name"]
+
+
+def test_known_bugs_read_as_the_typescript_pack_reads_them():
+    for case in _cases("known-bugs.json"):
+        now = datetime.fromisoformat(case["now"].replace("Z", "+00:00")).timestamp()
+        got = [{**{key: bug.as_dict()[key] for key in ("test", "layer", "ticket", "kind", "step", "since", "url")}, "waiting": waiting_for(bug.as_dict(), now)} for bug in known_bugs_in("\n".join(case["text"]))]
+        written["knownBugs"][case["name"]] = got
+        assert got == case["rows"], case["name"]
 
 
 CHECK = {"file": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "project": "ui:shop", "app": "shop", "outcome": "unexpected", "verdict": "Not explained by the run — the agent decides", "cause": "check did not match", "step": "Check"}

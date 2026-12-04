@@ -842,6 +842,123 @@
     },
     {
       "rule": "checkKnownBugs",
+      "name": "a question that asks nothing; a bug not filed and a closed row of a gone test are fine",
+      "expect": [{ "level": "fail", "file": "specs/known-bugs.md", "message": "\"Shows the cart\" — a question's Ticket says what was asked, of whom: \"question: <what, of whom>\"" }],
+      "bad": {
+        "ts": {
+          "specs/known-bugs.md": [
+            "| Test | Layer | Ticket | Fails at step | Since |",
+            "|---|---|---|---|---|",
+            "| Shows the cart | UI | question: | Open the cart and verify it | 2026-12-01 |",
+            "",
+            "## Closed",
+            "",
+            "| Test | Layer | Ticket | Fails at step | Since | Closed | How |",
+            "|---|---|---|---|---|---|---|",
+            "| Ghost test | UI | not filed | Open the cart | 2026-11-01 | 2026-11-20 | fixed before it was filed |"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "specs/known-bugs.md": [
+            "| Test | Layer | Ticket | Fails at step | Since |",
+            "|---|---|---|---|---|",
+            "| Shows the cart | UI | question: | Open the cart and verify it | 2026-12-01 |",
+            "",
+            "## Closed",
+            "",
+            "| Test | Layer | Ticket | Fails at step | Since | Closed | How |",
+            "|---|---|---|---|---|---|---|",
+            "| Ghost test | UI | not filed | Open the cart | 2026-11-01 | 2026-11-20 | fixed before it was filed |"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "specs/known-bugs.md": [
+            "| Test | Layer | Ticket | Fails at step | Since |",
+            "|---|---|---|---|---|",
+            "| Shows the cart | UI | question: is the cart title kept after paying — to the product owner | Open the cart and verify it | 2026-12-01 |",
+            "| Shows the cart | API | not filed | Read the cart | 2026-12-01 |",
+            "",
+            "## Closed",
+            "",
+            "| Test | Layer | Ticket | Fails at step | Since | Closed | How |",
+            "|---|---|---|---|---|---|---|",
+            "| Ghost test | UI | not filed | Open the cart | 2026-11-01 | 2026-11-20 | fixed before it was filed |"
+          ],
+          "tests/ui/shop/orders/cart/cart.ui.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ page }) => {",
+            "  await test.step(\"Open the cart and verify it\", async () => {",
+            "    await expect(page, \"The cart\").toHaveTitle(\"Cart\");",
+            "  });",
+            "});"
+          ],
+          "tests/api/shop/orders/cart/cart.api.spec.ts": [
+            "import { expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "test(\"Shows the cart\", { tag: \"@regression\" }, async ({ request }) => {",
+            "  await test.step(\"Read the cart\", async () => {",
+            "    expect((await request.get(\"/api/cart\")).status(), \"The cart answers\").toBe(200);",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "specs/known-bugs.md": [
+            "| Test | Layer | Ticket | Fails at step | Since |",
+            "|---|---|---|---|---|",
+            "| Shows the cart | UI | question: is the cart title kept after paying — to the product owner | Open the cart and verify it | 2026-12-01 |",
+            "| Shows the cart | API | not filed | Read the cart | 2026-12-01 |",
+            "",
+            "## Closed",
+            "",
+            "| Test | Layer | Ticket | Fails at step | Since | Closed | How |",
+            "|---|---|---|---|---|---|---|",
+            "| Ghost test | UI | not filed | Open the cart | 2026-11-01 | 2026-11-20 | fixed before it was filed |"
+          ],
+          "tests/ui/shop/orders/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(page):",
+            "    with step(\"Open the cart and verify it\"):",
+            "        expect(page, \"The cart\").to_have_title(\"Cart\")"
+          ],
+          "tests/api/shop/orders/cart/cart_api_test.py": [
+            "from src.fixtures.shop.test import expect, step, test",
+            "",
+            "",
+            "@test(\"Shows the cart\", tag=\"@regression\")",
+            "def test_cart(api):",
+            "    with step(\"Read the cart\"):",
+            "        expect(api.get(\"/api/cart\").status, \"The cart answers\").to_be(200)"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkKnownBugs",
       "name": "a known-bug row no test is titled by",
       "expect": [{ "level": "fail", "file": "specs/known-bugs.md", "message": "\"Ghost test\" — no UI test is titled so (or starts with it as its case id): fix the row, or remove it" }],
       "bad": {

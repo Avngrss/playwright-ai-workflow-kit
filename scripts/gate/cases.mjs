@@ -120,6 +120,33 @@ function checkBlockedSearched(files, report) {
   }
 }
 
+const BUG_CLAIM = /\b(stand is wrong|possible bug|a bug|the bug)\b/i;
+const TICKET = /\b[A-Z][A-Z0-9]+-\d+\b|#\d+\b/;
+const CODE_PATH = /[\w.-]+\/[\w./-]+\.\w{1,5}\b/;
+
+/**
+ * A case Blocked as the product's bug ("possible bug", "the stand is wrong") says what was read first (the verify skill,
+ * "When the stand differs"): its `searched:` names the decision behind the behaviour — a ticket (the story or design
+ * that set it, its comments) — and the product's code or its own tests — a file path. Blocking a right product as a
+ * bug costs a case and a developer's day. Only a Blocked line this branch or the working tree added: plans written
+ * before the rule keep what they had.
+ */
+function checkBugClaimSourced(_files, report) {
+  for (const { plan, file, notNow } of plansInProgress()) {
+    const before = atBase(file);
+    const old = new Set(before ? before.replace(/\r\n/g, "\n").split("\n") : []);
+    const unsourced = notNow.filter(
+      ({ status, line, reason, searched }) => status === "blocked" && !old.has(line) && BUG_CLAIM.test(reason ?? "") && !(searched && TICKET.test(searched) && CODE_PATH.test(searched)),
+    );
+    if (!unsourced.length) continue;
+    const named = unsourced.map(({ ids, title }) => (ids.length ? ids.join(", ") : `"${title}"`)).join("; ");
+    report.fail(
+      at(...plan.split("/")),
+      `${unsourced.length} case(s) Blocked as a bug without the sources read (${named}) — " · searched:" names the ticket that decided the behaviour (the story or design, its comments) and the product's code or its own tests (a file path); read them first: the product may be right (the verify skill, "When the stand differs")`,
+    );
+  }
+}
+
 /**
  * A plan with a case ready to implement holds none of the plan body's `<…>` (plans.md §Plan body): each is
  * filled from the live check and the sources, or its line is dropped — never a ready case shown to the user over
@@ -562,6 +589,7 @@ export const caseRules = [
   checkWholeCases,
   checkBrowsersPhoneScreens,
   checkBlockedSearched,
+  checkBugClaimSourced,
   checkPlanPlaceholders,
   checkScreenMap,
   checkProductLooked,

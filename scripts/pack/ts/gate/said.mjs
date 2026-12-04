@@ -30,7 +30,7 @@ export const rulesSaid = {
     ["spelled case URLs, a test not named after its case, a plan of TMS cases whose tests link none (warnings)", "const tms = caseLinks(<folder>), annotation: tms(<case id>), title \"<case id> · <case title>\" / \"<case id> · S<n> · <what it proves>\""],
   ]),
   checkSessionEndings: saidIn("spec", [["a session ended (sign-out, password change, sessions ended) on the shared one", "test.use({ session: \"own\" }), or \"signed-out\" then signIn()"]]),
-  checkKnownBugs: saidIn("spec", [["a specs/known-bugs.md row naming no test, a wrong layer, no ticket or step", "a row whose Test is a test's title, Layer API | UI | E2E, its Ticket and the step it fails at"]]),
+  checkKnownBugs: saidIn("spec", [["a specs/known-bugs.md row (above ## Closed) naming no test, a wrong layer, no ticket or step, a question that asks nothing", "a row whose Test is a test's title, Layer API | UI | E2E, its Ticket (an id, not filed, or question: <what, of whom>) and the step it fails at — npm run known-bugs -- add"]]),
   checkDraftLeftovers: saidIn("spec", [["a spec:draft skeleton left (a // Route: or // expect: comment, an unnamed step)", "every step written and named"]]),
   checkFixtureChain: saidIn("code", [["a fixture chain out of order — the entry not re-exporting its last layer or importing @playwright/test, a layer skipping its parent, Page Objects wired outside pages.fixture.ts", "each layer from the one before it, the entry exporting test and expect; Page Objects in pages.fixture.ts"]]),
   checkRolesFromMap: saidIn("code", [["roles written into code", "authConfig().roles / defaultRole, from specs/project-map.md §Auth"]]),

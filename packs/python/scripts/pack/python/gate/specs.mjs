@@ -265,12 +265,14 @@ function checkSessionEndings(files, report) {
 
 /**
  * specs/known-bugs.md names tests that exist, in their layer, each with its ticket and the step it fails at — a row
- * nobody's test matches would mark nothing, and a test would stay red for a filed bug.
+ * nobody's test matches would mark nothing, and a test would stay red for a filed bug. The Ticket is an id, `not filed`
+ * or `question: <what, of whom>`; rows under `## Closed` are the history and name no live test.
  */
 function checkKnownBugs(files, report) {
   const registry = at("specs", "known-bugs.md");
   if (!fs.existsSync(registry)) return;
   const rows = read(registry)
+    .split(/^## Closed\b/m)[0]
     .split(/\r?\n/)
     .filter((line) => line.startsWith("|"))
     .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim().replace(/^`|`$/g, "")))
@@ -281,6 +283,7 @@ function checkKnownBugs(files, report) {
     if (!["api", "ui", "e2e"].includes(layer.toLowerCase())) report.fail(registry, `"${test}" — Layer is API, UI or E2E, not "${layer}"`);
     else if (!named) report.fail(registry, `"${test}" — no ${layer} test is titled so (or starts with it as its case id): fix the row, or remove it`);
     if (!ticket || !step) report.fail(registry, `"${test}" — a row names its Ticket and the step it Fails at`);
+    else if (/^question\b/i.test(ticket) && !/^question:\s*\S/i.test(ticket)) report.fail(registry, `"${test}" — a question's Ticket says what was asked, of whom: "question: <what, of whom>"`);
   }
 }
 

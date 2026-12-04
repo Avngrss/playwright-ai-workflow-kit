@@ -201,7 +201,7 @@ browsers line. No file (a plan-only run, §1, or the block says why) → the sam
 
 Fixes the test, never the intended behaviour: this section orders the work, `code.md` §Healing says what is
 allowed. **One or two red tests** (the summary's "heal the red tests: <spec>:<line> …") — read only §8.2, the part
-of §8.5 its verdict needs, §8.7, §8.8 and §7. Still red → stop, its verdict in the summary. Three or more → §10.
+of §8.3 or §8.5 its verdict needs, §8.7, §8.8 and §7. Still red → stop, its verdict in the summary. Three or more → §10.
 A fix is written on its branch (`01-workflow.md` §A branch before the first file).
 
 ### 8.1 Explain a failure
@@ -209,7 +209,7 @@ A fix is written on its branch (`01-workflow.md` §A branch before the first fil
 Readable failures are built in (`code.md` §Failures explain themselves): never add failure helpers or a reporting
 fixture of your own. Read `reports/run-summary.md` first — its ❗ table (`.json`: the same in data, `changed` what moved
 under each test). Per failure: its verdict and cause, the check's name with expected vs received, the page and
-background errors if any, what to check by hand, and the next step (heal here, a refresh, a retest by hand). "Merged
+background errors if any, what to check by hand, and the next step (heal here, a refresh, §8.3). "Merged
 nearby" is where to start looking, never the verdict. Only explaining → stop there.
 
 ### 8.2 Evidence and verdict
@@ -224,18 +224,41 @@ missing → ask once. A verdict says where to look first, never what it is (its 
 | Not a bug — the stand or its data | its second pass, read on its summary line, never timed by hand: no test change, say so; failed again for another cause → that cause's row. A lookup changed → `Data:` + a change-log line; a refused account → the team's to unlock, never the assertion |
 | Not a bug — the product changed: refresh the plan | no test edit: `/plan <plan path> — <what changed>`, the finding as evidence (API: where it likely moved; screen: the text now shown) |
 | The test changed since it last passed — check the test first | that change (`changed.test`) against the case: the test's mistake → §8.7; right → the product is next (`npm run product:changes`) |
-| The product changed here — its ticket decides: a bug or intended | read the ticket (`changed.product`): intended → §8.4; not → a bug, §8.3 |
-| No change found where it failed — a bug, or the stand's data or deploy | the user retests: as the run saw → a bug (§8.3) or another build on the stand; as the case expects → the stand's data |
-| Not explained by the run — the agent decides | the user retests: a bug → §8.3, a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
-| Known bug looks fixed — retest the ticket | `plans.md` §Known bugs |
+| The product changed here — its ticket decides: a bug or intended | read the ticket and its comments (`changed.product`): intended → §8.4; not → §8.3 step 2 |
+| No change found where it failed — a bug, or the stand's data or deploy | the step by hand on the stand, in a clean context: as the case expects → the stand's data; as the run saw → §8.3 |
+| Not explained by the run — the agent decides | the step by hand on the stand: the behaviour differs → §8.3; a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
+| Known bug looks fixed — retest the ticket | run it once more, alone; green twice → closed (`plans.md` §Known bugs) |
 | Known bug — waiting for the fix | nothing |
 | Unstable — passed on a retry or alone | §8.6 |
 
-### 8.3 A bug confirmed by hand
+### 8.3 When the stand differs
 
-Only once the user has retested it by hand and a ticket exists — `plans.md` §Known bugs (the expectation and the
-test's code stay, the row, the change-log line; a ticket filed only on the user's yes, its text drafted in chat).
-Ask first: "Add <test> to specs/known-bugs.md with <ticket>, failing at "<step>"? 1. Yes · 2. No".
+One way for every place the stand differs from the case — a red test here or in triage (§10), a live check while
+planning, a step that cannot be written as the case says. The agent does each step itself; people only say yes to a
+tracker write and answer a question.
+
+1. **Did the product change?** The verdict and `changed` (what moved under the test), `npm run product:changes --
+   <app>`, the feature's tickets changed since the last green run (the map's tracker, read-only). A change that
+   explains it → not a bug: §8.4, nothing asked.
+2. **What do the sources say?** Strongest first, each quoted: the ticket that decided the behaviour (the story, the
+   design it names) and its comments; the product's code at its default branch (`npm run case:texts`, `git grep`
+   the shown text) and its own unit tests of it — a test named for the behaviour is the developers' intent; the
+   requirements. As the stand shows → **the case is outdated**: a `## Manual case corrections` line with the quote,
+   the test as the source says. As the case says → **a bug** (3). Silent, or two disagree → **a question** (4). A
+   guess is no source: a case Blocked as a bug names a ticket and a product file in its `searched:` (`qa:gate`).
+3. **A bug** — the map's tracker searched for an open one (the screen's text, the feature): found → its id. Else
+   seen twice in a clean context (a new browser context; the exact page, item and role; waited at least the app's
+   own retries), then its text in the plan's change log — Title · Environment · Steps (from a clean context) ·
+   Expected (its source) · Actual (how long waited) · Network or cause when known · Found by (case, spec) — no
+   personal data, a role or an item stands for a person. Row `not filed`; "File this bug in the tracker? 1. Yes ·
+   2. No" — written only on yes, then the row takes its id.
+4. **A question** — row `question: <what, of whom>`; asked in the run's last message with the quotes that disagree
+   or the places found silent, answerable with a word — unless the plan's change log already holds its answer. The
+   answer → a change-log line (who, when): as intended → the case corrected, the row closed; a bug → 3.
+
+The row and its end: `plans.md` §Known bugs (`npm run known-bugs -- add | close`) — the test waits grey; green
+twice → closed by its kind: a filed ticket once closed in the tracker, `not filed` → fixed before it was filed, a
+question → step 1 (the product changed).
 
 ### 8.4 Drift guard — requirement or technical?
 
@@ -321,7 +344,7 @@ answers yes / no.
    fitted to the product.
 3. **What changed — the source before the verdict.** Every value or behaviour that differs from the plan is traced,
    strongest source first: (1) the feature's tickets in the map's tracker (read-only) changed since the test's last
-   green run, and the docs they link; (2) the product's code when its repository is at hand (the function that
+   green run, their comments and the docs they link; (2) the product's code when its repository is at hand (the function that
    computes or formats the value); (3) its history, `git log -S<value or field>` and the ticket in the commit; (4)
    the stand, which shows what *is*, never that it is right. **A verdict cites its quote**: a ticket's field
    (`SHOP-412` acceptance criterion 3), a doc or product code `file:line`, a commit hash. A source not stating the
@@ -331,7 +354,7 @@ answers yes / no.
      corrections`), then the test;
    - the app's rule is older than the test → **Test assumption wrong — app rule since <ticket or commit>**: the test
      and the plan line that stated it, the quote in the change log; a TMS correction when the case says the same;
-   - no quote in 1–3 → **Possible bug**: nothing changed; asked in step 5.
+   - no change in 1–3 → §8.3 step 2: **outdated case**, **a bug** (row `not filed`) or **a question** — asked in step 5.
 4. **Do the work** — on the task's branch (`01-workflow.md` §A branch before the first file), nothing committed.
    *How* and the tests' mistakes: §8.7; *what*: step 3,
    each change in its own hunks so a "no" drops it cleanly. The touched tests: one `npm run verify` (§2); a fix that
@@ -350,8 +373,11 @@ answers yes / no.
    - Product changed — <ticket>: <before> → <now> — <its field | file:line | commit> — <tests> — <case> step <n>
    - Test assumption wrong — app rule since <ticket>: <rule> — <its field | file:line | commit> — <tests>
 
-   **Is this intended?** (no source — answer "1 yes, 2 no")
+   **Is this intended?** (sources silent or disagreeing — answer "1 yes, 2 no")
    1. <before> → <now> — <tests> — searched: <tickets, code, history>
+
+   **Bugs, not filed** (text in the plan's change log — file them in the tracker? "1 yes, 2 no")
+   1. <title> — <tests> — <source of the expected>
 
    Rerun: <n>/<n> green, no retry · gate passed
 
@@ -359,8 +385,8 @@ answers yes / no.
    ```
 6. **The answers** — **yes** → the plan and the test change (the plan skill's refresh, from triage, the answer as its
    source), the change-log line "confirmed by the user <date>"; TMS corrections listed for the user, never written
-   there without their yes. **no** → nothing changes, the test stays red; the agent drafts the bug (where, steps,
-   expected, seen); with its ticket → `specs/known-bugs.md` (§8.3). **No answer yet** → the questions wait in
+   there without their yes. **no** → a bug: §8.3 step 3, its row `not filed`; a yes to file it → the tracker, then
+   its id in the row. **No answer yet** → the questions wait in
    `state/triage-<date>.md`; the next triage starts from them.
 
 ## 11. Escaped bugs — what the suite misses

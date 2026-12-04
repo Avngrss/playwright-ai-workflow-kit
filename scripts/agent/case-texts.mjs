@@ -25,7 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPlans } from "../gate/plans.mjs";
-import { fetchSource, productSourcesOf, refOf } from "./product-since.mjs";
+import { fetchOf, LOGIN_WORDS, NO_PROMPT, productSourcesOf, refOf } from "./product-since.mjs";
 
 const USAGE = "npm run case:texts -- <app> [--repo <product repo>] [--ref <ref>] [--path <folder>] [--feature <slug>]";
 
@@ -53,8 +53,13 @@ function main(args) {
     console.log(`case:texts: no product repo at ${repo} — clone it there, or fix the app's \`product source:\` line (or --repo)`);
     process.exit(1);
   }
-  const git = (...rest) => execFileSync("git", ["-C", repo, ...rest], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  if (!fetchSource({ repo })) console.log(`! git fetch failed in ${repo} — read as it is locally`);
+  const git = (...rest) => execFileSync("git", ["-C", repo, ...rest], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: NO_PROMPT });
+  const fetch = fetchOf({ repo });
+  if (fetch.login) {
+    console.log(`case:texts: ${repo} not read — ${LOGIN_WORDS}`);
+    process.exit(1);
+  }
+  if (!fetch.fetched) console.log(`! git fetch failed in ${repo} — read as it is locally`);
   const ref = flag("ref") ?? refOf({ repo, ref: source?.ref ?? "origin/HEAD" });
   const scope = flag("path") ?? source?.folder;
   const feature = flag("feature");
