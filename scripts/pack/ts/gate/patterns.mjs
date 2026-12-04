@@ -24,7 +24,7 @@ const PATTERN_RULES = [
   { in: ["specs"], forbid: /\btest\.step\(\s*(?:\r?\n\s*)?["'`][a-z]/, says: "a step name starts with a lowercase letter — step names read as sentences" },
   { in: ["specs"], forbid: /\btest\.step\(\s*(?:\r?\n\s*)?["'`][^"'`]*\b(API|fixture|locator|payload|request|response)\b/, says: "a step name uses implementation words (API, fixture, locator, payload, request, response) — say what the person does" },
   // A test switched off says why; a known bug is marked with its ticket, so the report links it and says when it looks fixed.
-  { in: ["specs"], forbid: /\btest\.fail\(/, says: 'marks a known bug in the test\'s code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), "A bug confirmed by hand")' },
+  { in: ["specs"], forbid: /\btest\.fail\(/, says: 'marks a known bug in the test\'s code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill §8.3, "When the stand differs")' },
   { in: ["specs"], forbid: /\btest\.(skip|fixme)\(\s*(true\s*)?\)/, says: 'switches a test off without a reason — test.skip(condition, "<why>"); a known bug is a row of specs/known-bugs.md, an unstable test @flaky' },
   { in: ["specs"], code: true, forbid: /\btest(?:\.describe)?(?:\.serial|\.parallel)?\.only\s*\(|\btest\.step\.skip\s*\(/, says: "focuses or skips part of the suite (.only, test.step.skip) — a focused or skipped test passes without running as written; run one test with --grep or its file:line" },
   // An app under a path (https://host/shop) keeps it only with a relative address (src/setup/platforms.ts urlOf).

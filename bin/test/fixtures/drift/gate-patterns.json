@@ -82,7 +82,7 @@
       "rule": "checkPatterns",
       "name": "a spec marks a known bug in code, switches a test off without a reason, focuses a test",
       "expect": [
-        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "marks a known bug in the test's code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), \"A bug confirmed by hand\")" },
+        { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "marks a known bug in the test's code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill §8.3, \"When the stand differs\")" },
         { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "switches a test off without a reason — test.skip(condition, \"<why>\"); a known bug is a row of specs/known-bugs.md, an unstable test @flaky" },
         { "level": "fail", "file": { "ts": "tests/ui/shop/orders/cart/cart.ui.spec.ts", "python": "tests/ui/shop/orders/cart/cart_ui_test.py" }, "message": "focuses or skips part of the suite (.only, test.step.skip) — a focused or skipped test passes without running as written; run one test with --grep or its file:line" }
       ],

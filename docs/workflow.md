@@ -238,9 +238,14 @@ expected and received, what to check by hand, the next step.
   finding as its evidence.
 - **The test changed** — that change against the case first; **the product changed here** — its ticket
   decides: intended → a plan refresh, not → a bug.
-- **No change found / not explained** — you retest the step by hand. **A bug you confirmed**, once a ticket
-  exists, gets a row in `specs/known-bugs.md` on your yes. The test keeps its code and turns grey at its
-  step. A ticket is filed only on your yes.
+- **No change found / not explained** — the agent does the step on the stand, then decides by the sources (the
+  verify skill §8.3): the deciding ticket and its comments, the product's code and its own unit tests, the
+  requirements. As the stand shows → the case is outdated, corrected. As the case says → **a bug**: searched in the
+  tracker, reproduced twice in a clean context, its text drafted (no personal data), a `specs/known-bugs.md` row
+  `not filed` — the tracker is written only on your yes. Silent or disagreeing → **a question** for you, its row
+  `question: …`. The test keeps its code and turns grey at its step; the summary's ⏸ group says what it waits for
+  and how long. When it passes, the agent runs it once more; green twice → the row moves to `## Closed`.
+  `npm run known-bugs -- list` shows the waits.
 - **Unstable** (passed on a retry or alone) — confirmed with `--repeat-each 3`, then classified by cause. If the
   cause cannot be fixed now, the test is quarantined with `@flaky` and a `// flaky: <cause> — <ticket>`
   line (Python `# flaky: …`), and runs only in `npm run test:flaky`.
@@ -265,13 +270,14 @@ Playwright reports; the run summary itself is printed in the job's log.)
   then the stand, which shows what is, never that it is right. Every verdict quotes its source: a ticket's
   field, a `file:line`, a commit.
 - A ticket changed it → **Product changed**: the plan is refreshed first, then the test. The app's rule is
-  older than the test → **Test assumption wrong**: the test and its plan line. No source → **Is this
-  intended?** — a question for you; nothing changes until you answer.
+  older than the test → **Test assumption wrong**: the test and its plan line. Sources silent or disagreeing →
+  **Is this intended?** — a question for you; nothing changes until you answer. Sources saying the case → a bug
+  not filed, its text for you to approve.
 - The touched tests get one `npm run verify`. Nothing is committed, and nothing is written to the TMS or
   the tracker without your yes.
 
 You get one message (§5). Answer each question with its number: **yes** → the plan and the test change,
-the change log citing your answer; **no** → the test stays red and the agent drafts the bug. Unanswered
+the change log citing your answer; **no** → a bug: its row `not filed`, the tracker written on your yes. Unanswered
 questions wait in `state/triage-<date>.md` for the next triage.
 
 ### Coverage: `/coverage`
@@ -364,8 +370,8 @@ works.
 `/plan <bug id or link>` — the feature the bug breaks gets a block proving the result the bug says it
 should have: `npm run plan:block -- <plan> --bug state/sources/<id>.json`, the bug's steps and its
 expected result as the last step's expectation. What the app does now is the block's `Seen:` line,
-never a check. While the bug is open the test fails on it; once you have retested it by hand, it
-becomes a row of `specs/known-bugs.md` on your yes, and the run shows it grey at its step.
+never a check. While the bug is open the test fails on it: its row in `specs/known-bugs.md` (the bug's id) makes the
+run show it grey at its step.
 
 ### An E2E journey
 
@@ -689,9 +695,9 @@ paths with your own.
 | 9 | `/implement specs/shop/account/addresses/addresses.md Layer: visual · the list with two addresses · Approve baseline: no` | A screenshot test of its own in `addresses-visual.ui.spec.ts` / `addresses_visual_ui_test.py`, masks for generated values; reports that the baseline needs your approval |
 | 10 | `/verify shop tests/ui/shop/account/addresses/addresses.ui.spec.ts` | `npm run verify -- shop <spec paths>`: the gate, each new or changed check proven able to fail, one run with `--retries=0`, the block; then the Allure report at a local address, the reviews, a summary with one next command. "Verify the addresses tests." works too |
 | 11 | `/review specs/shop/account/addresses/addresses.md #1 #2 — tests/ui/shop/account/addresses/addresses.ui.spec.ts` | In a **new chat**: one line per finding, or "none". Paste the report back into the chat that wrote the tests: each finding fixed and verified again, or answered with the check that holds it |
-| 12 | `/heal explain`, then `/heal` | Both read `reports/run-summary.md` — `/heal` takes the tests its "heal the red tests" line names. `explain` stops at each failure's verdict, cause, expected and received, and what to check by hand. `/heal` acts on the verdict: the test changed → that change first; the product changed here → its ticket; no change found or not explained → you retest by hand; stand or data → its second pass decides, or the data is restored or the lookup changed; the product changed → `/plan <plan> — <what changed>`; test needs fixing → the smallest fix, re-checked live. The assertion never changes |
+| 12 | `/heal explain`, then `/heal` | Both read `reports/run-summary.md` — `/heal` takes the tests its "heal the red tests" line names. `explain` stops at each failure's verdict, cause, expected and received, and what to check by hand. `/heal` acts on the verdict: the test changed → that change first; the product changed here → its ticket; no change found or not explained → the sources decide: an outdated case, a bug (row `not filed`, filed on your yes) or a question; stand or data → its second pass decides, or the data is restored or the lookup changed; the product changed → `/plan <plan> — <what changed>`; test needs fixing → the smallest fix, re-checked live. The assertion never changes |
 | 13 | `/triage` or `triage the run https://ci.example/jobs/123` | The last local run, or — for a CI link — the job's `reports/` folder you unpack here. Every failure sorted by its verdict; moved paths and labels fixed on evidence; a changed value refreshed only with a quoted source, else asked as "is this intended?" — one message to answer `1 yes, 2 no` |
-| 14 | `I retested it by hand — it is a bug, ticket SHOP-456. Add it to known bugs.` | Asks before it adds the row to `specs/known-bugs.md` and a line to the plan's change log. The test keeps its code and shows grey at its step until the ticket is fixed |
+| 14 | `File the bug of TC-301.` | The bug's text from the plan's change log, shown first; on your yes it is written to the map's tracker and its id replaces `not filed` in `specs/known-bugs.md`. The test keeps its code and shows grey at its step until the ticket is fixed |
 | 15 | `/plan specs/shop/account/addresses/addresses.md — Street is now required` | A refresh: "Already automated" first, the `Blocked` lines re-checked, only the changed part checked again, the touched cases and tests updated, a `## Change log` line, asks before writing anything |
 | 16 | `/coverage https://tms.example/p/1/folders/42` | The coverage table of that folder: every case automated, to rework, not automated (why, since when) or inconsistent |
 | 17 | `/escaped-bugs specs/shop/account/addresses/addresses.md` | The tracker's bugs of that feature since the last check, each caught, caught weakly, no case, blocked, out of reach or not a product bug — from reading the tests; the changes grouped; writes only the plan's `- Escaped bugs:` line |

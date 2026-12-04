@@ -47,6 +47,7 @@
     "plan:log": "node scripts/agent/plan-tools.mjs log",
     "case:texts": "node scripts/agent/case-texts.mjs",
     "product:changes": "node scripts/agent/product-changes.mjs",
+    "known-bugs": "node scripts/agent/known-bugs.mjs",
     "spec:draft": "node scripts/agent/spec-draft.mjs",
     "stand:find": "node scripts/agent/stand-find.mjs",
     "env:prepare": "node scripts/agent/prepare-env.mjs",

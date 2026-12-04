@@ -75,7 +75,9 @@ prove this case, never to add one) · **the data** in every tenant each map acco
 read · **making it** (an API, an item kept for the tests alone); an account is never made — it is the user's.
 Only a way tried now lifts the block. The reason — the step, what stops it, what unblocks it, cheapest first —
 ends with ` · searched: <place> (<result>); …` or ` · searched: none (<why>)` where no search lifts it (a
-declined probe, a case the user kept); `qa:gate` warns without it.
+declined probe, a case the user kept); `qa:gate` warns without it. Blocked as the product's bug ("possible bug",
+"the stand is wrong") → the verify skill §8.3 first: its `searched:` names the deciding ticket and a product file
+(`qa:gate` fails a line added without them).
 
 ## Layers — one owner and one test per scenario
 
@@ -503,18 +505,23 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
 
 ## Known bugs — `specs/known-bugs.md`
 
-- A failing test whose step the user retested by hand and found broken is a **confirmed bug**: its
-  expectation stays as the case says, never bent to the bug, and its code is not touched.
+- Where the stand differs from a case — a red test, a live check while planning, a step that cannot be written as
+  the case says — the verify skill §8.3 decides: the product changed → a refresh; the sources say what the case
+  says → **a bug**; silent or disagreeing → **a question**. The expectation stays as the case and its source say,
+  never bent to the bug, and the test's code is not touched.
 - A bug's ticket (steps, expected, actual) as a source of coverage → one block proving its expected result:
   `npm run plan:block -- <plan> --bug state/sources/<id>.json` — its actual result is the block's `- Seen:`
   line, never an `expect`.
-- Its ticket is filed in the map's tracker only with the user's explicit yes (draft the text in chat). Once
-  the ticket exists, add one row — `| Test | Layer | Ticket | Fails at step | Since |`: the test's full title
-  or the case id it starts with · API, UI or E2E · the ticket · the step's title as the test names it · the
-  date — and a change-log line in the plan. The ticket URL comes from the file's `ticket link:` line, never a
-  spec. Never `test.fail`, `test.skip` or `@flaky` for it; the gate fails a row naming no test or missing its
-  ticket or step.
+- One row per waiting test: `npm run known-bugs -- add <test or case id> --ticket <id | "not filed" | "question: <what,
+  of whom>"> --step "<its step title>"` (a real test and one of its steps, else refused), and a change-log line in
+  the plan. `not filed`: the bug's text is in the change log, and the map's tracker is written only after the user's
+  explicit yes — then its id replaces it. A question's answer is a change-log line (who, when); a question is never
+  asked twice. The ticket URL comes from the file's `ticket link:` line, never a spec. Never `test.fail`,
+  `test.skip` or `@flaky` for it; the gate fails a row naming no test or missing its ticket or step.
 - The run marks the test itself (`src/fixtures/reporting.fixture.ts`): grey "Known bug — waiting for the
-  fix" while it fails at that step; red "Known bug looks fixed — retest the ticket" when it passes; red with
-  the real cause when anything else fails it. "Looks fixed" → the user retests: fixed → they close it, the
-  row leaves, the change log says so; not fixed → the test no longer catches the bug: fix the test.
+  fix" while it fails at that step (the run summary's ⏸ line: what it waits for, how many days); red "Known bug
+  looks fixed — retest the ticket" when it passes; red with the real cause when anything else fails it. "Looks
+  fixed" → run it once more, alone: red → the test no longer catches the bug, heal it; green twice → `npm run
+  known-bugs -- close <test> --how <fixed | fixed before it was filed | answered as intended | the product changed>`
+  — a filed ticket only once the tracker says it is closed (still open → the row stays, the last message says it
+  can be closed). The row moves to `## Closed` — the history, never removed — and the change log says so.

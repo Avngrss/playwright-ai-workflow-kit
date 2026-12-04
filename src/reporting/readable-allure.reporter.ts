@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import AllureReporter from "allure-playwright";
 import type { FullConfig, Suite, TestCase, TestError, TestResult, TestStep } from "@playwright/test/reporter";
 import { safeLogger } from "../logging/safe-logger.helper";
-import { ticketUrl, type KnownBug } from "../setup/known-bugs";
+import { ticketUrl, waitingFor, type KnownBug } from "../setup/known-bugs";
 import { defaultPlatform } from "../setup/platforms";
 import { explainFailure, type Explained } from "./failure-cause";
 import { contractFinding, openDialog, planOf, rewordedInProduct, screenFinding, type ContractFinding, type ScreenFinding } from "./product-change";
@@ -89,7 +89,7 @@ function readable(error: TestError, context: Context): { error: TestError; expla
   const explained = explainFailure({
     message: details,
     passed: context.passed,
-    knownBug: bug && { ticket: bug.ticket, step: bug.step },
+    knownBug: bug && { ticket: bug.ticket, step: bug.step, kind: bug.kind ?? "filed", since: bug.since },
     step: context.step,
     caseId: context.caseId,
     page: context.pageAtFailure,
@@ -347,7 +347,7 @@ export default class ReadableAllureReporter extends AllureReporter {
       // The locator an "element not found" missed — the run summary names it once for every test that missed it.
       const locator = explained.cause === "element not found" ? missedLocator(result.errors.map((each) => each.message ?? "").join("\n")) : undefined;
       const errorContext = result.attachments.find(({ name }) => name === "error-context")?.path;
-      const entry = { explained, checkByHand, step: context.step, ticket: knownBug?.ticket, plan, locator, app, dialog: passed ? undefined : openDialog(errorContext), changed: moved };
+      const entry = { explained, checkByHand, step: context.step, ticket: knownBug && waitingFor({ ...knownBug, kind: knownBug.kind ?? "filed" }), plan, locator, app, dialog: passed ? undefined : openDialog(errorContext), changed: moved };
       this.failures.set(test.id, entry);
       // The commit that changed what it checks, linked to its ticket (the tracker's address from specs/known-bugs.md).
       const changedBy = moved?.product?.ticket;

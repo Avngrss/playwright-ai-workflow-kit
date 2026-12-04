@@ -18,13 +18,13 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gitSince, ticketKeyPattern } from "../agent/product-since.mjs";
+import { gitSince, NO_PROMPT, ticketKeyPattern } from "../agent/product-since.mjs";
 
 /** At most this many needles are searched per test, each `git log -S` within GIT_TIMEOUT. */
 export const MAX_NEEDLES = 6;
 const GIT_TIMEOUT = 20_000;
 
-const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: GIT_TIMEOUT, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: GIT_TIMEOUT, maxBuffer: 16 * 1024 * 1024, windowsHide: true, env: NO_PROMPT });
 
 /**
  * The strings searched in the product for a failure's needles `{ texts, testIds, apiPaths }`: a text or a test id as

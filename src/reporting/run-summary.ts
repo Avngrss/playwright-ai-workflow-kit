@@ -356,7 +356,7 @@ function verdictReading(test: SummaryTest, data: SummaryData, plan: string): [st
   const since = test.app ? data.product?.[test.app]?.since : undefined;
   switch (test.verdict) {
     case "Known bug looks fixed — retest the ticket":
-      return [`known bug looks fixed${test.ticket ? `: ${test.ticket}` : ""}`, "retest the ticket"];
+      return [`known bug looks fixed${test.ticket ? `: ${test.ticket}` : ""}`, "run it once more — green twice: npm run known-bugs -- close"];
     case "The test changed since it last passed — check the test first": {
       const change = test.changed?.test;
       return [`the test changed: ${change?.local ? "uncommitted here" : (change?.commit ?? "since the last green run")}`, "check that change first (the agent: heal)"];
@@ -397,6 +397,21 @@ function rowsOf(tests: SummaryTest[]): Array<SummaryTest & { members?: SummaryTe
     else if (missed[0] === test) rows.push({ ...test, title: `${missed.length} tests miss the same locator ${test.locator}`, step: undefined, members: missed });
   }
   return rows;
+}
+
+/**
+ * A known bug's line in "⏸ Waiting on people": a filed ticket waits for its fix; a bug not filed and a question say
+ * what they wait for and how long, in a few words — the question itself stays in specs/known-bugs.md and the report:
+ * "question: <text> — to the analyst — unanswered for 3 days" → "question to the analyst — unanswered for 3 days";
+ * "… for 0 days" → "… since today".
+ */
+export function waitingLine(ticket?: string): string {
+  if (!ticket) return "known bug";
+  if (!/^bug not filed| — unanswered/.test(ticket)) return `${ticket} — waiting for the fix`;
+  const parts = ticket.split(" — ");
+  const age = parts.at(-1) ?? "";
+  const short = /^question:/i.test(ticket) ? ["question", parts.slice(1, -1).find((part) => /^to\b/i.test(part))].filter(Boolean).join(" ") + ` — ${age}` : ticket;
+  return short.replace(/ for 0 days$/, " since today");
 }
 
 /** The run's date and time as the summary's header says it: "03/12, 14:05". */
@@ -458,7 +473,7 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
 
   if (waiting.length) {
     lines.push("", "## ⏸ Waiting on people", "");
-    for (const test of waiting) lines.push(`- ${cut(test.title)} — ${test.ticket ? `${test.ticket} — waiting for the fix` : "known bug"}`);
+    for (const test of waiting) lines.push(`- ${cut(test.title)} — ${waitingLine(test.ticket)}`);
   }
 
   lines.push("");

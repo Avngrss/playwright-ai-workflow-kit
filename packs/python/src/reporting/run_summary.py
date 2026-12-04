@@ -259,6 +259,24 @@ def _cut(title: str, limit: int = 70) -> str:
     return f"{title[: limit - 1]}…" if len(title) > limit else title
 
 
+def waiting_line(ticket: str | None) -> str:
+    """A known bug's line in "⏸ Waiting on people" (run-summary.ts waitingLine): a filed ticket waits for its fix; a bug
+    not filed and a question say what they wait for and how long, in a few words — "question: <text> — to the analyst —
+    unanswered for 3 days" → "question to the analyst — unanswered for 3 days"; "… for 0 days" → "… since today"."""
+    if not ticket:
+        return "known bug"
+    if not re.search(r"^bug not filed| — unanswered", ticket):
+        return f"{ticket} — waiting for the fix"
+    parts = ticket.split(" — ")
+    age = parts[-1]
+    if re.match(r"question:", ticket, re.I):
+        to = next((part for part in parts[1:-1] if re.match(r"to\b", part, re.I)), None)
+        short = " ".join(part for part in ("question", to) if part) + f" — {age}"
+    else:
+        short = ticket
+    return re.sub(r" for 0 days$", " since today", short)
+
+
 def _cell(text: str) -> str:
     return re.sub(r"\s*\n\s*", " ", text.replace("|", "\\|"))
 
@@ -281,7 +299,7 @@ def _verdict_reading(test: Data, data: Data, plan: str) -> tuple[str, str]:
     changed = test.get("changed") or {}
     ticket = test.get("ticket")
     if verdict == "Known bug looks fixed — retest the ticket":
-        return "known bug looks fixed" + (f": {ticket}" if ticket else ""), "retest the ticket"
+        return "known bug looks fixed" + (f": {ticket}" if ticket else ""), "run it once more — green twice: npm run known-bugs -- close"
     if verdict == "The test changed since it last passed — check the test first":
         change = changed.get("test") or {}
         how = "uncommitted here" if change.get("local") else change.get("commit") or "since the last green run"
@@ -419,8 +437,7 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
     if waiting:
         lines.extend(["", "## ⏸ Waiting on people", ""])
         for test in waiting:
-            on = f"{test['ticket']} — waiting for the fix" if test.get("ticket") else "known bug"
-            lines.append(f"- {_cut(test['title'])} — {on}")
+            lines.append(f"- {_cut(test['title'])} — {waiting_line(test.get('ticket'))}")
 
     lines.append("")
     if data["stalePlans"]:

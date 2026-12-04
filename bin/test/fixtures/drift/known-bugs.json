@@ -1,0 +1,39 @@
+{
+  "about": "R7 drift guard (e): specs/known-bugs.md → the rows that mark tests and how each reads in a report (src/setup/known-bugs.ts knownBugsIn / waitingFor, packs/python/src/setup/known_bugs.py known_bugs_in / waiting_for). `text` the file's lines, `now` the moment the age is counted at, `rows` each active row with `waiting`.",
+  "cases": [
+    {
+      "name": "a filed ticket, a bug not filed, a question; the Closed history marks nothing",
+      "now": "2026-12-04T09:00:00.000Z",
+      "text": [
+        "# Known bugs",
+        "",
+        "- ticket link: https://tracker.example/issue/{id}",
+        "",
+        "| Test | Layer | Ticket | Fails at step | Since |",
+        "|---|---|---|---|---|",
+        "| TC-101 | UI | SHOP-7 | Pay and verify the total | 2026-11-20 |",
+        "| TC-102 · Cart keeps its items | API | not filed | Read the cart | 2026-12-03 |",
+        "| TC-103 | E2E | `question: is delivery part of the total — to the product owner` | Pay | 2026-12-04 |",
+        "| TC-104 | UI | not filed | Open the cart | someday |",
+        "",
+        "## Closed",
+        "",
+        "| Test | Layer | Ticket | Fails at step | Since | Closed | How |",
+        "|---|---|---|---|---|---|---|",
+        "| TC-100 | UI | SHOP-5 | Open the cart | 2026-10-01 | 2026-10-20 | fixed |"
+      ],
+      "rows": [
+        { "test": "TC-101", "layer": "ui", "ticket": "SHOP-7", "kind": "filed", "step": "Pay and verify the total", "since": "2026-11-20", "url": "https://tracker.example/issue/SHOP-7", "waiting": "SHOP-7" },
+        { "test": "TC-102 · Cart keeps its items", "layer": "api", "ticket": "not filed", "kind": "not filed", "step": "Read the cart", "since": "2026-12-03", "url": null, "waiting": "bug not filed for 1 day" },
+        { "test": "TC-103", "layer": "e2e", "ticket": "question: is delivery part of the total — to the product owner", "kind": "question", "step": "Pay", "since": "2026-12-04", "url": null, "waiting": "question: is delivery part of the total — to the product owner — unanswered for 0 days" },
+        { "test": "TC-104", "layer": "ui", "ticket": "not filed", "kind": "not filed", "step": "Open the cart", "since": "someday", "url": null, "waiting": "bug not filed" }
+      ]
+    },
+    {
+      "name": "no tracker: no ticket link, no address",
+      "now": "2026-12-04T09:00:00.000Z",
+      "text": ["# Known bugs", "", "| Test | Layer | Ticket | Fails at step | Since |", "|---|---|---|---|---|", "| TC-105 | UI | #12 | Pay | 2026-11-04 |"],
+      "rows": [{ "test": "TC-105", "layer": "ui", "ticket": "#12", "kind": "filed", "step": "Pay", "since": "2026-11-04", "url": null, "waiting": "#12" }]
+    }
+  ]
+}

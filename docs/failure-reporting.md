@@ -34,7 +34,7 @@ minutes; then one count line and, for a regression run, the product's merges sin
 the same locator are one row; a test that passed only on a retry or alone is listed, but no "heal" for it.
 "Merged nearby" (the plan's latest tickets first, then merges touching the test's area) is where to start
 looking, never the verdict — and none is named beside a failure the stand's data, a sign-in or a setting
-explains. **⏸ Waiting on people**: one line per known bug. All green, or the stand down → one line.
+explains. **⏸ Waiting on people**: one line per known bug — a filed ticket, a bug not filed or a question, with its age. All green, or the stand down → one line.
 
 The last line names the one thing to tell the agent, by how many tests need a look (a known bug still
 failing at its step and a pass on a retry do not count): one or two → `Next — tell the agent in this test
@@ -113,17 +113,18 @@ Playwright HTML report (`playwright-report/`).
   test does not reach its check — test-results/verify.log holds the error".
 - **Quarantine:** a flaky test whose cause cannot be fixed now gets `@flaky` with a reason and runs
   only in `npm run test:flaky`.
-- **Known bugs** (`specs/known-bugs.md`): add a row once you have confirmed the bug by hand and a
-  ticket exists. The row holds the test, its layer, the ticket, the step it fails at, and the date.
-  The test's code stays as it is. The run then marks the test itself:
+- **Known bugs** (`specs/known-bugs.md`): a test waiting on people — a bug filed (its ticket), a bug `not filed`
+  yet (its text drafted, filed only on your yes), or a `question: <what, of whom>`. The agent adds the row
+  (`npm run known-bugs -- add`) once the sources decide it (the verify skill §8.3); the row holds the test, its
+  layer, the ticket, the step it fails at, and the date. The test's code stays as it is. The run then marks it:
   - while it fails at that step, it is grey: "Known bug — waiting for the fix";
-  - when it passes, it is red: "Known bug looks fixed — retest the ticket";
+  - when it passes, it is red: "Known bug looks fixed — retest the ticket" — the agent runs it once more;
   - when it fails anywhere else, it is red with the real cause, plus a note that the known bug is
     not what failed it this time.
 
   Never mark a known bug in code (`test.fail`, `test.skip`; Python `pytest.mark.xfail`, `pytest.skip`) or
-  with `@flaky`; `qa:gate` fails `test.fail` and `xfail`. The
-  row leaves once the ticket is retested and closed.
+  with `@flaky`; `qa:gate` fails `test.fail` and `xfail`. Green twice, the row moves to `## Closed`
+  (`npm run known-bugs -- close`, with how it ended) — the history. `npm run known-bugs -- list`: what waits and how long.
 
 ## 5. The Allure report
 
@@ -172,4 +173,4 @@ The summary's last line says what to tell the agent (§1).
 | `/triage` | Three or more red tests, or a CI run: every failure sorted by its verdict, every changed expectation traced to a quoted source, one message with what was fixed and what to answer |
 | `/plan <plan> — <what changed>` | Refreshes a plan the product changed under (the summary's `Plans to refresh`) |
 
-A confirmed bug becomes a `specs/known-bugs.md` row, added on your yes.
+A bug or a question becomes a `specs/known-bugs.md` row; the tracker is written only on your yes.

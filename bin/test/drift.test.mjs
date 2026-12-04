@@ -5,7 +5,8 @@
  * run_summary.py). The shared cases of bin/test/fixtures/drift/ run against both: readable.json — a raw error each
  * runner words its own way → the one readable text; causes.json — a failure's facts (with what moved under it) → its
  * cause and verdict, every cause and every verdict of scripts/report/causes.json reached; needles.json (and every
- * readable case) → the needles core searches; summary.json — a run's tests → the same summary Markdown and data.
+ * readable case) → the needles core searches; summary.json — a run's tests → the same summary Markdown and data;
+ * known-bugs.json — specs/known-bugs.md → the rows that mark tests (src/setup/known-bugs.ts, known_bugs.py) and their wait.
  * The TypeScript reading runs through Node's type stripping; the Python one through pytest (bin/test/python/drift_units_test.py).
  */
 import assert from "node:assert/strict";
@@ -28,6 +29,7 @@ const readable = readJson("readable.json").cases;
 const causes = readJson("causes.json").cases;
 const needles = readJson("needles.json").cases;
 const summary = readJson("summary.json");
+const knownBugCases = readJson("known-bugs.json").cases;
 const vocabulary = JSON.parse(fs.readFileSync(path.join(KIT, "scripts", "report", "causes.json"), "utf8"));
 const verdictOf = (label) => vocabulary.causes.find((cause) => cause.label === label)?.verdict;
 // The words each pack's check by hand names its own helper with.
@@ -41,8 +43,10 @@ async function tsReading() {
   const own = (text) => text.replace(/from "\.\.\/\.\.\/scripts\/report\/causes\.json";/, `from ${JSON.stringify(causesUrl)} with { type: "json" };`).replace(/from "\.\/(failure-cause|what-changed)";/g, 'from "./$1.mts";');
   for (const name of ["failure-cause", "readable-error", "what-changed", "run-summary"]) fs.writeFileSync(path.join(dir, `${name}.mts`), own(source(`${name}.ts`)));
   const load = (name) => import(pathToFileURL(path.join(dir, `${name}.mts`)).href);
-  const [cause, error, changed, run] = await Promise.all(["failure-cause", "readable-error", "what-changed", "run-summary"].map(load));
-  return { dir, explainFailure: cause.explainFailure, readableMessage: error.readableMessage, needlesOf: changed.needlesOf, runSummary: run.runSummary, afterSecondPass: run.afterSecondPass };
+  // The known-bugs reader resolves its file from __dirname, which an ES module lacks: any folder does, the text is given.
+  fs.writeFileSync(path.join(dir, "known-bugs.mts"), fs.readFileSync(path.join(KIT, "src", "setup", "known-bugs.ts"), "utf8").replace(/\b__dirname\b/g, JSON.stringify(dir)));
+  const [cause, error, changed, run, bugs] = await Promise.all(["failure-cause", "readable-error", "what-changed", "run-summary", "known-bugs"].map(load));
+  return { dir, explainFailure: cause.explainFailure, readableMessage: error.readableMessage, needlesOf: changed.needlesOf, runSummary: run.runSummary, afterSecondPass: run.afterSecondPass, knownBugsIn: bugs.knownBugsIn, waitingFor: bugs.waitingFor };
 }
 
 const spelled = (text, locators, language) => Object.entries(locators ?? {}).reduce((out, [placeholder, each]) => out.replaceAll(placeholder, each[language]), text);
@@ -121,6 +125,13 @@ test("the TypeScript reading gives every shared case its readable text, cause, v
   for (const each of needles) assert.deepEqual(tsNeedles(each.ts), each.needles, each.name);
 });
 
+/** The TypeScript reading of a known-bugs case: each active row with how it reads in a report. */
+const tsKnownBugs = (each) => ts.knownBugsIn(each.text.join("\n")).map((bug) => ({ ...bug, url: bug.url ?? null, waiting: ts.waitingFor(bug, Date.parse(each.now)) }));
+
+test("the TypeScript pack reads specs/known-bugs.md as each case says", () => {
+  for (const each of knownBugCases) assert.deepEqual(tsKnownBugs(each), each.rows, each.name);
+});
+
 test("the TypeScript run summary holds each case's words", () => {
   const home = summaryHome();
   try {
@@ -165,6 +176,7 @@ test("the Python reading gives the same — its check by hand, note, needles and
       assert.equal(pySays.note ?? undefined, tsSays.note, `${each.name}: note`);
     }
     for (const each of [...needles, ...readable]) assert.deepEqual(written.needles[each.name], tsNeedles(each.ts), `${each.name}: needles`);
+    for (const each of knownBugCases) assert.deepEqual(written.knownBugs?.[each.name], tsKnownBugs(each), `${each.name}: known bugs`);
     for (const each of summary.cases) {
       const { markdown, data } = tsSummary(each, home);
       const pySays = written.summaries[each.name];

@@ -54,7 +54,7 @@ const PATTERN_RULES = [
   {
     in: ["specs"],
     forbid: /\bpytest\.mark\.xfail\b|\bpytest\.xfail\s*\(|(?<![.\w])xfail\s*\(/,
-    says: 'marks a known bug in the test\'s code (pytest.mark.xfail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), "A bug confirmed by hand")',
+    says: 'marks a known bug in the test\'s code (pytest.mark.xfail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill §8.3, "When the stand differs")',
   },
   {
     in: ["specs"],

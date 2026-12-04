@@ -66,6 +66,7 @@ Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `same
 | `tests[].dialog` | string, or absent | a dialog open at the failure (its name, `""` unnamed) |
 | `tests[].mergedNearby` · `productQuiet` | string[] · boolean | merges near it (its plan's latest tickets first, then its area's words, three at most) — context, never a verdict; none for a cause with its own reason (the stand's data, a sign-in, a setting, a cleanup, the test's code, a known bug) · merges read, none near it |
 | `tests[].productChange` | `{ tickets, how: "dialog", dialog }` | it waited while a dialog was open: the product probably changed |
+| `tests[].ticket` | string, or absent | a known bug's wait (`specs/known-bugs.md`): the ticket id; `bug not filed[ for <n> day(s)]`; `question: <what, of whom> — unanswered[ for <n> day(s)]` — the ⏸ line reads it |
 | `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
 
 `counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats.

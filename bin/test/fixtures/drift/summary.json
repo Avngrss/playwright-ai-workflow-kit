@@ -373,6 +373,67 @@
    ],
    "absent": []
   },
+ {
+  "name": "waiting on people: a filed bug, a bug not filed, an open question",
+  "entries": [
+   {
+    "id": "pass-0",
+    "title": "A passing test 1",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 100,
+    "project": "ui:shop",
+    "outcome": "expected"
+   },
+   {
+    "id": "filed",
+    "title": "TC-201 · Cart total includes delivery",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 10,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "SHOP-3"
+   },
+   {
+    "id": "not-filed",
+    "title": "TC-202 · Cart keeps its items",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 20,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "bug not filed for 3 days"
+   },
+   {
+    "id": "question",
+    "title": "TC-203 · Cart total after paying",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 30,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "question: is the total kept after paying — to the product owner — unanswered for 0 days"
+   }
+  ],
+  "expect": [
+   "⏸ 3 waiting on people",
+   "- TC-201 · Cart total includes delivery — SHOP-3 — waiting for the fix",
+   "- TC-202 · Cart keeps its items — bug not filed for 3 days",
+   "- TC-203 · Cart total after paying — question to the product owner — unanswered since today"
+  ],
+  "absent": [
+   "Needs attention"
+  ]
+ },
   {
    "name": "the stand down: one line",
    "entries": [

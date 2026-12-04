@@ -2,10 +2,11 @@
  * The product looked at — `npm run kit:test`: the map's `product source:` lines (core's reader), `npm run
  * product:changes`, test:regression's look before the run and its last green day (scripts/run-tests.mjs), what moved
  * under a red test (scripts/report/what-moved.mjs), the gate's "product looked at" rule and case:texts reading the
- * map. The product is a temporary git repo cloned from a bare origin next to the test home.
+ * map, a remote that wants a login read as not read. The product is a temporary git repo cloned from a bare origin
+ * next to the test home.
  */
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -119,6 +120,23 @@ test("product:changes appends one block per look; a source not on this machine i
   assert.match(gone.out, /^web-gone: not read — no repo at .*$/m);
   assert.match(gone.out, /Nothing written .*`- Product source: none — <why>`/);
   assert.equal(read("state/product-changes/shop.md").match(/^## /gm).length, 2);
+});
+
+test("a product remote that wants a login: git never waits for one — the source reads not read", async (t) => {
+  const { base, node } = setup(t);
+  // A remote answering every request with 401, in a process of its own (the script under test blocks this one).
+  const server = spawn(process.execPath, ["-e", 'require("http").createServer((q, s) => { s.writeHead(401, { "WWW-Authenticate": "Basic realm=shop" }); s.end(); }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });'], { stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => server.kill());
+  const port = await new Promise((resolve) => server.stdout.once("data", (chunk) => resolve(String(chunk).trim())));
+  gitAt(path.join(base, "web-shop"))("remote", "set-url", "origin", `http://127.0.0.1:${port}/web-shop.git`);
+  // No credential helper of this machine answers for it: an empty global config, no system one.
+  fs.writeFileSync(path.join(base, "empty.gitconfig"), "");
+  const env = { ...withoutCi(), GIT_CONFIG_GLOBAL: path.join(base, "empty.gitconfig"), GIT_CONFIG_NOSYSTEM: "1" };
+  const started = Date.now();
+  const done = node("scripts/agent/product-changes.mjs", ["shop", "--since", "2000-01-01"], env);
+  assert.equal(done.status, 0, done.out);
+  assert.match(done.out, /^web-shop: not read — git: the remote asks for a login and git here never prompts/m);
+  assert.ok(Date.now() - started < 25_000, "no wait for a prompt");
 });
 
 test("test:regression looks at the product first (reports/product-since.json); only a full green run is the last green day", async (t) => {
