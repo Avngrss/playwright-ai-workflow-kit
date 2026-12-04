@@ -50,7 +50,11 @@ test("moved aside, then back when the run did not write them; a file written aga
 test("a refusal written during the run keeps the files aside", (t) => {
   const dir = stateHome(t);
   moveAside(dir, ["shop"], ["manager"]);
-  fs.writeFileSync(path.join(dir, "state", KEPT[0]), '{"refused":true}');
+  const refusal = path.join(dir, "state", KEPT[0]);
+  fs.writeFileSync(refusal, '{"refused":true}');
+  // A file system's time can be coarser than the clock: the refusal may carry a time from before the move.
+  const before = new Date(Date.now() - 60_000);
+  fs.utimesSync(refusal, before, before);
   assert.deepEqual(settleAside().back, []);
   assert.ok(FILES.every((name) => fs.existsSync(path.join(dir, "state", `${name}.aside`))));
 });
