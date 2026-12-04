@@ -1,0 +1,189 @@
+.claude/commands/heal.md
+  s_d22d32a80340a3::t_77299f184a9caf 10
+.claude/rules/02-guardrails.md
+  s_d22d32a80340a3::t_d0bf96e2bc9c78 68-71
+.claude/rules/code.md
+  s_d22d32a80340a3::t_5de8b23cda0df4 242-244,249-252,260-266
+.claude/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_f750d3ee4a8a16 201-205
+.claude/rules/live-app.md
+  s_d22d32a80340a3::t_9199fa8bae3e6b 45-47,86-87
+.claude/rules/plans.md
+  s_d22d32a80340a3::t_7286de167cf7db 33-34,42,77-79,208-222,245-246,257-259,284-286,313-315,400-410,454-461,507-510,514-519,521-526
+.claude/rules/specs.md
+  s_d22d32a80340a3::t_550496b66b2a8d 162
+.claude/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_7edd1b8979a2b9 41-49,57-58
+.claude/skills/plan/SKILL.md
+  s_d22d32a80340a3::t_d0c2f65f3d75c2 66-70,175-176,245-246,297-298
+.claude/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_20e3e547e4acbd 31,40,66-68,90-91,93-94,217,223-226,239-243,245-274,317-321,368-378,383,393,412,415-417,424-425
+.cursor/commands/heal.md
+  s_d22d32a80340a3::t_25943523a8b702 8
+.cursor/rules/02-guardrails.mdc
+  s_d22d32a80340a3::t_d05bf88bef0863 72-75
+.cursor/rules/code.mdc
+  s_d22d32a80340a3::t_7b3e6ea0e97556 242-244,249-252,260-266
+.cursor/rules/data-and-fixtures.mdc
+  s_d22d32a80340a3::t_ff7c7321f0362a 199-203
+.cursor/rules/live-app.mdc
+  s_d22d32a80340a3::t_f14b21a6b66181 44-46,85-86
+.cursor/rules/plans.mdc
+  s_d22d32a80340a3::t_c2e9d91d9ac850 2,34-35,43,78-80,209-223,246-247,258-260,285-287,314-316,401-411,455-462,508-511,515-520,522-527
+.cursor/rules/specs.mdc
+  s_d22d32a80340a3::t_2f2f3d7783bc40 163
+.github/copilot-instructions.md
+  s_d22d32a80340a3::t_218c6735fd23a1 270-273
+.github/instructions/code.instructions.md
+  s_d22d32a80340a3::t_198fc9204f3b0b 241-243,248-251,259-265
+.github/instructions/data-and-fixtures.instructions.md
+  s_d22d32a80340a3::t_6f26991f22b2e9 198-202
+.github/instructions/live-app.instructions.md
+  s_d22d32a80340a3::t_1b03b7d4f5bcf1 43-45,84-85
+.github/instructions/plans.instructions.md
+  s_d22d32a80340a3::t_a5544ea863ab40 3,33-34,42,77-79,208-222,245-246,257-259,284-286,313-315,400-410,454-461,507-510,514-519,521-526
+.github/instructions/specs.instructions.md
+  s_d22d32a80340a3::t_c484cbab204f4b 162
+.github/skills/heal/SKILL.md
+  s_d22d32a80340a3::t_4ea332912d299b 11
+.github/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_4393a5f86fd81f 41-49,57-58
+.github/skills/plan/SKILL.md
+  s_d22d32a80340a3::t_54e1ea749deeb8 66-70,175-176,245-246,297-298
+.github/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_2317b40ea347e9 31,40,66-68,90-91,93-94,217,223-226,239-243,245-274,317-321,368-378,383,393,412,415-417,424-425
+.gitignore
+  s_d22d32a80340a3::t_28216d4ff5418c 40-41
+agents/commands/heal.md
+  s_d22d32a80340a3::t_b3e78273f925e6 9
+agents/rules/02-guardrails.md
+  s_d22d32a80340a3::t_6734410952ba07 70-73
+agents/rules/code.md
+  s_d22d32a80340a3::t_b53f01adc7d42f 108-110,115-118,126-132
+agents/rules/live-app.md
+  s_d22d32a80340a3::t_7e7947e9f4d383 15-17,56-57
+agents/rules/plans.md
+  s_d22d32a80340a3::t_efabe87e32197e 2,33-34,42,77-79,207-221,244-245,256-258,283-285,312-314,399-409,453-460,506-509,513-518,520-525
+agents/rules/specs.md
+  s_d22d32a80340a3::t_745b6598b0e578 61
+agents/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_78aa119c93e8b7 40-48,56-57
+agents/skills/plan/SKILL.md
+  s_d22d32a80340a3::t_77c0e673b0947a 65-69,174-175,244-245,296-297
+agents/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_23bb249945520c 30,39,58-60,82-83,85-86,209,215-218,231-235,237-266,286-290,337-347,352,362,381,384-386,393-394
+docs/auth-strategy.md
+  s_d22d32a80340a3::t_2a2e1bf3c1c5c5 4-5,49,66,68-69,77-78,81-90,99-101,103-105,130
+docs/failure-reporting.md
+  s_d22d32a80340a3::t_9d8466e7807da5 4-5,16-28,31-53,57-61,66-72,75-77,110,116-119,121,126-127,176
+docs/test-strategy.md
+  s_d22d32a80340a3::t_af78eccff92511 117,119-120,249,251-254
+docs/workflow.md
+  s_d22d32a80340a3::t_58849b88538642 7-16,101-104,112-113,122-130,142-144,151-152,156-163,176,179-180,183-184,189-191,196,235,237,243-253,255,277-279,284,305,377-378,388,433-437,472,487,489,497-498,548-575,693,699,702,704
+package.json
+  s_d22d32a80340a3::t_e66e005fbdbf45 4,29,32-36,39-40,53,68-69
+scripts/agent/can-fail-pick.mjs
+  s_d22d32a80340a3::t_c9d33b772f7309 1-194
+scripts/agent/case-texts.mjs
+  s_d22d32a80340a3::t_7a1b5c5290505a 1-96
+scripts/agent/fresh-roles.mjs
+  s_d22d32a80340a3::t_ef80506bcadcb7 1-72
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_a91d73be8f85fd 20,26,28,30,35-41,50-51
+scripts/agent/known-bugs.mjs
+  s_d22d32a80340a3::t_fae25d7ff1004a 1-201
+scripts/agent/page-look.mjs
+  s_d22d32a80340a3::t_bd474a6d2342c3 1-157
+scripts/agent/page-probe.mjs
+  s_d22d32a80340a3::t_ccfb1aa1d0e595 1-84
+scripts/agent/plan-block.mjs
+  s_d22d32a80340a3::t_ae659fe9c07647 27-41,70,179,223-369,371
+scripts/agent/plan-confirm.mjs
+  s_d22d32a80340a3::t_65d17e4358dcf4 110-112,142-148,151-156
+scripts/agent/plan-tools.mjs
+  s_d22d32a80340a3::t_dc3673920af52f 1-234
+scripts/agent/product-changes.mjs
+  s_d22d32a80340a3::t_45727d9f312558 1-77
+scripts/agent/product-since.mjs
+  s_d22d32a80340a3::t_a2d45d8e92c51a 1-198
+scripts/agent/screen-requests.mjs
+  s_d22d32a80340a3::t_3d451430887b67 1-143
+scripts/agent/verify.mjs
+  s_d22d32a80340a3::t_9a6338b37f4d6d 6,15-17,32-35,60,68,110,116-121,307,443-465,521-525,528-534,549-551,617-622,661
+scripts/gate/cases.mjs
+  s_d22d32a80340a3::t_b1c80c172ab6f5 3,5-6,123-149,487-586,588,592,594-595
+scripts/gate/check.mjs
+  s_d22d32a80340a3::t_b122f82610ef53 20-23,29-31,34-47,59
+scripts/gate/rules.mjs
+  s_d22d32a80340a3::t_d6a211044e5d23 1-17
+scripts/gate/said.mjs
+  s_d22d32a80340a3::t_5edb5d0cbadae9 1-73
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_4a83ef4b55f9a8 19,57-131,144,154-155,177-209
+scripts/pack/python.mjs
+  s_d22d32a80340a3::t_f85fb2115c18f2 17,19-20,225,241-246
+scripts/pack/python/agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_cb31b862e570c5 164-168
+scripts/pack/python/agents/rules/plans.md
+  s_d22d32a80340a3::t_533548d7b2c670 18-20
+scripts/pack/python/agents/skills/implement/SKILL.md
+  s_d22d32a80340a3::t_cfdf8776bbdb87 140-142
+scripts/pack/python/gate/patterns.mjs
+  s_d22d32a80340a3::t_58775c1d11ebbc 57,155-169
+scripts/pack/python/gate/said.mjs
+  s_d22d32a80340a3::t_51d486f46884c4 1-62
+scripts/pack/python/gate/specs.mjs
+  s_d22d32a80340a3::t_39870e554d56f1 268-269,275,286
+scripts/pack/python/look.mjs
+  s_d22d32a80340a3::t_84cf9b4bab8b9b 1-30
+scripts/pack/python/look_page.py
+  s_d22d32a80340a3::t_d70d2bbc6c32f4 1-84
+scripts/pack/python/run.mjs
+  s_d22d32a80340a3::t_e9bad5ae969822 291,294
+scripts/pack/python/spoil.mjs
+  s_d22d32a80340a3::t_ba42e876c14ed2 1-93
+scripts/report/causes.json
+  s_d22d32a80340a3::t_2f0642fa3b9974 3,6-9,15-16,19-20,25-26,30-35
+scripts/report/report-categories.mjs
+  s_d22d32a80340a3::t_dcef9e93227c83 1-5,7-9,13,15
+scripts/report/what-moved.mjs
+  s_d22d32a80340a3::t_664c108929f354 1-178
+scripts/run-tests.mjs
+  s_d22d32a80340a3::t_dbc14b61eb1d9b 5,10-13,76-83,86,88,90-98,112,118,128-129,164-214,240-244,246
+specs/known-bugs.md
+  s_d22d32a80340a3::t_1ff5b381853129 3,7-8,11-19,25-33
+specs/project-map.md
+  s_d22d32a80340a3::t_04049986d7abd0 87-92,101-102,105-112,137-148
+src/reporting/allure_post.py
+  s_d22d32a80340a3::t_fd0e4d2c87e8b6 11-12,24,123-124,169-198
+src/reporting/failure_cause.py
+  s_d22d32a80340a3::t_32734a05db37c7 13-14,47-50,65,153-155,237-238,240-241,244,247-256,266-308
+src/reporting/plugin.py
+  s_d22d32a80340a3::t_1493ea6e407516 51,55-56,475,479-490,492-500,512-513,525,535,540-544,565,572-575,579-620,829,863,887,891,896,932-942
+src/reporting/product_change.py
+  s_d22d32a80340a3::t_357a187a394bc6 14,232-297
+src/reporting/run_summary.py
+  s_d22d32a80340a3::t_b626db07c451e0 6-7,13-14,21,31-41,50-57,115-199,211-213,226-235,238,240-242,244-246,258-370,376-378,380-394,397-442,444-445,447-448,451-452,458-459,462-464,467,470,472-474,481-482,484-487,489-490,492
+src/reporting/what_changed.py
+  s_d22d32a80340a3::t_34f9a3d29252f5 1-78
+src/setup/app_wide.py
+  s_d22d32a80340a3::t_f02a82ef187453 14,25,97-118
+src/setup/known_bugs.py
+  s_d22d32a80340a3::t_74110231c95f83 1-4,9-10,12,22-24,32,42-71,73,79-81,85-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1273d70ef69c6f1298440fed469fabfab22484b",
+  "prompts": {},
+  "sessions": {
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
