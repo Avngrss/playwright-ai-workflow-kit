@@ -3,7 +3,7 @@
  * then each check this run wrote proven able to fail, then one run of the tests with their neighbours,
  * then one block to paste, every number copied from the run's own result files.
  *
- *   npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--with-browsers]
+ *   npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--fresh-role <role…>] [--with-browsers]
  *   npm run verify -- --restore      only put back what a verify cut off left spoiled
  *
  * A line anywhere inside a test names that test; a line in no test stops the call before anything runs.
@@ -12,6 +12,9 @@
  * for other specs.
  *
  * 1. Gate — npm run qa:gate (its type check included). Failing, its findings are printed; nothing runs.
+ *    Fresh roles — --fresh-role <role…>: once the gate passed, each role's saved sign-in of the run's apps moves
+ *    aside (scripts/agent/fresh-roles.mjs), so the run signs it in anew; what the run did not write again comes back
+ *    at the end — also on a red run, a stop or an interrupt. The block says what went aside and what came back.
  * 2. Can fail — each --can-fail line is swapped for its spoiled text (one per test), exactly the tests
  *    holding them run once (--retries=0) in their app's own projects (never another browser), every
  *    line is put back and each file's hash proven as before.
@@ -26,7 +29,10 @@
  *    each project it ran in (that file's summary and rows), the stand-slow ones, the coverage of the
  *    cases the specs link (scripts/agent/suite-coverage.mjs) and each phase's time; then the same as JSON.
  *    Both are kept in test-results/verify.json, the runs' own output in test-results/verify.log. A named
- *    spec none of whose tests ran reads "Not run" — never green.
+ *    spec none of whose tests ran reads "Not run" — never green. Then "In <TMS>: mark AUTOMATED — …" (only when the
+ *    map names its TMS, `- tms:`): the cases suite:coverage reads "automated" whose linked tests all passed in this
+ *    run — the TMS's own state is not read, so a case automated before is listed too; and "Next:" — the run
+ *    summary's `next`, or "none — all green".
  *
  * 5. State — reports/verify-state.json (writeState): the result, how many verifies of these specs in a row
  *    came out red and whether the automatic heal after a fresh implement is owed; a red run of specs this
@@ -51,6 +57,7 @@ import { CASE_PREFIX } from "../gate/plans.mjs";
 import { loadPack } from "../pack/index.mjs";
 import { appsOfMap } from "../run-tests.mjs";
 import { browserOf, ran, readSpoil, resultOf, smokeFailed, spoiledLine } from "./spoil-reading.mjs";
+import { moveAside, settleAside } from "./fresh-roles.mjs";
 import { RESULT_FILE, writeTestResult } from "./test-result.mjs";
 
 const ROOT = process.cwd();
@@ -58,7 +65,7 @@ const SPOILS_FILE = path.join(ROOT, "reports", "verify-spoils.json");
 const STATE_FILE = path.join(ROOT, "reports", "verify-state.json");
 const SUMMARY_FILE = path.join(ROOT, "reports", "run-summary.json");
 const OUT_DIR = path.join(ROOT, "test-results");
-const USAGE = "npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--with-browsers] | --restore";
+const USAGE = "npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <spec>:<line>=<the line as spoiled>…] [--fresh-role <role…>] [--with-browsers] | --restore";
 const BIG = 256 * 1024 * 1024;
 const log = [];
 
@@ -100,14 +107,18 @@ function specOf(given) {
 
 function parse(argv) {
   const [app, ...rest] = argv;
-  const call = { app, specs: [], also: [], spoils: [], withBrowsers: false };
+  const call = { app, specs: [], also: [], spoils: [], freshRoles: [], withBrowsers: false };
   let into = call.specs;
   for (const arg of rest) {
     if (arg === "--with-browsers") call.withBrowsers = true;
     else if (arg === "--also") into = call.also;
     else if (arg === "--can-fail") into = call.spoils;
-    else if (arg.startsWith("--")) wrong(`unknown option "${arg}" (specs first, then --also, then --can-fail; --with-browsers anywhere)`);
-    else if (into === call.spoils) {
+    else if (arg === "--fresh-role") into = call.freshRoles;
+    else if (arg.startsWith("--")) wrong(`unknown option "${arg}" (specs first, then --also, --can-fail, --fresh-role; --with-browsers anywhere)`);
+    else if (into === call.freshRoles) {
+      if (!/^[\w-]+$/.test(arg)) wrong(`--fresh-role takes role names as specs/project-map.md names them, not "${arg}"`);
+      call.freshRoles.push(arg);
+    } else if (into === call.spoils) {
       const match = /^(.+?):(\d+)=([\s\S]*)$/.exec(arg);
       if (!match) wrong(`--can-fail takes <spec>:<line>=<the line as spoiled>, not "${arg}"`);
       call.spoils.push({ file: specOf(match[1]).file, line: Number(match[2]), text: match[3].replace(/\r?\n$/, "") });
@@ -293,6 +304,7 @@ function restoreLeftovers() {
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) {
   process.on(signal, () => {
     if (spoiledNow) putBack(spoiledNow);
+    settleAside();
     process.exit(130);
   });
 }
@@ -428,6 +440,29 @@ function writeState(report, result) {
   return state;
 }
 
+// ── The TMS marks: what the engineer marks AUTOMATED after this run ─────────────────────────────────
+/** The TMS the map names (`- tms: <name>[, <url>]`), or undefined while it names none (the template's `<…>`). */
+function tmsName() {
+  try {
+    const name = /^- tms:[ \t]*([^,\n]*?)[ \t]*(?:,|$)/m.exec(read("specs/project-map.md"))?.[1];
+    return name && !name.startsWith("<") ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The cases to mark AUTOMATED: suite:coverage reads them "automated" and every linked test ran and passed in this run. */
+function tmsMarks(coverageItems) {
+  const cases = Array.isArray(coverageItems) ? coverageItems.filter((item) => item.case) : [];
+  const tms = cases.length ? tmsName() : undefined;
+  if (!tms) return undefined;
+  const mark = cases.filter((item) => item.coverage === "automated" && item.lastRun === "passed" && !item.ran);
+  // A case none of whose tests ran here is only counted: a narrowed run says nothing of it.
+  const notRun = cases.filter((item) => !mark.includes(item) && item.lastRun === "not run" && !item.ran);
+  const notMarked = cases.filter((item) => !mark.includes(item) && !notRun.includes(item)).map((item) => `${item.case} (${item.coverage}, last run ${item.lastRun}${item.ran ? ` — ${item.ran} tests ran` : ""})`);
+  return { tms, automated: mark.map((item) => item.case), notMarked, notRun: notRun.map((item) => item.case) };
+}
+
 // ── The command ───────────────────────────────────────────────────────────────────────────────────
 const PHASES = { gate: "gate", canFail: "can fail", run: "run", coverage: "coverage" };
 
@@ -483,8 +518,20 @@ function finish(report, reason, code) {
     const said = [words.join(" · "), ...plans].filter(Boolean).join("; ");
     block.push(`- Coverage (${report.app}): ${report.coverage.error ?? (said || "no case links these specs")}`);
   }
+  const fresh = report.freshRoles && { ...report.freshRoles, ...settleAside() };
+  if (fresh) {
+    block.push(`- Fresh roles (${fresh.roles.join(", ")}): moved aside — ${fresh.moved.join(", ") || "none saved"}${fresh.kept.length ? ` · an older .aside kept as ${fresh.kept.join(", ")}` : ""}${fresh.none.length ? ` · no saved sign-in of ${fresh.none.join(", ")}` : ""}`);
+    if (fresh.moved.length) block.push(`  signed in anew — ${fresh.renewed?.join(", ") || "none"} (the old copy stays <file>.aside) · moved back, not written again — ${fresh.back?.join(", ") || "none"}`);
+  }
   const times = Object.entries(report.ms).map(([phase, ms]) => `${PHASES[phase]} ${clock(ms)}`);
   block.push(`- Time: ${times.join(" · ")} · total ${clock(Date.now() - report.startedAt)}`);
+  const marks = run ? tmsMarks(report.coverage) : undefined;
+  if (marks) {
+    block.push(`In ${marks.tms}: mark AUTOMATED — ${marks.automated.join(", ") || "none"}${marks.notMarked.length ? ` · not marked — ${marks.notMarked.join(", ")}` : ""}${marks.notRun.length ? ` · not run here — ${marks.notRun.length} case(s) the specs link` : ""}`);
+    block.push(`  (suite:coverage after this run: every scenario with its test, every linked test passed here; ${marks.tms}'s own state is not read — leave out the cases automated before this run)`);
+  }
+  const next = run?.next?.replace(/^Next\s*[—:-]\s*/, "");
+  if (run) block.push(`Next: ${next ?? (code === 0 ? "none — all green" : "see the last line")}`);
 
   const data = {
     verify: code === 0 ? "passed" : "not green",
@@ -499,6 +546,9 @@ function finish(report, reason, code) {
     restored: report.restored,
     run: run && { command: run.command, status: run.status, counts: run.counts, green: run.green, of: run.of, knownBugs: run.knownBugs, notRun: run.notRun, tests: run.listed.map(({ green, ...test }) => test) },
     coverage: report.coverage,
+    freshRoles: fresh,
+    tms: marks,
+    next: run ? (next ?? (code === 0 ? "none — all green" : null)) : undefined,
     attempt: report.state.attempt || undefined,
     healOwed: report.state.healOwed || undefined,
     seconds: { ...Object.fromEntries(Object.entries(report.ms).map(([phase, ms]) => [phase, Math.round(ms / 1000)])), total: Math.round((Date.now() - report.startedAt) / 1000) },
@@ -564,6 +614,12 @@ function main(argv) {
   }
   if (warnings.length) say(`qa:gate warnings to weigh:\n${warnings.slice(0, 10).join("\n")}${warnings.length > 10 ? `\n… ${warnings.length - 10} more in test-results/verify.log` : ""}`);
 
+  // Fresh roles: their saved sign-in aside, so the runs below sign them in anew (back at the end, however it ends).
+  if (call.freshRoles.length) {
+    report.freshRoles = moveAside(ROOT, call.apps, call.freshRoles);
+    say(`Fresh roles: ${report.freshRoles.moved.length ? `moved aside, the run signs in anew — ${report.freshRoles.moved.join(", ")}` : "nothing saved to move aside"}${report.freshRoles.none.length ? ` · no saved sign-in of ${report.freshRoles.none.join(", ")}` : ""}`);
+  }
+
   // 2. Can fail — in the app's own projects only: a spoil needs one red, not one per browser.
   if (items.length) {
     const run = phase("canFail", () => {
@@ -602,6 +658,7 @@ function main(argv) {
     knownBugs: counted.filter(({ outcome }) => outcome === "known bug").length,
     of: counted.length,
     smokeAgain: run.smokeAgain,
+    next: run.summary?.next,
     // A named spec none of whose tests ran never reads as green, whatever else passed.
     notRun: named.filter((entry) => !entry.tests.some((test) => resultOf(run, entry.file, test))).map(({ arg }) => arg),
   };

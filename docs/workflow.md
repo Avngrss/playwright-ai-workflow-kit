@@ -123,7 +123,9 @@ another wait as `Needs <owner>`, and the confirm offers to drop the limit. The a
   it stays manual, as *Not now* "not regression: …"; reads the map's `## Stand quirks` into the cases it touches;
 - starts a new plan with `npm run plan:block -- <plan> --new` (the template's sections, targets and roles from
   the map) and writes each case block with `npm run plan:block` — empty, or drafted from a saved TMS case or
-  confirmed bug — and fills it from the live check;
+  confirmed bug — and fills it from the live check: `npm run probe` reads a page as a role's saved session
+  (counts, texts, test ids, the width) and `npm run screen:requests` writes a screen's load requests into the
+  screen map, both masked, before any MCP walk;
 - moves a block to *Not now* with `npm run plan:not-now` (the blocks after it renumbered) and adds a change-log
   or a manual case correction line with `npm run plan:log`;
 - gives each case a status (`ready to implement now`, `blocked`, `postponed`, `cannot be automated`) and a
@@ -171,25 +173,27 @@ checks the tests. The proof is one green run without a retry, and each new check
 expected value spoiled; no second green run is asked for:
 
 ```bash
-npm run verify -- <app> <spec[:line]…> [--also <spec…>] [--can-fail <spec>:<line>=<the line spoiled>…] [--with-browsers]
+npm run verify -- <app> <spec[:line]…> [--also <spec…>] [--can-fail <spec>:<line>=<the line spoiled>…] [--fresh-role <role…>] [--with-browsers]
 ```
 
 1. **The gate** — `qa:gate` with the type check (`tsc` / pyright). While it fails, nothing runs; its findings
    are fixed and the command runs again.
 2. **Can fail** — for each test whose check the run wrote or changed, the expected value in that check is
    spoiled and the test runs once: it must go red at that line. Every line is put back and each file's
-   hash proven. Green means the check is blind: it is fixed and proven again.
+   hash proven. Green means the check is blind: it is fixed and proven again. `npm run can-fail:pick` reads
+   the git diff and proposes the line for each changed test; the agent confirms it is the main check.
 3. **One run** with `--retries=0`: the specs (one narrowed to a line runs whole when a file it imports
    changed), the neighbours that call what the run changed (`--also`), and with `--with-browsers` the
    tagged tests in Firefox, WebKit and a phone. A pass on a retry is unstable, not green. A test that
    failed because the stand was slow or down gets one second pass.
-4. **One block** of results, copied from the result files (`test-results/verify.json`). A verify cut off
-   with lines spoiled: `npm run verify -- --restore` puts them back (the gate fails until it does).
+4. **One block** of results, copied from the result files (`test-results/verify.json`), with the cases to
+   mark Automated in the TMS (when the map names one) and the run's next step. A verify cut off with lines
+   spoiled: `npm run verify -- --restore` puts them back (the gate fails until it does).
 
 Around it, the verify skill:
 
 - moves a further role's saved sign-in aside before a test written under that role runs, so its sign-in
-  is exercised once afresh (the files are moved, never deleted);
+  is exercised once afresh (`--fresh-role`: moved, never deleted, and back after the run when not written again);
 - opens the Allure report (`npm run allure:open`) and gives you its local address;
 - after a fresh implement, heals a failure automatically once and runs the command again;
 - reviews only what the gate cannot check, with findings rated Critical, Major or Minor;
@@ -228,7 +232,7 @@ verdict ([Failure reporting](failure-reporting.md)). `/heal explain` only explai
 expected and received, what to check by hand, the next step.
 
 - **The test needs fixing** — the smallest fix at the layer where the problem is: a locator re-checked on
-  the live app (a short script with the role's saved session first, the Playwright MCP to explore), a
+  the live app (`npm run probe` or a short script with the role's saved session first, the Playwright MCP to explore), a
   readiness wait, data, a fixture or a client. A heal never softens an assertion, adds a fixed wait or
   uses `test.fail` (`pytest.mark.xfail`).
 - **The stand or its data** — the stand's second pass decides: passed → the stand was slow, nothing to

@@ -100,8 +100,9 @@ The sign-in code uses a browser only for the `session-*` and `refresh-token` mod
   signed out and signs in itself when signing in is the case itself (§Roles, the table). `qa:gate` fails such a test that
   uses the shared session.
 - A saved session can hide a broken sign-in while tests are being written. So when a run checks a test
-  written or changed under a further role (not the first account), the verify skill first moves that
-  role's saved files aside (`<file>.aside` — never deleted), and the role signs in afresh once. A
+  written or changed under a further role (not the first account), `npm run verify -- … --fresh-role <role>`
+  moves that role's saved files aside (`<file>.aside` — never deleted), and the role signs in afresh once; what
+  the run did not write again comes back after it. A
   refused sign-in (`*.failed.json`) is never moved: it stays paused.
 
 ## A refused password is never retried

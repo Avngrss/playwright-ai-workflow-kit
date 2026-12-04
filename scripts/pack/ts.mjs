@@ -16,6 +16,8 @@ import { rulesSaid } from "./ts/gate/said.mjs";
 import { blankTexts, CHECK_CALL } from "./ts/gate/reading.mjs";
 import { closeOf, isVisualCheckpoint, locksOf, roleAt, tagsOf, testsOf } from "./ts/reader.mjs";
 import { addApp, apiTypes, draftSpec } from "./ts/hooks.mjs";
+import { lookAt } from "./ts/look.mjs";
+import { expectationOf, spoilOf, statesExpected } from "./ts/spoil.mjs";
 import { argsOf, dataSweep, dropFromLastFailed, ensureBrowsers, installBrowsers, lastFailed, runTests, standFind, typecheck } from "./ts/run.mjs";
 
 export const language = "ts";
@@ -257,4 +259,10 @@ export default {
   draftSpec,
   addApp,
   apiTypes,
+  // A look at a page (ts/look.mjs): probe and screen:requests through Node Playwright.
+  lookAt,
+  // can-fail:pick (ts/spoil.mjs): a check's expectation, an expected-value line, a check line spoiled.
+  expectationOf,
+  statesExpected,
+  spoilOf,
 };
