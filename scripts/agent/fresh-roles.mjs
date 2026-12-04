@@ -13,6 +13,17 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 let asideNow = null;
 let stateDir = null;
 
+/**
+ * The role's refusal file as it is now (its time and text), or null. Compared with the copy taken when the files moved
+ * aside, not with a clock: a file system's times can be coarser than Date.now(), so a refusal written right after the
+ * move may carry an earlier time.
+ */
+function refusalOf(dir, app, role, host) {
+  const failed = path.join(dir, `${app}.${role}.${host}.failed.json`);
+  if (!fs.existsSync(failed)) return null;
+  return { mtimeMs: fs.statSync(failed).mtimeMs, text: fs.readFileSync(failed, "utf8") };
+}
+
 /** Each role's session, api and refresh files of the apps (any host) → <file>.aside. What moved, what was kept, the roles with none. */
 export function moveAside(root, apps, roles) {
   stateDir = path.join(root, "state");
@@ -30,7 +41,8 @@ export function moveAside(root, apps, roles) {
           kept.push(`state/${older}`);
         }
         fs.renameSync(path.join(stateDir, name), aside);
-        moved.push({ app, role, name, host: own.exec(name)[1], at: Date.now() });
+        const host = own.exec(name)[1];
+        moved.push({ app, role, name, host, refusal: refusalOf(stateDir, app, role, host) });
       }
     }
   asideNow = moved;
@@ -42,10 +54,10 @@ export function settleAside() {
   if (!asideNow) return {};
   const renewed = [];
   const back = [];
-  for (const { app, role, name, host, at } of asideNow) {
+  for (const { app, role, name, host, refusal } of asideNow) {
     const file = path.join(stateDir, name);
-    const failed = path.join(stateDir, `${app}.${role}.${host}.failed.json`);
-    const refused = fs.existsSync(failed) && fs.statSync(failed).mtimeMs >= at;
+    const now = refusalOf(stateDir, app, role, host);
+    const refused = now !== null && (refusal === null || now.mtimeMs !== refusal.mtimeMs || now.text !== refusal.text);
     if (fs.existsSync(file)) renewed.push(`state/${name}`);
     else if (!refused && fs.existsSync(`${file}.aside`)) {
       fs.renameSync(`${file}.aside`, file);
