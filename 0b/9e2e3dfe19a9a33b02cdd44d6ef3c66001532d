@@ -1,0 +1,77 @@
+.claude/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_a2236c362aa5d6 183-186
+.claude/rules/live-app.md
+  s_d22d32a80340a3::t_dc8bbff72f91fb 42-44,83-84
+.claude/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_adfeab3af19550 31,40,66-68,90-91,93-94
+.cursor/rules/data-and-fixtures.mdc
+  s_d22d32a80340a3::t_9c4584ff4b34c6 181-184
+.cursor/rules/live-app.mdc
+  s_d22d32a80340a3::t_66a765c248e49b 41-43,82-83
+agents/rules/live-app.md
+  s_d22d32a80340a3::t_b6c7137648ced5 15-17,56-57
+agents/skills/verify/SKILL.md
+  s_d22d32a80340a3::t_a8057ed1a96a16 30,39,58-60,82-83,85-86
+bin/test/page-look.test.mjs
+  s_d22d32a80340a3::t_20d2a1f01e7efa 1-137
+docs/auth-strategy.md
+  s_d22d32a80340a3::t_10d508b29dbe82 103-105
+docs/workflow.md
+  s_d22d32a80340a3::t_689f28a1373de0 126-128,176,183-184,189-191,196,235
+package.json
+  s_d22d32a80340a3::t_17801d5ce82411 44,54-55
+packs/python/scripts/pack/python.mjs
+  s_d22d32a80340a3::t_754b30a5d8128b 19-20,241-246
+scripts/agent/help.mjs
+  s_d22d32a80340a3::t_0d96c73196e9f1 26,28,50-51
+scripts/pack/ts.mjs
+  s_d22d32a80340a3::t_ddacc4f24c8445 19-20,262-267
+bin/test/can-fail-pick.test.mjs
+  s_d22d32a80340a3::t_eacbbd65718458 1-143
+bin/test/fresh-roles.test.mjs
+  s_d22d32a80340a3::t_0e128e08832a94 1-65
+packs/python/scripts/pack/python/agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_6bcb205550bcfa 164-168
+packs/python/scripts/pack/python/look.mjs
+  s_d22d32a80340a3::t_669cb4dd76b6d8 1-30
+packs/python/scripts/pack/python/look_page.py
+  s_d22d32a80340a3::t_57f5760d9c363c 1-84
+packs/python/scripts/pack/python/spoil.mjs
+  s_d22d32a80340a3::t_fec1aab85c56c5 1-93
+scripts/agent/can-fail-pick.mjs
+  s_d22d32a80340a3::t_5ed7a9cba850f8 1-194
+scripts/agent/fresh-roles.mjs
+  s_d22d32a80340a3::t_1967b53d453f44 1-60
+scripts/agent/page-look.mjs
+  s_d22d32a80340a3::t_c61028b2fb46f6 1-157
+scripts/agent/page-probe.mjs
+  s_d22d32a80340a3::t_00fe6f6c292eb0 1-84
+scripts/agent/screen-requests.mjs
+  s_d22d32a80340a3::t_d050227330a264 1-143
+scripts/agent/verify.mjs
+  s_d22d32a80340a3::t_6e402848df589f 6,15-17,32-35,60,68,110,116-121,307,443-465,521-525,528-534,549-551,617-622,661
+scripts/pack/contracts.md
+  s_d22d32a80340a3::t_83299ed3edc4e9 177-209
+scripts/pack/ts/agents/rules/data-and-fixtures.md
+  s_d22d32a80340a3::t_43a133e6c96c4e 146-149
+scripts/pack/ts/look.mjs
+  s_d22d32a80340a3::t_cb6e0036474668 1-80
+scripts/pack/ts/spoil.mjs
+  s_d22d32a80340a3::t_1de5fe8d682a74 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b9e2e3dfe19a9a33b02cdd44d6ef3c66001532d",
+  "prompts": {},
+  "sessions": {
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
