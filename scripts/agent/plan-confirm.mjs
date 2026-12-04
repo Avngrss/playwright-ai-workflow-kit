@@ -107,6 +107,9 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
   const summed = toWrite.filter(({ proof, data }) => /^stand\b/.test(data) && ["consistency", "structure"].includes(proof));
   if (summed.length) out.push(`Proof: ${numbers(summed)} check stand figures by adding up or by shape only — <when people decide on them: a baseline period would check them exactly (the period, what to compare it with)>.`);
   out.push("Priority: P1 is looked at first when it fails · Critical / Major / Minor — how bad a breakage is.");
+  // More than about 5 cases of one story entering the suite: one line says why each risk is in the regression scope.
+  const entering = new Set(toWrite.map(({ title }) => new RegExp(`^(${CASE_PREFIX}\\d+)\\s*·`).exec(title)?.[1] ?? title));
+  if (entering.size > 5) out.push(`Cases entering: ${entering.size} — <why each risk is in the regression scope (specs/project-map.md §Regression scope)>.`);
   const smoke = blocks.find(({ tags }) => tags.includes("@smoke"));
   out.push(smoke ? `Smoke: #${smoke.number} — ${smoke.title}${has(smoke) ? " (written already)" : ""} — say "no smoke" to keep it regression only.` : 'Smoke: none — <why no case of this feature fits>.');
   if (blocks.some(({ owner }) => owner === "UI")) {
@@ -136,10 +139,21 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
   return `${out.join("\n")}\n`;
 }
 
-/** Not now as its table — rows of one reason merged above ~15. */
+/** A case kept out by the map's §Regression scope (agents/rules/plans.md §Regression scope): Postponed "not regression: …". */
+const outOfScope = ({ status, reason }) => status === "postponed" && /^not regression\b/i.test(reason);
+
+/**
+ * Not now as its table — the cases kept out as "not regression" one group row (what stays manual, at a glance), rows of
+ * one reason merged above ~15.
+ */
 function notNowTable(notNow) {
   const why = ({ status, reason }) => (status === "postponed" ? reason : `${capital(status)} — ${reason}`);
-  let rows = notNow.map((line) => [line.title, why(line)]);
+  const kept = notNow.filter(outOfScope);
+  const named = (line) => (line.ids.length ? line.line.match(/· TMS:\s*([^·]+?)\s*·/)?.[1] ?? line.title : line.title);
+  let rows = [
+    ...(kept.length > 1 ? [[`${kept.length} cases — ${kept.map(named).join(", ")}`, `not regression: ${kept.map(({ reason }) => reason.replace(/^not regression:?\s*/i, "")).filter((each, index, all) => all.indexOf(each) === index).join("; ")}`]] : []),
+    ...notNow.filter((line) => kept.length < 2 || !outOfScope(line)).map((line) => [line.title, why(line)]),
+  ];
   if (rows.length > 15) {
     const merged = new Map();
     for (const [title, reason] of rows) merged.set(reason, [...(merged.get(reason) ?? []), title]);

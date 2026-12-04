@@ -156,7 +156,7 @@ An answer's check takes `answer.says` as its name — it names the endpoint (`co
 ## Switched off or failing on purpose
 
 - `test.skip(condition, "<why>")` only; never an unconditional `test.skip()` / `test.fixme()`.
-- A bug confirmed by hand is a row of `specs/known-bugs.md`, never `test.fail` (`plans.md` §Known bugs).
+- A known bug — filed, not filed or a question (the verify skill §8.3) — is a row of `specs/known-bugs.md`, never `test.fail` (`plans.md` §Known bugs).
 
 ## Isolation and shared state
 

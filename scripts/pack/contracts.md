@@ -16,7 +16,7 @@ The list is static. It reads the source alone, so it works on a spec that does n
 | `files[].layer` · `app` · `area` · `feature` · `journey` | string \| null | the place under `tests/`; `journey` for an E2E spec only |
 | `files[].plan` | string \| null | the feature or journey plan under `specs/` |
 | `files[].caseFolder` | string \| null | the `{folder}` the spec's case links take (the map's `- case link`), when the source spells it |
-| `files[].imports` | string[] | support files under `src/` the spec imports itself |
+| `files[].imports` | string[] | support files under `src/` the spec imports itself (what-moved reads them as the test's own) |
 | `tests[].title` | string | as the runner names it, escapes read; a title built in code keeps `${…}` |
 | `tests[].line` · `column` · `endLine` | number | the test call: its line and column as the runner gives them, and the line it closes on |
 | `tests[].tags` · `describeTags` | string[] | every tag it runs with · those its describes give |
@@ -54,7 +54,81 @@ After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows th
 that does not load runs no test, so its tests have no `results[]` row. The summary is still written, and `errors[]` names
 the spec. verify reads a spoil whose test has no row and whose spec is named here as "not run — the spoiled spec does not load".
 
-`scripts/report/causes.json` is core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`) and a `verdict`. The verdicts are listed in report order. A pack maps its own error text to these causes and never adds a cause of its own.
+Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `sameLocator[]`, `next` · `nextPath`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `startedAt` · `finishedAt` | ISO time | the run's start and end (the header's minutes) |
+| `product` | `apps` of product-since.json, or absent | what the run looked at (test:regression): the header's ref and the merges line |
+| `tests[]` | | every test that failed or passed only on a retry or alone (`outcome` `flaky`) |
+| `tests[].app` · `plan` · `project` | string | its app, the plan it implements, the project it ran in |
+| `tests[].changed` | `moved` of §What moved, or absent | what moved under it — the source of its verdict |
+| `tests[].dialog` | string, or absent | a dialog open at the failure (its name, `""` unnamed) |
+| `tests[].mergedNearby` · `productQuiet` | string[] · boolean | merges near it (its plan's latest tickets first, then its area's words, three at most) — context, never a verdict; none for a cause with its own reason (the stand's data, a sign-in, a setting, a cleanup, the test's code, a known bug) · merges read, none near it |
+| `tests[].productChange` | `{ tickets, how: "dialog", dialog }` | it waited while a dialog was open: the product probably changed |
+| `tests[].ticket` | string, or absent | a known bug's wait (`specs/known-bugs.md`): the ticket id; `bug not filed[ for <n> day(s)]`; `question: <what, of whom> — unanswered[ for <n> day(s)]` — the ⏸ line reads it |
+| `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
+
+`counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats.
+
+## Verdicts: `scripts/report/causes.json`
+
+Core's list of causes. Each cause has an `id`, a `label` (the words written in `cause`), its default `verdict` and,
+optionally, `moved`, `secondPass`, `notTheCheck`. The verdicts are listed in report order. A pack maps its own error text
+to these causes and never adds a cause of its own. The verdict is the cause's, unless what moved under the test (§What
+moved — a run that looked at the product) overrides it, by the cause's `moved`:
+
+| `moved` | the test changed | the product changed where it failed | searched, no change found |
+|---|---|---|---|
+| `check` (an element, a check, an answer, a request, a 5xx, a screenshot) | `movedVerdicts.test` | `movedVerdicts.product` | `movedVerdicts.nothingFound` |
+| `wait` (stand unavailable, out of time) | `movedVerdicts.test` | `movedVerdicts.product` | the cause's own |
+| `product` (API changed, screen changed) | `movedVerdicts.test` | the cause's own | the cause's own |
+| none | the cause's own | the cause's own | the cause's own |
+
+No look at the product (no `product source:` line, a run not through test:regression, nothing searchable) keeps the
+cause's own verdict: a check reads "Not explained by the run — the agent decides". A new or changed spec (not committed)
+missing an element reads "Not a bug — the test needs fixing" first. `secondPass` causes run again at the end alone
+(§Runs), at most `secondPassMax` tests.
+
+## Product since: `reports/product-since.json`
+
+Core writes it before a `test:regression` run (`scripts/run-tests.mjs` `lookAtProduct`) and names it in `AQA_PRODUCT_SINCE`
+for the pack's reporter: each app's merges since its last green run (`state/last-green.json`; none → 7 days back), from
+the map's `product source:` lines (`scripts/agent/product-since.mjs`; the packs read the same lines: TS
+`src/setup/app-wide.ts` `productSourcesOf`, Python `src/setup/app_wide.py` `product_sources_of`). An app with no source
+read is left out; no app read → no file.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `version` | `1` | contract version |
+| `apps.<app>.since` · `sinceGreen` | `YYYY-MM-DD` · boolean | the day looked from · whether it is the last green run |
+| `apps.<app>.sinceAt` | `YYYY-MM-DDTHH:MM:SS` or `YYYY-MM-DD` | the moment git reads from: when the last green run started (a bare day: from its start) |
+| `apps.<app>.sources[]` | `{ name, repo, folder, ref, sha }` | each source read: `repo` absolute, `folder` null for the whole repo |
+| `apps.<app>.keyed[]` | `{ key, subject, count, latest, paths, repos }` | the commits per ticket key, newest first |
+| `apps.<app>.unkeyed[]` | `{ date, subject, paths, repos }` | commits naming no ticket key |
+
+## What moved: `scripts/report/what-moved.mjs`
+
+What moved under a red test since its app's last green run, for the pack's reporter to read the failure by. The pack
+takes the **needles** out of its own error text — `{ texts, testIds, apiPaths }`: quoted texts, test ids and API paths
+the failure names (TS `src/reporting/what-changed.ts` `needlesOf`, Python `what_changed.py` `needles_of`: from the
+readable message's Element / Expected / Received lines and the raw call log's "waiting for" line; the drift guard holds
+both to the same needles) — core searches them (`searchNeedles`: at most `MAX_NEEDLES`, each `git log -S` with a
+timeout). Only with `AQA_PRODUCT_SINCE` set; otherwise the pack does not call core.
+
+| Call | |
+|---|---|
+| `whatMoved({ home, file, plan, imports, needles, sources, since, from })` | one test; `file` · `plan` · `imports` as the test list's `files[]` gives them; `from` (default `since`) the moment git reads from |
+| `whatMovedOfRun(home, tests)` | `tests` = `[{ id, app, file, plan, imports, needles }]` → `[{ id, moved }]`, `moved` null for an app `product-since.json` lacks |
+| `withSpecFacts(home, tests)` | fills a test's absent `imports` / `plan` from the active pack's test list |
+| `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node; `withSpecFacts` first) |
+
+`moved` = `{ since, sources: [names], test, product, searched }`: `test` `{ commit, local, files }` — the spec, its plan or an
+import changed (`local`: not committed; whitespace and blank lines alone are no change) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
+newest commit that added or removed a needle, test files left out — or null; `searched` false when no needle was given.
+The pack puts `moved` on the failure (its verdict, §Verdicts) and its run summary row (`tests[].changed`). Its Allure
+report gets `environment.properties` (each app's ref and merges since the last green run) and, per failure, a link to the
+changing commit's ticket or to the merged-nearby tickets (specs/known-bugs.md `ticket link:`; none without a tracker).
 
 ## The gate: `pack.gateRules`, `pack.sourceGroups()`, `pack.layout`
 
@@ -67,6 +141,7 @@ the spec. verify reads a spoil whose test has no row and whose spec is named her
 | `layout.specSuffix(layer)` · `layout.smokeFile` | checks a spec's file name and the one smoke file |
 | `layout.isSpec(file)` · `layout.nameOf(stem)` · `layout.stemOf(fileName, layer)` | tells a spec file (verify's arguments, the repeats rule); a file name's feature or journey as its folders spell it — `nameOf` the part before the suffix, `stemOf` the whole file name (the journey plan, `planOf`) |
 | `gateRules` | runs them after its own rules. They read the source, for example a test's body against its routes |
+| `rulesSaid` | `npm run qa:rules -- <group>` prints them after core's: `{ <rule's function name>: [{ group, what, how }] }`, one line per finding a rule of `gateRules` gives (groups: `scripts/gate/said.mjs` `RULE_GROUPS`); `bin/test/rules-said.test.mjs` holds every rule to a line |
 | `sourceDirs` | names the folders of the pack's source (`tests`, `src`) |
 
 `ctx.routedTests()` returns each listed test of a routed ready scenario, matched by core: `{ spec, file, layer, owner,
@@ -76,7 +151,8 @@ test, index, scenario, written }`. `index` is the test's place in its file's `te
 
 Every npm test script goes through `scripts/run-tests.mjs` (and `auth:sign-in` through `scripts/auth.mjs`), which says
 what to run as a selection and leaves the runner's options to the pack. The second pass (which failures, the merge,
-the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass`, and the causes verify
+the exit status) stays core's; the causes it reruns are `scripts/report/causes.json` `secondPass` (the first `secondPassMax` red tests; passed
+alone → leaves the last failures, `dropFromLastFailed`), and the causes verify
 never reads as the check are `notTheCheck`.
 
 | Member | What core asks |
@@ -97,6 +173,39 @@ never reads as the check are `notTheCheck`.
 | `apiTypes.{ fileOf, prepare, write }` | `npm run api:types` (core reads the map and the OpenAPI contract) |
 | `helpRows` | `npm run help` — the pack's words for the rows that are its own |
 | `scripts/pack/<language>/agents/` | `npm run agents:sync` merges each `<!-- pack:<name> -->` section of a pack text at its `{{pack:<name>}}` marker in agents/, a pack text with no core text is one of its own, `globs.json` gives each rule's `globs: {{pack:globs}}` |
+
+## A look at a page: `await pack.lookAt(request)`
+
+`npm run probe` and `npm run screen:requests` (`scripts/agent/page-look.mjs`): core reads the call, the map, `.env` and
+the role's `state/<app>.<role>.<host>.session.json`, then words and masks the result; the pack only opens the page,
+read-only, Chromium headless with the session as its storage state. TS: Node Playwright (`ts/look.mjs`). Python: the
+`.venv`'s Python Playwright (`python/look.mjs` runs `python/look_page.py`, JSON in on stdin, one JSON line out), so a
+Python home needs no Node Playwright. Timeouts: the load 30 s, `wait` 30 s, the network settling 10 s.
+
+| `request` field | Meaning |
+|---|---|
+| `url` · `session` · `width` | the page's full address · the session file's absolute path · the viewport width (height 720) |
+| `wait` | string \| null — after the load, wait for an XHR/fetch answer whose URL holds it |
+| `count` · `texts` | selector strings as `page.locator()` takes them in both languages |
+| `testIdAttribute` | string \| null — list every element carrying it |
+| `record` | string \| null — record every XHR/fetch whose URL starts with it |
+
+Result: `{ ok: false, error }` (the page could not be opened), or `{ ok: true, url, status, wait?, counts, texts, testIds,
+requests }` — `url` the final one, `status` the document's (null for a same-document navigation), `wait` `{ method, url,
+status }` or null (only when asked), `counts[]` `{ selector, count }` · `texts[]` `{ selector, texts }` (or `{ selector,
+error }` for a bad selector), `testIds` `[{ value, tag }]` or null, `requests[]` `{ method, url, sent, status, body }` in
+the order sent (`status` a number, `failed (<why>)` or `pending`). Never a header or a cookie.
+
+## can-fail:pick: `pack.expectationOf(check)`, `pack.statesExpected(line)`, `pack.spoilOf(line)`
+
+`npm run can-fail:pick` maps the git diff to tests and checks through the test list (`tests[]` spans, their
+`checks[]`, at the base read with `sources`); only these three read code.
+
+| Member | |
+|---|---|
+| `expectationOf(checkText)` → string | what a check (its lines joined) expects, whitespace dropped: the subject of `expect(…)` (a locator) aside — two checks with the same expectation are one moved |
+| `statesExpected(line)` → boolean | a line outside a check that states an expected value (TS `expected…` / `shown…(`, Python `expected_…` / `shown_…(`) |
+| `spoilOf(line)` → string \| undefined | one line spoiled by a swap (visible ↔ hidden, disabled ↔ enabled, true ↔ false, a count + 1, a plain quoted expected text + " (spoiled)"; Python also `assert … == <n or text>`), or undefined |
 
 ## The language of a test home
 

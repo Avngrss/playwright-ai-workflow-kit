@@ -148,7 +148,7 @@ test("a pytest session writes the run summary the contract names: results[] for 
 
   const fail = row("test_fail");
   assert.deepEqual([fail.status, fail.cause, fail.failedSteps, fail.frameLine], ["failed", "check did not match", ["Add two items and verify the count"], 21]);
-  assert.match(fail.message, /^Possible bug — retest by hand\nCause: check did not match\n\nThe item count\n/);
+  assert.match(fail.message, /^Not explained by the run — the agent decides\nCause: check did not match\n\nThe item count\n/);
   assert.match(fail.message, /Check by hand: Do step "Add two items and verify the count" by hand/);
 
   const skip = row("test_skip");
@@ -173,10 +173,17 @@ test("a pytest session writes the run summary the contract names: results[] for 
   assert.equal(summary.tests.find(({ cause }) => cause === "out of time").secondPass, "no second pass — run without npm run (scripts/run-tests.mjs gives one)");
   assert.equal(summary.nextPath, "triage");
   const markdown = fs.readFileSync(path.join(dir, "reports", "run-summary.md"), "utf8");
-  assert.match(markdown, /^# Run \d\d\/\d\d, \d\d:\d\d\n\n6 tests: 1 passed · 3 need a look · 1 unstable · 1 skipped\n/);
-  assert.match(markdown, /## Possible bug — retest by hand \(1\)\n- \*\*A cart counts its items\*\* — check did not match — step "Add two items and verify the count"/);
-  assert.match(markdown, /## Unstable — passed on a retry \(1\)\n- \*\*A cart keeps its items\*\* — first try: check did not match/);
-  assert.match(markdown, /\*\*Next — tell the agent in this test home: triage the run reports\/run-summary\.json\*\*\n$/);
+  // No product source: the header names the app, the attention table says "not explained by the run".
+  assert.match(markdown, /^# Run \d\d\/\d\d, \d\d:\d\d · default · \d+ min\n\n✅ 1 passed · ❗ 4 need attention · 1 skipped\n/);
+  assert.match(markdown, /\| A cart counts its items \| check did not match — step "Add two items and verify the count" \| not explained by the run \| ask the agent \(heal \/ triage\) \|/);
+  assert.match(markdown, /\| A cart keeps its items \| first try: check did not match — step "Verify the items stay" \| unstable — passed on a retry \| heal it if it repeats \|/);
+  assert.match(markdown, /\nNext — tell the agent in this test home: triage the run reports\/run-summary\.json\n$/);
+  assert.match(done.stdout, /need attention/, "a run without the runner prints its summary");
+
+  // Run by the runner, a red check its second pass runs again: the second pass prints the run's summary, once.
+  const first = spawnSync(venv.python, ["-m", "pytest", "-q", "-k", "test_fail", spec], { cwd: dir, encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1", AQA_RUN_ID: "", AQA_SECOND_PASS: "", AQA_RUNNER: "scripts/run-tests.mjs" } });
+  assert.equal(first.status, 1, `${first.stdout}\n${first.stderr}`);
+  assert.doesNotMatch(first.stdout, /need attention/, "the first pass prints no summary: its second pass will");
 });
 
 test("--repeat-each N runs the test N times in one session, each a row of the run summary (pytest-repeat)", { timeout: 600_000 }, (t) => {

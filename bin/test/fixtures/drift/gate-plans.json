@@ -1,0 +1,193 @@
+{
+  "about": "Core's plan rules read on the test list, in both packs (scripts/gate/cases.mjs): a lock the plan gives a case is on its tests, the screen map is written before new UI/E2E blocks. Each case commits a file first, so the plan is being written (git). Format: gate-patterns.json.",
+  "cases": [
+    {
+      "rule": "checkPlannedLocks",
+      "name": "a lock the plan's - Locks: line gives case #1, missing on its test",
+      "committed": { "ts": ["README.md"], "python": ["README.md"] },
+      "expect": [
+        {
+          "level": "fail",
+          "file": { "ts": "tests/ui/shop/cart/cart/cart.ui.spec.ts", "python": "tests/ui/shop/cart/cart/cart_ui_test.py" },
+          "message": "\"TC-101 · Adds an item to the cart\" — specs/shop/cart/cart/cart.md gives its case the lock \"cart-items\" (- Locks:), and the test does not declare it — declare it on the test or its describe before the first run (specs.md §Isolation and shared state)"
+        }
+      ],
+      "files": {
+        "README.md": "A test home.\n",
+        "state/screen-map/shop.md": ["## Cart — /cart — seen 2026-11-21 as customer", "- Add → `getByRole(\"button\", { name: \"Add\" })` · test id: no · in: the cart"],
+        "specs/project-map.md": [
+          "# Project map",
+          "",
+          "## Apps and services",
+          "",
+          "| Platform | Name | Kind | Env URL name | Docs (Swagger/OpenAPI) | Notes |",
+          "|---|---|---|---|---|---|",
+          "| shop | shop-web | UI | `UI_BASE_URL` | — | |",
+          "| shop | shop-api | API | `API_BASE_URL` | — | |",
+          "",
+          "## Shared state (test locks)",
+          "",
+          "| Lock | The shared state it protects | Stand item |",
+          "|---|---|---|",
+          "| `cart-items` | the items in the account's cart | — |"
+        ],
+        "specs/shop/cart/cart/cart.md": [
+          "# Cart — Cart",
+          "- Ticket: none",
+          "- Cases: none",
+          "",
+          "## Owners",
+          "- this run: auto",
+          "- found: UI 1 · API 0 · E2E 0 — none · other inputs: one item, no other values · access: one role and no ids · contract: the page shows the whole answer",
+          "",
+          "## Test cases",
+          "### 1. TC-101 · Adds an item to the cart",
+          "- Level: UI — the cart on its page · Tag: @regression · Role: customer · TMS: TC-101",
+          "- Route: no-request · screen cart=visible",
+          "- Value: Core · Severity: Major · Priority: P1",
+          "- Why: case TC-101",
+          "- Status: ready to implement now",
+          "- Data: none",
+          "- Preconditions: none",
+          "- Steps:",
+          "  1. Add an item",
+          "     - expect: the cart shows it",
+          "- Cleanup: none",
+          "",
+          "## Browsers, phone, screenshots",
+          "- browsers: none — buttons only",
+          "- phone: none — the page keeps its layout at 393 px",
+          "- screenshots: none — nothing whose look matters",
+          "",
+          "## Not now",
+          "## Manual case corrections",
+          "## Change log",
+          "- 2026-11-20 — new plan — cases affected: none, new plan",
+          "",
+          "## UI brief",
+          "- the cart page, add an item",
+          "- Locks: `cart-items` — the items in the account's cart — cases #1"
+        ]
+      },
+      "bad": {
+        "ts": {
+          "tests/ui/shop/cart/cart/cart.ui.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"cart\");",
+            "",
+            "test(\"TC-101 · Adds an item to the cart\", { tag: \"@regression\", annotation: tms(101) }, async ({ cartPage }) => {",
+            "  await test.step(\"Add an item\", async () => {",
+            "    await cartPage.add();",
+            "    await expect(cartPage.cart, \"The cart\").toBeVisible();",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/cart/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import case_links, expect, step, test",
+            "",
+            "tms = case_links(\"cart\")",
+            "",
+            "",
+            "@test(\"TC-101 · Adds an item to the cart\", tag=\"@regression\", annotation=tms(101))",
+            "def test_add(cart_page):",
+            "    with step(\"Add an item\"):",
+            "        cart_page.add()",
+            "        expect(cart_page.cart, \"The cart\").to_be_visible()"
+          ]
+        }
+      },
+      "good": {
+        "ts": {
+          "tests/ui/shop/cart/cart/cart.ui.spec.ts": [
+            "import { caseLinks, expect, test } from \"src/fixtures/shop/test\";",
+            "",
+            "const tms = caseLinks(\"cart\");",
+            "",
+            "test.describe(\"Cart (UI)\", { lock: \"cart-items\" }, () => {",
+            "  test(\"TC-101 · Adds an item to the cart\", { tag: \"@regression\", annotation: tms(101) }, async ({ cartPage }) => {",
+            "    await test.step(\"Add an item\", async () => {",
+            "      await cartPage.add();",
+            "      await expect(cartPage.cart, \"The cart\").toBeVisible();",
+            "    });",
+            "  });",
+            "});"
+          ]
+        },
+        "python": {
+          "tests/ui/shop/cart/cart/cart_ui_test.py": [
+            "from src.fixtures.shop.test import case_links, expect, step, test",
+            "",
+            "tms = case_links(\"cart\")",
+            "",
+            "",
+            "@test(\"TC-101 · Adds an item to the cart\", tag=\"@regression\", annotation=tms(101), lock=\"cart-items\")",
+            "def test_add(cart_page):",
+            "    with step(\"Add an item\"):",
+            "        cart_page.add()",
+            "        expect(cart_page.cart, \"The cart\").to_be_visible()"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkScreenMap",
+      "name": "a plan typed now with a new ready UI block and no screen map since its change",
+      "committed": { "ts": ["README.md"], "python": ["README.md"] },
+      "expect": [
+        {
+          "level": "fail",
+          "file": "specs/shop/cart/cart/cart.md",
+          "vars": { "why": { "ts": "state/screen-map/shop.md was last written 2026-11-19, before this plan's change of 2026-11-20", "python": "state/screen-map/shop.md is missing" } },
+          "message": "1 new UI/E2E block(s) planned, but {why} — the plan's live walk writes each screen its cases touch there (locators, test ids, the requests its routes read: live-app.md §The screen map), and implement takes them from it instead of walking again"
+        }
+      ],
+      "files": {
+        "README.md": "A test home.\n",
+        "specs/shop/cart/cart/cart.md": [
+          "# Cart — Cart",
+          "- Ticket: none",
+          "- Cases: none",
+          "",
+          "## Owners",
+          "- this run: auto",
+          "- found: UI 1 · API 0 · E2E 0 — none · other inputs: one item, no other values · access: one role and no ids · contract: the page shows the whole answer",
+          "",
+          "## Test cases",
+          "### 1. Adds an item to the cart",
+          "- Level: UI — the cart on its page · Tag: @regression · Role: customer · TMS: —",
+          "- Route: no-request · screen cart=visible",
+          "- Value: Core · Severity: Major · Priority: P1",
+          "- Why: main scenario: add an item",
+          "- Status: ready to implement now",
+          "- Data: none",
+          "- Preconditions: none",
+          "- Steps:",
+          "  1. Add an item",
+          "     - expect: the cart shows it",
+          "- Cleanup: none",
+          "",
+          "## Browsers, phone, screenshots",
+          "- browsers: none — buttons only",
+          "- phone: none — the page keeps its layout at 393 px",
+          "- screenshots: none — nothing whose look matters",
+          "",
+          "## Not now",
+          "## Manual case corrections",
+          "## Change log",
+          "- 2026-11-20 — new plan — cases affected: none, new plan"
+        ]
+      },
+      "bad": {
+        "ts": { "state/screen-map/shop.md": ["## Cart — /cart — seen 2026-11-19 as customer", "- Add → `getByRole(\"button\", { name: \"Add\" })` · test id: no · in: the cart"], "state/screen-map/other.md": "" },
+        "python": { "state/screen-map/other.md": "" }
+      },
+      "good": {
+        "ts": { "state/screen-map/shop.md": ["## Cart — /cart — seen 2026-11-20 as customer", "- Add → `getByRole(\"button\", { name: \"Add\" })` · test id: no · in: the cart"] },
+        "python": { "state/screen-map/shop.md": ["## Cart — /cart — seen 2026-11-21 as customer", "- Add → `page.get_by_role(\"button\", name=\"Add\")` · test id: no · in: the cart"] }
+      }
+    }
+  ]
+}

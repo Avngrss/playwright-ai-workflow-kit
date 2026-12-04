@@ -1,0 +1,461 @@
+{
+ "about": "R7 drift guard (d): a run's tests → its summary (run-summary.ts runSummary / afterSecondPass, run_summary.py run_summary / after_second_pass): the same Markdown and the same data in both packs. `entries` as the TypeScript pack's RunEntry names them (file from the test home; the Python run turns them to its entries), `plans` written into the temp test home, `product` = reports/product-since.json, `again` = the second pass's entries (the first pass's red tests a second try can tell apart, at most secondPassMax, run again), `checks` = that many failing checks added, `againFails` = each fails again. `expect` / `absent`: words the Markdown or the data must hold or not.",
+ "startedAt": "2026-12-03T10:00:00.000Z",
+ "finishedAt": "2026-12-03T10:12:00.000Z",
+ "cases": [
+  {
+   "name": "all green, no product source: one line",
+   "entries": [
+    {
+     "id": "pass-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-2",
+     "title": "A passing test 3",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 102,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-3",
+     "title": "A passing test 4",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 103,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-4",
+     "title": "A passing test 5",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 104,
+     "project": "ui:shop",
+     "outcome": "expected"
+    }
+   ],
+   "expect": [
+    "— ✅ all 5 passed"
+   ],
+   "absent": [
+    "Product",
+    "Needs attention"
+   ]
+  },
+  {
+   "name": "three groups, the product's merges, merged nearby, the stand's data and a retry",
+   "plans": {
+    "specs/shop/orders/cart/cart.md": "# Cart\n\n## Change log\n- SHOP-4 first version\n- SHOP-12 the total label\n"
+   },
+   "product": {
+    "version": 1,
+    "apps": {
+     "shop": {
+      "since": "2026-11-28",
+      "sinceGreen": true,
+      "sources": [
+       {
+        "name": "web-shop",
+        "repo": "/repos/web-shop",
+        "folder": null,
+        "ref": "origin/main",
+        "sha": "a1b2c3d"
+       }
+      ],
+      "keyed": [
+       {
+        "key": "SHOP-12",
+        "subject": "SHOP-12 Rename the total label",
+        "count": 2,
+        "latest": "2026-12-01",
+        "paths": [
+         "src/cart/Total.tsx",
+         "src/cart/Summary.tsx"
+        ],
+        "repos": [
+         "web-shop"
+        ]
+       },
+       {
+        "key": "SHOP-15",
+        "subject": "SHOP-15 Confirm before removing",
+        "count": 1,
+        "latest": "2026-12-02",
+        "paths": [
+         "src/wishlist/RemoveButton.tsx"
+        ],
+        "repos": [
+         "web-shop"
+        ]
+       }
+      ],
+      "unkeyed": [
+       {
+        "date": "2026-11-30",
+        "subject": "Bump the build image",
+        "paths": [
+         "Dockerfile"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "entries": [
+    {
+     "id": "pass-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-2",
+     "title": "A passing test 3",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 102,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "bug",
+     "title": "TC-101 · Cart total includes delivery",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 10,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "expected",
+     "verdict": "Known bug — waiting for the fix",
+     "cause": "known bug",
+     "step": "Pay",
+     "ticket": "SHOP-3"
+    },
+    {
+     "id": "check",
+     "title": "TC-102 · Cart shows its total",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "check did not match",
+     "step": "Pay and verify the total",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "data",
+     "title": "TC-103 · Cart lists a paid order",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "stand data",
+     "step": "Find a paid order",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "retry",
+     "title": "TC-104 · Cart keeps its items",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "flaky",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "check did not match",
+     "step": "Pay and verify the total",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "moved",
+     "title": "TC-105 · Cart total label",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "The product changed here — its ticket decides: a bug or intended",
+     "cause": "check did not match",
+     "step": "Pay and verify the total",
+     "checkByHand": "Do it by hand.",
+     "changed": {
+      "since": "2026-11-28",
+      "sources": [
+       "web-shop"
+      ],
+      "test": null,
+      "product": {
+       "ticket": "SHOP-12",
+       "commit": "9f8e7d6",
+       "subject": "SHOP-12 Rename the total label",
+       "date": "2026-12-01",
+       "repo": "web-shop",
+       "files": [
+        "src/cart/Total.tsx"
+       ],
+       "needle": "\"Total\""
+      },
+      "searched": true
+     }
+    },
+    {
+     "id": "dialog",
+     "title": "TC-201 · Wishlist removes an item",
+     "file": "tests/ui/shop/account/wishlist/wishlist.ui.spec.ts",
+     "line": 30,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "out of time",
+     "step": "Remove the item",
+     "dialog": "Confirm removal"
+    }
+   ],
+   "expect": [
+    "· shop (main a1b2c3d) · 12 min",
+    "✅ 3 passed · ⏸ 1 waiting on people · ❗ 5 need attention",
+    "Product since the last green run (2026-11-28): SHOP-12 cart · SHOP-15 wishlist · 1 without a ticket",
+    "| TC-102 · Cart shows its total | check did not match — step \"Pay and verify the total\" | not explained by the run · merged nearby: SHOP-12 |",
+    "| TC-103 · Cart lists a paid order | stand data — step \"Find a paid order\" | the stand's data | fix the data on the stand (Allure says what) |",
+    "| TC-104 · Cart keeps its items | first try: check did not match — step \"Pay and verify the total\" | unstable — passed on a retry | heal it if it repeats |",
+    "the product changed here: SHOP-12 (web-shop)",
+    "the product probably changed: SHOP-15 (a dialog \"Confirm removal\" was open while it waited)",
+    "- TC-101 · Cart total includes delivery — SHOP-3 — waiting for the fix",
+    "triage the run reports/run-summary.json"
+   ],
+   "absent": [
+    "stand data — step \"Find a paid order\" | the stand's data · merged nearby"
+   ]
+  },
+  {
+   "name": "a second pass: passed alone (a check unstable, the stand slow) and failed twice",
+   "runner": true,
+   "entries": [
+    {
+     "id": "pass-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "pass-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "alone",
+     "title": "A check that passes alone",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "check did not match",
+     "step": "Pay and verify the total",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "slow",
+     "title": "A page the stand was slow to open",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "out of time",
+     "step": "Open the cart",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "twice",
+     "title": "An element still missing",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "element not found",
+     "step": "Add to cart",
+     "checkByHand": "Do it by hand.",
+     "locator": "getByRole('button', { name: 'Add' })"
+    }
+   ],
+   "again": [
+    {
+     "id": "alone",
+     "title": "A check that passes alone",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "slow",
+     "title": "A page the stand was slow to open",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "twice",
+     "title": "An element still missing",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "element not found",
+     "step": "Add to cart",
+     "checkByHand": "Do it by hand."
+    }
+   ],
+   "expect": [
+    "✅ 3 passed (1 only alone — the stand was slow) · ❗ 2 need attention",
+    "| A check that passes alone | first try: check did not match — step \"Pay and verify the total\" | unstable — passed alone on a second try | heal it if it repeats |",
+    "| An element still missing | element not found — step \"Add to cart\" · failed twice |",
+    "heal the red tests: tests/ui/shop/orders/cart/cart.ui.spec.ts:20"
+   ],
+   "absent": []
+  },
+  {
+   "name": "a second pass runs again the first secondPassMax red tests only",
+   "runner": true,
+   "checks": 21,
+   "entries": [],
+   "againFails": true,
+   "expect": [
+    "no second pass — only the first 20 red tests run again",
+    "❗ 21 need attention"
+   ],
+   "absent": []
+  },
+ {
+  "name": "waiting on people: a filed bug, a bug not filed, an open question",
+  "entries": [
+   {
+    "id": "pass-0",
+    "title": "A passing test 1",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 100,
+    "project": "ui:shop",
+    "outcome": "expected"
+   },
+   {
+    "id": "filed",
+    "title": "TC-201 · Cart total includes delivery",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 10,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "SHOP-3"
+   },
+   {
+    "id": "not-filed",
+    "title": "TC-202 · Cart keeps its items",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 20,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "bug not filed for 3 days"
+   },
+   {
+    "id": "question",
+    "title": "TC-203 · Cart total after paying",
+    "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+    "line": 30,
+    "project": "ui:shop",
+    "app": "shop",
+    "outcome": "expected",
+    "verdict": "Known bug — waiting for the fix",
+    "cause": "known bug",
+    "step": "Pay",
+    "ticket": "question: is the total kept after paying — to the product owner — unanswered for 0 days"
+   }
+  ],
+  "expect": [
+   "⏸ 3 waiting on people",
+   "- TC-201 · Cart total includes delivery — SHOP-3 — waiting for the fix",
+   "- TC-202 · Cart keeps its items — bug not filed for 3 days",
+   "- TC-203 · Cart total after paying — question to the product owner — unanswered since today"
+  ],
+  "absent": [
+   "Needs attention"
+  ]
+ },
+  {
+   "name": "the stand down: one line",
+   "entries": [
+    {
+     "id": "smoke",
+     "title": "The web app opens",
+     "file": "tests/smoke/sign-in.smoke.spec.ts",
+     "line": 5,
+     "project": "smoke:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "stand unavailable",
+     "step": "Open the app"
+    }
+   ],
+   "expect": [
+    "⛔ Stand unavailable — nothing else ran: The web app opens — stand unavailable — step \"Open the app\". Rerun later."
+   ],
+   "absent": [
+    "Needs attention"
+   ]
+  }
+ ]
+}

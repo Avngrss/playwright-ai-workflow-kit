@@ -24,7 +24,7 @@ const PATTERN_RULES = [
   { in: ["specs"], forbid: /\btest\.step\(\s*(?:\r?\n\s*)?["'`][a-z]/, says: "a step name starts with a lowercase letter — step names read as sentences" },
   { in: ["specs"], forbid: /\btest\.step\(\s*(?:\r?\n\s*)?["'`][^"'`]*\b(API|fixture|locator|payload|request|response)\b/, says: "a step name uses implementation words (API, fixture, locator, payload, request, response) — say what the person does" },
   // A test switched off says why; a known bug is marked with its ticket, so the report links it and says when it looks fixed.
-  { in: ["specs"], forbid: /\btest\.fail\(/, says: 'marks a known bug in the test\'s code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill (Heal), "A bug confirmed by hand")' },
+  { in: ["specs"], forbid: /\btest\.fail\(/, says: 'marks a known bug in the test\'s code (test.fail) — list it in specs/known-bugs.md: the run marks the test itself, grey while it fails at its step (the verify skill §8.3, "When the stand differs")' },
   { in: ["specs"], forbid: /\btest\.(skip|fixme)\(\s*(true\s*)?\)/, says: 'switches a test off without a reason — test.skip(condition, "<why>"); a known bug is a row of specs/known-bugs.md, an unstable test @flaky' },
   { in: ["specs"], code: true, forbid: /\btest(?:\.describe)?(?:\.serial|\.parallel)?\.only\s*\(|\btest\.step\.skip\s*\(/, says: "focuses or skips part of the suite (.only, test.step.skip) — a focused or skipped test passes without running as written; run one test with --grep or its file:line" },
   // An app under a path (https://host/shop) keeps it only with a relative address (src/setup/platforms.ts urlOf).
@@ -94,6 +94,21 @@ const codeOf = (text) =>
     .filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line))
     .map((line) => line.replace(/\s\/\/.*$/, ""))
     .join("\n");
+
+/** The file groups of a one-line rule → the group of `npm run qa:rules` its line is in, and who "it" is there. */
+const SAID_GROUP = { specs: ["spec", "a spec"], api: ["spec", "a spec"], ui: ["spec", "a spec"], e2e: ["spec", "a spec"], smoke: ["spec", "a spec"], uiModels: ["page-object", "a Page Object or client"], clients: ["page-object", "a Page Object or client"], testCode: ["code", "test code"] };
+
+/**
+ * What the one-line rules refuse, for `npm run qa:rules` (scripts/gate/said.mjs) — each rule's own message split at
+ * its first " — " into what it refuses and how it wants it, one line per group of `npm run qa:rules` it is in.
+ */
+export function patternRulesSaid() {
+  return PATTERN_RULES.flatMap((rule) => {
+    const [what, ...how] = rule.says.split(" — ");
+    const groups = [...new Map(rule.in.map((name) => SAID_GROUP[name]).filter(Boolean).map(([group, holder]) => [group, holder]))];
+    return groups.map(([group, holder]) => ({ group, what: `${/^(a|an|the) /.test(what) ? "" : `${holder} that `}${what}${rule.warn ? " (warning)" : ""}`, how: how.join(" — ") || "(see the message)" }));
+  });
+}
 
 function checkPatterns(files, report) {
   for (const rule of PATTERN_RULES) {

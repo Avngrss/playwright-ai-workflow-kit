@@ -11,6 +11,7 @@ them; installed for every page by src/fixtures/pages.py — specs and Page Objec
     test id: <attribute>                                   e.g. test id: data-test (none: data-testid)
     timezone: <IANA zone>                                  e.g. timezone: Europe/Berlin (none: UTC)
     locale: <BCP 47 tag>                                   e.g. locale: de-DE (none: en-US)
+    product source: <repo> [<folder>] [<ref>]              e.g. product source: ../web-shop src (one per repo; product_sources_of)
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from src.setup.map_block import read_map_block
+from src.setup.map_block import ROOT, read_map_block
 from src.setup.platforms import default_platform
 
 if TYPE_CHECKING:
@@ -91,6 +92,28 @@ def zone_and_locale_of(platform: str) -> tuple[str, str]:
     if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale):
         raise ValueError(f'Unknown line "locale: {locale}" in specs/project-map.md (app-wide) — use: locale: <BCP 47 tag>, e.g. locale: de-DE')
     return zone, locale
+
+
+@dataclass(frozen=True)
+class ProductSource:
+    name: str
+    repo: str
+    folder: str | None
+    ref: str
+
+
+def product_sources_of(platform: str) -> list[ProductSource]:
+    """The block's `product source: <repo> [<folder>] [<ref>]` lines — where the app's own source is (its web app first,
+    then its API and services), the repo from the test home, `.` the whole repo, the ref its default branch without
+    one. Core reads the same lines (scripts/agent/product-since.mjs)."""
+    found: list[ProductSource] = []
+    for line in (read_map_block("app-wide", platform) or {}).get("product source", []):
+        parts = line.split()
+        folder = parts[1] if len(parts) > 1 else None
+        ref = parts[2] if len(parts) > 2 else None
+        at = (ROOT / parts[0]).resolve()
+        found.append(ProductSource(at.name, str(at), None if folder in (None, ".") else folder, ref or "origin/HEAD"))
+    return found
 
 
 _cache: dict[str, AppWide] = {}  # memo: each app's ```app-wide block

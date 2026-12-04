@@ -1,0 +1,35 @@
+{
+  "about": "R7 drift guard (c): a failure's raw error → the needles core searches the product for (what-changed.ts needlesOf, what_changed.py needles_of — from the pack's own readable message and the raw call log's \"waiting for\" line): the texts, test ids and API paths the failure names. Every case of readable.json runs too, both packs giving the same needles. bin/test/drift.test.mjs runs every case against both packs.",
+  "cases": [
+    {
+      "name": "a test id the action waited for",
+      "ts": "locator.click: Timeout 500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('cart-total')\u001b[22m\n",
+      "python": "Locator.click: Timeout 500ms exceeded.\nCall log:\n  - waiting for get_by_test_id(\"cart-total\")\n",
+      "needles": { "texts": [], "testIds": ["cart-total"], "apiPaths": [] }
+    },
+    {
+      "name": "a button's name, never its role",
+      "ts": "locator.click: Timeout 500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Place order' })\u001b[22m\n",
+      "python": "Locator.click: Timeout 500ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"Place order\")\n",
+      "needles": { "texts": ["Place order"], "testIds": [], "apiPaths": [] }
+    },
+    {
+      "name": "a text check: the expected and the shown text",
+      "ts": "Page title\n\nexpect(locator).toHaveText(expected) failed\n\nLocator:  getByTestId('orders-title')\nExpected: \"Orders in Progress\"\nReceived: \"Orders in progress\"\nTimeout:  500ms\n\nCall log:\n  - Page title getByTestId('orders-title') with timeout 500ms\n  - waiting for getByTestId('orders-title')\n    6 × locator resolved to <h1>Orders in progress</h1>\n      - unexpected value \"Orders in progress\"\n",
+      "python": "AssertionError: Page title\nExpected value: 'Orders in Progress'\nActual value: Orders in progress \nCall log:\n  - Expect \"to_have_text\" get_by_test_id(\"orders-title\") with timeout 500ms\n  - waiting for get_by_test_id(\"orders-title\")\n    6 × locator resolved to <h1>Orders in progress</h1>\n      - unexpected value \"Orders in progress\"\n",
+      "needles": { "texts": ["Orders in Progress", "Orders in progress"], "testIds": ["orders-title"], "apiPaths": [] }
+    },
+    {
+      "name": "a request's path that answered",
+      "ts": "The page's request /api/orders/42/notes answered 404",
+      "python": "The page's request /api/orders/42/notes answered 404",
+      "needles": { "texts": [], "testIds": [], "apiPaths": ["/api/orders/42/notes"] }
+    },
+    {
+      "name": "a value check names nothing to search",
+      "ts": "Total shown\n\nexpect(received).toBe(expected) // Object.is equality\n\nExpected: 13\nReceived: 12",
+      "python": "AssertionError: Total shown\nassert 12 == 13",
+      "needles": { "texts": [], "testIds": [], "apiPaths": [] }
+    }
+  ]
+}

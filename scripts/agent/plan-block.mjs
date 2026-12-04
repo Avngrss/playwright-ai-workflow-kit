@@ -24,8 +24,21 @@
  *   npm run plan:block -- <plan> --case state/sources/<id>.json [--scenario S<k> --title "<what it proves>" [--take <n>[-<m>]]] [--owner …] [--why …] [--role …] [--tag …] [--rules …]
  *   npm run plan:block -- <plan> --bug state/sources/<id>.json [--title "<the outcome it expects>"] [--owner …] [--why …] [--role …] [--tag …] [--rules …]
  *
- * A plan that does not exist yet is written by the agent through the plan skill. Exit 0: added · 1:
- * nothing written, the last line says why.
+ * A plan that does not exist yet starts with --new — the template's header and its empty sections in its order
+ * (agents/rules/plans.md §Plan body): Owners, Scope, Feature Targets (the app's rows of the map's "## Apps and
+ * services"), Auth (the roles of the app's ```auth block), Test cases, Browsers, phone, screenshots (an app with a UI
+ * row), Not now, Manual case corrections, Change log (today's "new plan" line), the API and UI briefs — a journey plan
+ * its Feature Targets, Auth, the case sections and its E2E brief. The agent fills their <…> and choices, then adds
+ * the blocks as above. It refuses a plan that exists.
+ *
+ *   npm run plan:block -- <plan> --new --title "<feature title>" [--app <app>] [--ticket <id>] [--cases "<TMS> <links>"]
+ *
+ *   --title   the heading "# <Area> — <title>", the Area from the plan's folder (a title holding " — " is the heading
+ *             whole; a journey plan: "# <title>")
+ *   --app     the map's platform for Feature Targets and Auth; default the plan path's platform
+ *   --ticket, --cases  the Ticket and Cases lines; without them the template's choices stay for the agent
+ *
+ * Exit 0: added · 1: nothing written, the last line says why.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -54,6 +67,7 @@ export const USAGE = [
   'npm run plan:block -- <plan> --title "<title>" [--tms <id>] [--owner API|UI|E2E] [--why "<≤ 8 words>"] [--role <slug>] [--tag <tag>…] [--rules "<source>"] [--steps "<step>" …]',
   'npm run plan:block -- <plan> --case state/sources/<id>.json [--scenario S<k> --title "<what it proves>" [--take <n>[-<m>]]] [--owner API|UI|E2E] [--why "<≤ 8 words>"] [--role <slug>] [--tag <tag>…] [--rules "<source>"]',
   'npm run plan:block -- <plan> --bug state/sources/<id>.json [--title "<the outcome it expects>"] [--owner API|UI|E2E] [--why "<≤ 8 words>"] [--role <slug>] [--tag <tag>…] [--rules "<source>"]',
+  'npm run plan:block -- <plan> --new --title "<feature title>" [--app <app>] [--ticket <id>] [--cases "<TMS> <links>"]',
 ].join("\n");
 const OPTIONS = { "--title": "title", "--tms": "tms", "--owner": "owner", "--why": "why", "--role": "role", "--rules": "rules" };
 const ROOT = process.cwd();
@@ -162,7 +176,7 @@ export function appendBlock(call, { held, notes = [] } = {}) {
   const place = planPlace(call.plan);
   const full = path.resolve(ROOT, call.plan);
   if (!fs.existsSync(full)) {
-    stop(`no plan at ${posix(call.plan)}: a new plan is written by the agent through the plan skill (agents/rules/plans.md §Plan body), its cases then added here`);
+    stop(`no plan at ${posix(call.plan)}: a new plan starts with npm run plan:block -- ${posix(call.plan)} --new --title "<feature title>" (agents/rules/plans.md §Plan body), its cases then added here`);
   }
   if (!place) stop(`${posix(call.plan)} is not a plan — specs/<app>/<area>/<feature>/<feature>.md, or a journey's specs/e2e/<app>/<area>/<journey>.md`);
   if (place.kind === "feature" && call.owner === "E2E") {
@@ -206,7 +220,155 @@ export function appendBlock(call, { held, notes = [] } = {}) {
   );
 }
 
+const NEW_USAGE = 'npm run plan:block -- <plan> --new --title "<feature title>" [--app <app>] [--ticket <id>] [--cases "<TMS> <links>"]';
+const NEW_OPTIONS = { "--title": "title", "--app": "app", "--ticket": "ticket", "--cases": "cases" };
+// A further account's own line (`login member: …`); `login url:` and the like are settings (as scripts/auth.mjs reads them).
+const ROLE_LINE = /^(?:login|password|key) (?!(?:url|body|format|header|prefix)\s*:)([a-z0-9-]+)\s*:/;
+
+/** The map's rows of `app` in "## Apps and services": [{ name, kind, env }]. */
+function appRows(map, app) {
+  const section = /^## Apps and services[ \t]*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(map)?.[1] ?? "";
+  const rows = section.split("\n").filter((line) => line.trim().startsWith("|")).map((line) => line.trim().replace(/^\||\|$/g, "").split("|").map((value) => value.trim()));
+  const [header, , ...body] = rows;
+  if (!header) return [];
+  const column = (word) => header.findIndex((name) => name.toLowerCase().startsWith(word));
+  const [platform, name, kind, env] = [column("platform"), column("name"), column("kind"), column("env")];
+  return body.filter((row) => row[platform] === app).map((row) => ({ name: row[name], kind: row[kind] ?? "", env: (row[env] ?? "").replace(/`/g, "") }));
+}
+
+/** The roles of `app`'s ```auth block, the default one first: { roles, found } — a block without `platform:` serves a map of one app. */
+function appRoles(map, app) {
+  const blocks = [...map.matchAll(/```auth\n([\s\S]*?)```/g)].map((match) => match[1].split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#")));
+  const value = (lines, key) => lines.find((line) => line.slice(0, line.indexOf(":")).trim() === key)?.replace(/^[^:]*:/, "").trim();
+  const own = blocks.find((lines) => value(lines, "platform") === app) ?? (blocks.length === 1 && !value(blocks[0], "platform") ? blocks[0] : undefined);
+  if (!own) return { roles: [], found: false };
+  const listed = (value(own, "roles") ?? "").split(",").map((role) => role.trim()).filter(Boolean);
+  const signsIn = [value(own, "ui"), value(own, "api"), value(own, "sign-in like")].some((mode) => mode !== undefined && mode !== "none");
+  const further = own.map((line) => ROLE_LINE.exec(line)?.[1]).filter(Boolean);
+  const roles = [...new Set([...(listed.length ? listed : signsIn ? ["user"] : []), ...further])];
+  const fallback = value(own, "default role");
+  return { roles: fallback && roles.includes(fallback) ? [fallback, ...roles.filter((role) => role !== fallback)] : roles, found: true };
+}
+
+const titled = (slug) => slug.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase());
+/** Today as the plans write dates — the local calendar day. */
+const today = () => new Date().toLocaleDateString("sv-SE");
+
+/**
+ * A new plan's text: the template of agents/rules/plans.md §Plan body — its header and empty sections, in its order —
+ * with what the map knows filled in. `place` from planPlace; `rows`, `roles` from the map.
+ */
+export function newPlanText({ place, title, ticket, cases, rows, roles, authFound }) {
+  const target = (kind, label) => {
+    const named = rows.filter((row) => kind.test(row.kind));
+    return named.length ? named.map((row) => `- ${label}: ${row.name} / env ${row.env || "<NAME>"}`) : [`- ${label}: none`];
+  };
+  const role = roles.length ? roles.map((each, index) => (index === 0 && roles.length > 1 ? `${each} (default)` : each)).join(" | ") : "none";
+  const journey = place.kind === "journey";
+  const heading = journey || title.includes(" — ") ? title : `${titled(place.area)} — ${title}`;
+  const hasUi = rows.some((row) => /^UI\b/i.test(row.kind));
+  const messages = '- Messages: <action> → success "<exact text>" · error "<exact text>" | none';
+  const locks = "- Locks: <lock> — <the shared state> — cases #N | none";
+  return [
+    `# ${heading}`,
+    `- Ticket: ${ticket ?? "<KEY>-<number> | none"}`,
+    `- Cases: ${cases ?? "<TMS> <the folder's or the cases' links> | none"}`,
+    "",
+    ...(journey
+      ? []
+      : [
+          "## Owners",
+          "- this run: auto | api | ui | e2e",
+          "- found: UI <n> · API <n> · E2E <n> — <why each API scenario exists (another input of a rule, access, the contract) | an app with an API and API 0: none · other inputs: <why> · access: <why> · contract: <why> | an app without one: none: <why>>",
+          "",
+          "## Scope",
+          "- in: <…> / out: <…>",
+          "",
+        ]),
+    "## Feature Targets (from specs/project-map.md)",
+    ...target(/^UI\b/i, "UI app"),
+    ...target(/^API\b/i, "API service"),
+    "",
+    "## Auth (from map)",
+    `- auth as: ${authFound && roles.length ? "none | action | precondition" : "none"} · role: ${role}`,
+    "",
+    "## Test cases",
+    "",
+    ...(journey || !hasUi
+      ? []
+      : [
+          "## Browsers, phone, screenshots",
+          "- browsers: <#N @cross-browser — <the control and why engines differ> | none — <what was checked>>",
+          "- phone: <#N @responsive — <what the phone shows> | none — <what was checked at 393 px>>",
+          "- screenshots: <#N <the state> — after the tests, Layer: visual | none — <why no stable state matters>>",
+          "",
+        ]),
+    "## Not now",
+    "",
+    "## Manual case corrections",
+    "",
+    "## Change log",
+    `- ${today()} — new plan — cases affected: none, new plan`,
+    "",
+    ...(journey
+      ? ["## E2E brief", "- connects: <the features and roles the journey crosses — one app>", "- <journey steps, final user-visible check, why API/UI is not enough, setup and cleanup>", messages, locks]
+      : [
+          "## API brief",
+          "- <endpoints the routes name, statuses from the contract; a call only setup, cleanup or a lookup makes marked so right after it (— setup)>",
+          "",
+          "## UI brief",
+          "- <page, actions, step names>",
+          messages,
+          "- Components: reuse <Name> · new <Name> (reason) | none",
+          "- Lands: <switch> on <page> → <page it lands on> | none",
+          "- Test ids: all present | missing on <elements> — <the locator kind used instead: role, label, text> (from the screen map)",
+          locks,
+        ]),
+    "",
+  ].join("\n");
+}
+
+/** `--new`: a new plan's header and empty sections; refuses a plan that exists. */
+function newPlan(argv) {
+  const [plan, ...rest] = argv;
+  if (!plan || plan.startsWith("--")) stop(`name the plan first\n${NEW_USAGE}`);
+  const call = {};
+  for (let at = 0; at < rest.length; at += 2) {
+    const key = NEW_OPTIONS[rest[at]];
+    if (!key) stop(`unknown option "${rest[at]}" with --new\n${NEW_USAGE}`);
+    const value = rest[at + 1];
+    if (value === undefined || value.startsWith("--")) stop(`${rest[at]} takes a value\n${NEW_USAGE}`);
+    call[key] = value.replace(/\s+/g, " ").trim();
+  }
+  if (!call.title) stop(`--title is the feature's title\n${NEW_USAGE}`);
+  const place = planPlace(plan);
+  if (!place) stop(`${posix(plan)} is not a plan's place — specs/<app>/<area>/<feature>/<feature>.md, or a journey's specs/e2e/<app>/<area>/<journey>.md`);
+  if (place.kind === "feature" && path.basename(place.file, ".md") !== place.name) stop(`a new feature plan is named after its folder — specs/${place.platform}/${place.area}/${place.name}/${place.name}.md`);
+  const full = path.resolve(ROOT, plan);
+  if (fs.existsSync(full)) stop(`${place.file} exists — its blocks are added without --new; a change goes through the plan skill's refresh`);
+  const mapFile = path.join(ROOT, "specs", "project-map.md");
+  if (!fs.existsSync(mapFile)) stop("no specs/project-map.md — the map is filled first (the setup skill)");
+  const original = fs.readFileSync(mapFile, "utf8");
+  const map = original.replace(/\r\n/g, "\n");
+  const app = call.app ?? place.platform;
+  const rows = appRows(map, app);
+  if (!rows.length) stop(`no "${app}" row in specs/project-map.md "## Apps and services" — a plan names only an app of the map (add its rows first, or --app <its platform>)`);
+  const { roles, found } = appRoles(map, app);
+  const text = newPlanText({ place, title: call.title, ticket: call.ticket, cases: call.cases, rows, roles, authFound: found });
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, original.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text);
+  const other = rows.filter((row) => !/^(UI|API)\b/i.test(row.kind));
+  const notes = [
+    ...(other.length ? [`Not in Feature Targets (neither UI nor API): ${other.map((row) => `${row.name} (${row.kind})`).join(", ")}`] : []),
+    ...(found ? [] : [`! no \`\`\`auth block for ${app} in specs/project-map.md §Auth — the setup skill sets sign-in up first when the feature needs a signed-in user`]),
+  ];
+  console.log(
+    `plan:block --new — ${place.file} written:\n\n${text}${notes.length ? `\n${notes.join("\n")}\n` : ""}\nFill its <…> and choices (the plan skill §5), then add its blocks: npm run plan:block -- ${place.file} --title "<title>" … or --case state/sources/<id>.json`,
+  );
+}
+
 async function main(argv) {
+  if (argv.includes("--new")) return newPlan(argv.filter((arg) => arg !== "--new"));
   // A block drafted from a saved source: plan-draft.mjs builds on this file's exports, so it is
   // loaded here, once this module has finished loading — a static import (or awaiting main at the top
   // level, which keeps this module loading) would be a cycle.

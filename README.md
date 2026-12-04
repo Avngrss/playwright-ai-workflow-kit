@@ -13,8 +13,8 @@ application tests — only the machinery around them.
   case's owner (API, UI or E2E), its checks, priority and reason — then waits for your yes.
 - **One scenario, one test.** No result is proven twice; the API covers what no screen shows.
 - **Checks that can fail.** `npm run verify` spoils each new expected value; the test must go red at that line.
-- **Failures that explain themselves.** Each red test opens with a verdict — possible bug, product changed, stand
-  or data, setting missing, test needs fixing — and what to check by hand.
+- **Failures that explain themselves.** Each red test opens with a verdict — the test changed, the product changed
+  here (from git, since the last green run), stand or data, test needs fixing — and what to check by hand.
 - **Guards the agent cannot skip.** A quality gate, and a stop check that sends the agent back when its work
   breaks the gate or a red run is left unhealed.
 - **Sign-in, test data and cleanup from one project map.** Secrets stay in `.env`, never in the chat or reports.
@@ -79,7 +79,7 @@ Objects and fixtures are written in the chosen language. The Python pack: [`pack
 | `specs/project-map.md` | apps, their `.env` names, sign-in, tags, locks — code and the gate read it | the agent (`/setup`) |
 | `specs/<app>/<area>/<feature>/<feature>.md` | a feature's plan; an E2E journey's: `specs/e2e/<app>/<area>/` | the agent (`/plan`), you confirm |
 | `tests/<api\|ui\|e2e>/<app>/…` | the tests; `tests/smoke/` holds the sign-in smoke | the agent (`/implement`) |
-| `src/pages/<app>/`, `src/api/clients/<app>/`, `src/data/…/<app>/`, `src/fixtures/<app>/` | the app's Page Objects, API clients, test data, fixtures | the agent |
+| `src/pages/<app>/`, `src/api/clients/<app>/`, `src/data/…/<app>/`, `src/fixtures/<app>/` | the app's Page Objects, API clients, test data, fixtures (Python: the app's folder in snake_case) | the agent |
 | `src/setup/`, `src/reporting/`, `src/fixtures/` (the shared files), `scripts/` | the kit's own machinery: sign-in, report, gate, verify | only on your request |
 | `.env` (`.env.example` lists the names) | addresses and test accounts — git-ignored | you, with `npm run env:prepare` |
 | `state/` | saved sign-in sessions — git-ignored | the tests |
@@ -110,9 +110,13 @@ Why each scenario has one owner and one test: [Layer Routing Algorithm](docs/Lay
 
 ## Demo
 
-The [`demo/todomvc`](https://github.com/Avngrss/playwright-ai-workflow-kit/tree/demo/todomvc) branch is this kit
-after one pass on [TodoMVC](https://demo.playwright.dev/todomvc): the plan, the tests, the report — and how to run
-it in four commands, no account needed.
+The kit after one pass on [TodoMVC](https://demo.playwright.dev/todomvc): the plan, the tests, the report — and how
+to run it in four commands, no account needed.
+
+| Language | Branch |
+|---|---|
+| TypeScript | [`demo/todomvc`](https://github.com/Avngrss/playwright-ai-workflow-kit/tree/demo/todomvc) |
+| Python | [`demo/todomvc-python`](https://github.com/Avngrss/playwright-ai-workflow-kit/tree/demo/todomvc-python) |
 
 ## Commands
 
@@ -167,6 +171,8 @@ no browser is downloaded (a Python home: Python beside Node, its browsers instal
 ## Known limitations
 
 - A rule is still text: a weaker model can skip what no script checks — the plan's confirm is where you catch it.
+- The Python pack is new: tried on TodoMVC so far. It has no `expect.soft`, and its screenshot baselines sit in
+  `__screenshots__/` beside the test.
 - Tests you already have are not taken over: the kit writes its own in its folder; yours stay where they are,
   outside its gate.
 - An update merges no file by itself: compare each `<file>.kit-new` with yours.

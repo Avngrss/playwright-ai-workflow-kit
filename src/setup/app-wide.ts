@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { readMapBlock } from "./map-block";
+import path from "node:path";
+import { MAP_FILE, readMapBlock } from "./map-block";
 import { defaultPlatform } from "./platforms";
 
 /**
@@ -82,6 +83,27 @@ export function zoneAndLocaleOf(platform: string): { timezoneId: string; locale:
     throw new Error(`Unknown line "locale: ${locale}" in specs/project-map.md (app-wide) — use: locale: <BCP 47 tag>, e.g. locale: de-DE`);
   }
   return { timezoneId, locale };
+}
+
+export interface ProductSource {
+  name: string;
+  repo: string;
+  folder?: string;
+  ref: string;
+}
+
+/**
+ * The block's `product source: <repo> [<folder>] [<ref>]` lines — where the app's own source is (its web app first,
+ * then its API and services), the repo from the test home, `.` the whole repo, the ref its default branch without
+ * one. Core reads the same lines (scripts/agent/product-since.mjs).
+ */
+export function productSourcesOf(platform: string): ProductSource[] {
+  const home = path.dirname(path.dirname(MAP_FILE));
+  return (readMapBlock("app-wide", platform)?.get("product source") ?? []).map((line) => {
+    const [repo, folder, ref] = line.split(/\s+/);
+    const at = path.resolve(home, repo);
+    return { name: path.basename(at), repo: at, folder: !folder || folder === "." ? undefined : folder, ref: ref ?? "origin/HEAD" };
+  });
 }
 
 const cache = new Map<string, AppWide>(); // memo: each app's ```app-wide block

@@ -114,9 +114,10 @@ src/                                           support code — clients, Page Ob
 src/data/sweeps.ts                             the marker sweep: what no undo journal knows
 src/data/datasets/<app>/<feature>.baseline.ts  a baseline period: a closed period's figures signed off by a person — the exact check of stand figures
 scripts/run-tests.mjs, auth.mjs                     running the tests (test:*, test:failed); the accounts (auth:check, auth:sign-in)
-scripts/gate/                                       the gate (qa:gate): check.mjs and its rules by topic
+scripts/gate/                                       the gate (qa:gate, qa:rules): check.mjs and its rules by topic
 scripts/agent/                                      what the kit's skills run: verify, plan:block, spec:draft, stand:find,
-                                                    api:types, suite:coverage, env:prepare, app:add
+                                                    plan:not-now, plan:log, case:texts, product:changes, known-bugs, api:types,
+                                                    suite:coverage, env:prepare, app:add
 ```
 
 File names above are TypeScript's; Python keeps the folders and changes the names:
@@ -245,12 +246,12 @@ the stand — never hidden with waits, retries in the test body or a softened as
 | **Exit** | 5 consecutive green runs in that job (or `--repeat-each 5` after the fix) → back to `@regression`, the fix noted in the plan. |
 | **Never** | `@flaky` without a reason, a fixed wait, a `try/catch` (`try/except`) around an assertion, a quarantine older than two sprints without a ticket. |
 
-### 8b. Known bugs — a test failing on a filed bug
+### 8b. Known bugs — a test waiting on people
 
-A test that fails on a bug confirmed by hand and filed keeps its expectation and its code. Its row in
-`specs/known-bugs.md` (test, layer, ticket, the step it fails at) makes the run mark it: grey while it
-fails at that step, red "known bug looks fixed" once it passes, red with the real cause when anything
-else fails it. The row goes when the ticket is retested and closed.
+A test that fails on a known bug — filed, `not filed` yet, or a `question: …` the sources cannot decide — keeps its
+expectation and its code. Its row in `specs/known-bugs.md` (test, layer, ticket, the step it fails at, since) makes the
+run mark it: grey while it fails at that step, red "known bug looks fixed" once it passes, red with the real cause when
+anything else fails it. Green twice, the row moves to `## Closed` (`npm run known-bugs -- close`) — the history.
 
 ## 9. Reporting
 

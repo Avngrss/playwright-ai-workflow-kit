@@ -10,7 +10,7 @@
       "project": "ui:shop",
       "plan": "specs/shop/orders/cart/cart.md",
       "outcome": "unexpected",
-      "verdict": "Possible bug — retest by hand",
+      "verdict": "Not explained by the run — the agent decides",
       "cause": "check did not match",
       "step": "Add \"tea\" and verify the cart and its counter",
       "checkByHand": "Do the step by hand."
@@ -66,7 +66,7 @@
       "failedSteps": [
         "Add \"tea\" and verify the cart and its counter"
       ],
-      "message": "Possible bug — retest by hand\nCause: check did not match",
+      "message": "Not explained by the run — the agent decides\nCause: check did not match",
       "at": "2026-12-01T12:00:09.757Z",
       "frameLine": 15
     },

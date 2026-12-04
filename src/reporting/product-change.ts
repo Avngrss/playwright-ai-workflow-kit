@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { productSourcesOf } from "../setup/app-wide";
 import { readMap } from "../setup/map-block";
 
 /**
@@ -27,6 +29,8 @@ export interface ScreenFinding {
   expected: string;
   /** What the page showed instead: "Orders in progress". */
   shown: string;
+  /** The product's commit that took the expected text out, when its source was read: "a1b2c3d Rename the order states". */
+  commit?: string;
 }
 
 const isParam = (segment: string): boolean => /^\{.+\}$/.test(segment);
@@ -184,6 +188,72 @@ export function screenFinding(message: string, errorContext?: string): ScreenFin
     if (shown) return { expected: text, shown };
   }
   return undefined;
+}
+
+const git = (repo: string, args: string[]): string =>
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20_000, windowsHide: true });
+
+/** The ref as git reads it: `origin/HEAD` unset (a clone that never learnt its default) → origin/main, then origin/master. */
+function readableRef(repo: string, ref: string): string | undefined {
+  for (const each of ref === "origin/HEAD" ? [ref, "origin/main", "origin/master"] : [ref]) {
+    try {
+      git(repo, ["rev-parse", "--verify", "--quiet", `${each}^{commit}`]);
+      return each;
+    } catch {
+      // Not there: the next one.
+    }
+  }
+  return undefined;
+}
+
+/** How far back a reworded text's commit is looked for. */
+const REWORDED_DAYS = 90;
+
+/**
+ * A text reworded in the product, not a broken page: the expected text is gone from the app's source (its
+ * `product source:` lines, read at their ref) and the one shown is in it — the commit that took it out named. Anything
+ * else (both there, neither, no source on this machine) says nothing: the failure stays what it was. No commit of the
+ * last REWORDED_DAYS days took the expected text out (a test's typo the product never had) → nothing too; the search
+ * stays in those days, so a long history costs no time.
+ */
+export function rewordedInProduct(message: string, app: string): ScreenFinding | undefined {
+  const expected = /^Expected(?: string)?: "(.+)"$/m.exec(message)?.[1];
+  const shown = /^Received(?: string)?: "(.+)"$/m.exec(message)?.[1];
+  if (!expected || !shown || expected === shown) return undefined;
+  for (const source of productSourcesOf(app)) {
+    const ref = fs.existsSync(source.repo) ? readableRef(source.repo, source.ref) : undefined;
+    if (!ref) continue;
+    const where = source.folder ? ["--", source.folder] : [];
+    const inSource = (text: string): boolean => {
+      try {
+        git(source.repo, ["grep", "-q", "-F", text, ref, ...where]);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (inSource(expected) || !inSource(shown)) continue;
+    let commit: string | undefined;
+    try {
+      commit = git(source.repo, ["log", "-1", `--since=${REWORDED_DAYS} days ago`, `-S${expected}`, "--format=%h %s", ref, ...where]).trim() || undefined;
+    } catch {
+      commit = undefined;
+    }
+    if (commit) return { expected, shown, commit };
+  }
+  return undefined;
+}
+
+/**
+ * The dialog open on the page at the failure, from the error context's page snapshot: its name, or "" for one without
+ * a name; undefined when none was open (or no snapshot). A test stuck waiting while a dialog is open often met a step
+ * the product added (a new confirmation) — the run's summary reads it so.
+ */
+export function openDialog(errorContext?: string): string | undefined {
+  if (!errorContext || !fs.existsSync(errorContext)) return undefined;
+  const snapshot = [...fs.readFileSync(errorContext, "utf8").matchAll(/```yaml\r?\n([\s\S]*?)```/g)].map(([, yaml]) => yaml).join("\n");
+  const found = /^\s*- (?:alertdialog|dialog)\b(?: "((?:[^"\\]|\\.)*)")?/m.exec(snapshot);
+  return found ? (found[1] ?? "") : undefined;
 }
 
 /**

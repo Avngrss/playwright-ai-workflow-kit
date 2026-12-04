@@ -19,7 +19,7 @@ const spoil = (line, text = "x") => ({ file: FILE, line, text, tests: [TEST], st
 const row = (extra = {}) => ({
   id: "a1", file: FILE, line: 2, title: TITLE, project: "api:shop", app: "shop", layer: "api", browser: null,
   status: "failed", ran: true, passedOnRetry: false, cause: "check did not match", failedSteps: [STEP.title], frameLine: 4,
-  message: "Possible bug — retest by hand\nCause: check did not match", at: "2026-12-01T09:01:12.000Z", ...extra,
+  message: "Not explained by the run — the agent decides\nCause: check did not match", at: "2026-12-01T09:01:12.000Z", ...extra,
 });
 const run = (...rows) => ({ tests: rows, errors: [], out: "" });
 
@@ -38,7 +38,7 @@ test("a frame on another line, outside the spoiled line's check, is red elsewher
 });
 
 test("a spoiled check: rule whose answer failed its status first is red elsewhere — the rule never ran", () => {
-  const failed = row({ frameLine: 6, message: "Possible bug — retest by hand\nCause: check did not match\nGET /api/orders answered 404 instead of 200" });
+  const failed = row({ frameLine: 6, message: "Not explained by the run — the agent decides\nCause: check did not match\nGET /api/orders answered 404 instead of 200" });
   const read = readSpoil(spoil(8, "      check: totalsWrong,"), run(failed));
   assert.equal(read.result, "red elsewhere");
   assert.match(read.why, /status failed before the spoiled check \(answered 404 instead of 200\)/);

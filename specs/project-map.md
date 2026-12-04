@@ -84,6 +84,12 @@ numbers on screen follow them, and the expected texts are formatted the same way
 (the shared display helpers in `src/assertions/shared/`): `timezone: <IANA zone>` and `locale: <BCP 47 tag>`, written when the
 app clearly serves one region. Without them **UTC** and **en-US** — the same on every machine and on CI.
 
+`product source: <repo> [<folder>] [<ref>]` — where the app's own source is: the repo relative to the test home, a
+folder in it (`.` = the whole repo) and the branch it is read at (default: its default branch, `origin/HEAD`) — never
+the working tree. One line per repo, the web app first, then its API and services. `npm run product:changes` and
+`npm run test:regression` read them for what was merged since the last green run; without them, or with the repo not
+on this machine, nothing is looked at and the agent decides.
+
 ```app-wide
 # dismiss: dialog "<text in the dialog>" by "<button>"
 # dismiss: "<text the banner shows>" by "<button>"
@@ -92,7 +98,17 @@ app clearly serves one region. Without them **UTC** and **en-US** — the same o
 # test id: data-test
 # timezone: Europe/Berlin
 # locale: de-DE
+# product source: ../web-shop src
+# product source: ../shop-api . origin/main
 ```
+
+## Stand quirks
+
+What the stand does that a test must know and no case says — a list kept from an earlier load, a choice stored
+once a session, a layout at a narrow width. Written here once, when a heal meets it (the verify skill §8.8), and
+read by every plan into its `Data:` or a step (`plans.md` §Read the map first). One line each:
+
+- <app> · <what the stand does> · <where> · <how the tests deal with it (the helper that does)>
 
 ## Playwright projects
 
@@ -117,6 +133,18 @@ Built by the kit's runner settings from §Apps and services — nothing to write
   out), tagged `@smoke` besides `@regression` (`plans.md` §Smoke). They run with `npm run test:smoke`
   and in the regression, in their own layer — a red one never stops the other tests. The list:
   `npm run test:smoke -- --list`.
+
+## Regression scope
+
+What the automated regression keeps — the plan skill holds every manual case to this list before planning it (a
+case outside it stays manual: *Not now* `Postponed` "not regression: …"). The team edits it: add what this
+product cannot afford to break (legal or payment texts, a public page's look), remove what it never needs. Never
+a TMS folder's name or one flat priority on every case — the risk decides (`plans.md` §Regression scope).
+
+- the feature's main path — a person can do what the feature is for
+- a figure people decide on shown wrong (a count, a sum, a price, a date)
+- data lost, overwritten or mixed between owners
+- access given to the wrong person, or taken from the right one
 
 ## Test cases (TMS)
 
