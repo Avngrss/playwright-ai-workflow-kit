@@ -2,7 +2,8 @@
 
 **Status:** documentation only — apply the code changes below in a follow-up PR.  
 **Seen in:** Python test homes (`--language python`), agent terminal on Windows; same env pattern can affect any AI that runs commands in Cursor’s integrated shell.  
-**Not the same as:** `.env` (`UI_BASE_URL`, logins) — agents often confuse the two.
+**Not the same as:** `.env` (`UI_BASE_URL`, logins) — agents often confuse the two.  
+**See also (same folder):** [2025-12-06-enforcement-gaps-recon.md](./2025-12-06-enforcement-gaps-recon.md) — `Data:` / API setup vs UI setup, guest verify, agent enforcement proposals.
 
 ## Symptom
 
