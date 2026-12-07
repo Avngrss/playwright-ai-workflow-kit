@@ -16,7 +16,7 @@
 | 2 | Fixed in the setup skill — *Later* after the `auth` block was started takes the block out, so the sign-in smoke is skipped, not red on empty `.env`. No `verify --no-deps`: a skip on empty `.env` in code would turn an empty CI secret green |
 | 3, 7, 8 | The executor's error — the rules already say it; nothing changed |
 | 4, 6 | Not changed — the mtime check is unreliable; 6 looks stand-specific (Cloudflare) |
-| 5 | Open — needs the exact gate warning that led to deleting `contract.py`; api.md already says never edit it by hand |
+| 5 | Fixed — a kit bug, not the executor: the Python gate checked the generated `contract.py` for repeats, so its models (and the clients typed as it types them) failed "never copied"; the generated file is now left out (the TypeScript contract was never checked) |
 
 ## Summary for owner (Claude review)
 

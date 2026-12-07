@@ -155,3 +155,12 @@ test("every TypeScript gate rule has its Python twin, and every Python rule a ca
   const twins = new Set(cases.filter((each) => each.bad.ts && each.bad.python).map(({ rule }) => rule));
   for (const name of python.PARITY.ported.filter((rule) => !python.PARITY.pythonFormOnly?.[rule])) assert.ok(twins.has(name), `no drift case runs ${name} in both packs`);
 });
+
+// The good side above only proves the bad side's exact line is gone; this proves the generated contract gives nothing.
+test("a generated contract.py and a client model typed as it types them give no repeat", { skip: NO_PYTHON }, () => {
+  const name = cases.find((each) => each.rule === "checkCopiedLines" && each.good?.python?.["src/api/clients/shop/contract.py"])?.name;
+  assert.ok(name, "the gate-code.json case with a generated contract.py");
+  const good = results[`${name}|python|good`];
+  const repeats = good.split("\n").filter((line) => /never copied/.test(line));
+  assert.deepEqual(repeats, [], `the generated contract still gives a repeat:\n${good}`);
+});
