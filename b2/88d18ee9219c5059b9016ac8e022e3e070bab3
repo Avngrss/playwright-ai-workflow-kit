@@ -1,0 +1,25 @@
+bin/test/python-gate.test.mjs
+  s_2daa1da73dff45::t_beea0f61446b99 158-166
+docs/mini-updates/2026-12-06-enforcement-gaps-recon.md
+  s_2daa1da73dff45::t_f9724dff652604 19
+packs/python/scripts/pack/python/gate/repeats.mjs
+  s_2daa1da73dff45::t_0455649fb6f9e7 57-62,65
+bin/test/fixtures/drift/gate-code.json
+  s_2daa1da73dff45::t_258e7871773c1c 167-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b288d18ee9219c5059b9016ac8e022e3e070bab3",
+  "prompts": {},
+  "sessions": {
+    "s_2daa1da73dff45": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82105d95-4f38-4d59-927f-c2861aa7f77d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
