@@ -4,7 +4,7 @@ Scratchpad for proposals before they land in `agents/`, `scripts/gate/`, or core
 
 | Doc | Topic |
 |-----|--------|
-| [2025-12-06-enforcement-gaps-recon.md](./2025-12-06-enforcement-gaps-recon.md) | Agent-first pipeline: `Data:`, setup, verify, plan refresh, contract, timeouts — **enforcement gaps** |
-| [2025-12-06-agent-playwright-browser-cache.md](./2025-12-06-agent-playwright-browser-cache.md) | Cursor `PLAYWRIGHT_BROWSERS_PATH` vs OS `ms-playwright` cache |
+| [2026-12-06-enforcement-gaps-recon.md](./2026-12-06-enforcement-gaps-recon.md) | Agent-first pipeline: `Data:`, setup, verify, plan refresh, contract, timeouts — **enforcement gaps** |
+| [2026-12-06-agent-playwright-browser-cache.md](./2026-12-06-agent-playwright-browser-cache.md) | Cursor `PLAYWRIGHT_BROWSERS_PATH` vs OS `ms-playwright` cache |
 
 Branch: `docs/mini-update-playwright-browser-cache` on `Avngrss/playwright-ai-workflow-kit`.

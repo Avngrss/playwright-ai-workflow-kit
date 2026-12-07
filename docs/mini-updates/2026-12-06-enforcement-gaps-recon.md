@@ -1,12 +1,22 @@
-# Mini-update notes: agent enforcement gaps (recon, 2025-12-06)
+# Mini-update notes: agent enforcement gaps (recon, 2026-12-06)
 
-**Status:** documentation / proposals — review with kit owner; implement gate or skill changes only after confirm.  
+**Status:** reviewed 2026-12-07 against 2.1.0 (see *Review outcome* below).  
 **Source:** Python test home recon — Toolshop: Contacts form, Checkout — Cart (implement), Auth — Registration (plan).  
 **Intent of kit:** agent runs plan → implement → verify **by skills**; these notes list where **rules exist** but **automation does not force** them (agents often prioritize TMS copy + browser walk instead).
 
-**Related:** [2025-12-06-agent-playwright-browser-cache.md](./2025-12-06-agent-playwright-browser-cache.md) — browsers ≠ `.env` auth.
+**Related:** [2026-12-06-agent-playwright-browser-cache.md](./2026-12-06-agent-playwright-browser-cache.md) — browsers ≠ `.env` auth.
 
 ---
+
+## Review outcome (2026-12-07)
+
+| # | Outcome |
+|---|---------|
+| 1 | Fixed — `plan:confirm` prints a **UI setup** line per case making its data on the screen (names the API brief's requests); no gate heuristic (too noisy) |
+| 2 | Fixed in the setup skill — *Later* after the `auth` block was started takes the block out, so the sign-in smoke is skipped, not red on empty `.env`. No `verify --no-deps`: a skip on empty `.env` in code would turn an empty CI secret green |
+| 3, 7, 8 | The executor's error — the rules already say it; nothing changed |
+| 4, 6 | Not changed — the mtime check is unreliable; 6 looks stand-specific (Cloudflare) |
+| 5 | Open — needs the exact gate warning that led to deleting `contract.py`; api.md already says never edit it by hand |
 
 ## Summary for owner (Claude review)
 
@@ -210,7 +220,7 @@ Executor (Cursor agent / chat model) still **must** follow skills; these gaps ex
 
 ## Playwright browsers (separate doc)
 
-[2025-12-06-agent-playwright-browser-cache.md](./2025-12-06-agent-playwright-browser-cache.md) — code changes for Python `run.mjs` + TS parity.
+[2026-12-06-agent-playwright-browser-cache.md](./2026-12-06-agent-playwright-browser-cache.md) — code changes for Python `run.mjs` + TS parity.
 
 ---
 
@@ -227,5 +237,5 @@ Executor (Cursor agent / chat model) still **must** follow skills; these gaps ex
 
 ## Changelog
 
-- **2025-12-06** — contacts + cart; Finding 1–3, browser cross-link.  
-- **2025-12-06** — expanded: registration, TMS priority, plan drift, contract, timeouts, verify tail, README index; prioritized table for owner.
+- **2026-12-06** — contacts + cart; Finding 1–3, browser cross-link.  
+- **2026-12-06** — expanded: registration, TMS priority, plan drift, contract, timeouts, verify tail, README index; prioritized table for owner.
