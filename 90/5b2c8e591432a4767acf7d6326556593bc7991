@@ -1,0 +1,39 @@
+.claude/rules/plans.md
+  s_2daa1da73dff45::t_7f499935650c96 447-449
+.claude/skills/setup/SKILL.md
+  s_2daa1da73dff45::t_d33a03ddb4c125 42-45,102-105
+.cursor/rules/plans.mdc
+  s_2daa1da73dff45::t_3a839735323874 448-450
+agents/rules/plans.md
+  s_2daa1da73dff45::t_9257b745ddfb72 446-448
+bin/test/plan-confirm.test.mjs
+  s_2daa1da73dff45::t_09c163cadbfd72 83-93
+packs/python/scripts/pack/python/agents/skills/setup/SKILL.md
+  s_2daa1da73dff45::t_cffcdb5da2e1e0 11-14
+scripts/pack/ts/agents/skills/setup/SKILL.md
+  s_2daa1da73dff45::t_f116c5fedcd1c1 10-13
+agents/skills/setup/SKILL.md
+  s_2daa1da73dff45::t_3c7469eb9ea9f9 55-58
+packs/python/scripts/pack/python/run.mjs
+  s_2daa1da73dff45::t_054209e1b65208 387,421
+scripts/agent/plan-confirm.mjs
+  s_2daa1da73dff45::t_64c26501127163 106-113
+scripts/pack/ts/run.mjs
+  s_2daa1da73dff45::t_a50c921af6aeab 166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "905b2c8e591432a4767acf7d6326556593bc7991",
+  "prompts": {},
+  "sessions": {
+    "s_2daa1da73dff45": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82105d95-4f38-4d59-927f-c2861aa7f77d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
