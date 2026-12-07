@@ -7,6 +7,10 @@
    runs), then `npm run test:list` and `npm run qa:gate` must pass with no feature tests (the template's sign-in
    smoke is listed, skipped until an app has an ```auth block); a failure there is reported as it is, not worked
    around.
+   Not a fresh clone → no `npm install` again for browsers. Browsers are never installed by hand (`playwright install`
+   puts them where the agent's sandbox points PLAYWRIGHT_BROWSERS_PATH, an empty folder): the kit's runs use the OS
+   cache's build; `npm run browsers:install` only when a kit run still says Chromium is missing. PLAYWRIGHT_BROWSERS_PATH
+   is not `.env` — addresses and accounts live there, browsers never.
 1. **The address** — from the user's words; otherwise one message, then wait:
 
    > **New app — its address.**

@@ -80,3 +80,14 @@ test("the confirm's Proof: a declared rule's strength; stand figures only added 
   assert.match(shown, /^\| 1 \| The month's totals add up \| API \| .* \| consistency \| Regression \|/m);
   assert.match(shown, /^Proof: #1 check stand figures by adding up or by shape only — <.*baseline period/m);
 });
+
+test("the confirm's UI setup line: cases making their data on the screen, the API brief's requests named", () => {
+  const withBrief = [
+    text.replace('data: "none — the form only"', ""),
+    "## API brief",
+    "- POST /api/addresses → 201",
+  ].join("\n").replace("- Data: none — the form only", "- Data: UI setup — an address added on the form");
+  const shown = renderConfirm({ plan, text: withBrief, existing: [] });
+  assert.match(shown, /^UI setup: #2 make their data on the screen — the plan's API brief has requests — </m);
+  assert.doesNotMatch(renderConfirm({ plan, text, existing: [] }), /^UI setup: /m, "no line without a UI setup");
+});

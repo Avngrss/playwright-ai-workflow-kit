@@ -163,6 +163,7 @@ export function ensureBrowsers({ others = false, check = false, postinstall = fa
 
 /** `npm run browsers:install[:all]`: Chromium, or every browser — installed whatever is there; exit status. */
 export function installBrowsers({ all = false, extra = [] } = {}) {
+  preferOsCacheOverSandbox();
   return spawnSync(["npx", "playwright", "install", ...(all ? [] : ["chromium"]), ...extra.map(quote)].join(" "), { cwd: ROOT, stdio: "inherit", shell: true }).status ?? 1;
 }
 
