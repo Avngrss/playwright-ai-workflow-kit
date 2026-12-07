@@ -1,0 +1,23 @@
+docs/mini-updates/2026-12-06-agent-playwright-browser-cache.md
+  s_e830d8cc44152b::t_97028ab13b6357 3,6,25-26,41,46,55,69
+docs/mini-updates/2026-12-06-enforcement-gaps-recon.md
+  s_e830d8cc44152b::t_2cdf412f5131ef 1,3,7,11-20,223,240-241
+docs/mini-updates/README.md
+  s_e830d8cc44152b::t_0fde8b85b1a436 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1d6e08a9c57a2e05db458ff7ce669e96cb761e5",
+  "prompts": {},
+  "sessions": {
+    "s_e830d8cc44152b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_e830d8cc44152b",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
