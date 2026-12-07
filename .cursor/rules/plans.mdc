@@ -445,7 +445,9 @@ its test — owner and why, its route in plain words, its proof, suite, priority
 Smoke and Browsers lines, Already automated, **Not now**, and "Write these <n> now?" with the options that apply.
 Show it in chat as it is — the user decides from this message alone — with its `<…>` filled: **Test data** in
 plain words (the setups tried, exceptions by number — a faked answer, a setup proven in part, a kept object to
-approve, an illustration tested by its criterion), a smoke left out with its reason. A row it shows wrong is the
+approve, an illustration tested by its criterion), **UI setup** (printed when a case makes its data on the screen) —
+per case the endpoint or access it lacks, or why the screen is the honest path; a case of this plan already
+checking that screen means `API setup` — and a smoke left out with its reason. A row it shows wrong is the
 plan's: fix the plan, print it again — never edit the table. Added by hand:
 - **Will be changed or removed (<c>)** — when the pass edits or deletes tests (a refresh, a rework): `Test | Spec
   | Change | Why`, `edited: <what>` or `removed — folded into #N | the twin of #N | the case dropped the step`,

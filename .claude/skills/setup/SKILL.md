@@ -39,6 +39,10 @@ Nothing said → a map with no app of its own yet → §2; otherwise ask which o
    runs), then `npm run test:list` and `npm run qa:gate` must pass with no feature tests (the template's sign-in
    smoke is listed, skipped until an app has an ```auth block); a failure there is reported as it is, not worked
    around.
+   Not a fresh clone → no `npm install` again for browsers. Browsers are never installed by hand (`playwright install`
+   puts them where the agent's sandbox points PLAYWRIGHT_BROWSERS_PATH, an empty folder): the kit's runs use the OS
+   cache's build; `npm run browsers:install` only when a kit run still says Chromium is missing. PLAYWRIGHT_BROWSERS_PATH
+   is not `.env` — addresses and accounts live there, browsers never.
 1. **The address** — from the user's words; otherwise one message, then wait:
 
    > **New app — its address.**
@@ -95,8 +99,10 @@ may need to sign in to the application. Set up authentication now?":
 3. **Later** — continue without sign-in; cases that need a signed-in user stay blocked until it is set up.
 4. **Not required** — the app is public; tests run signed out.
 
-Later → nothing is written; ask again only when a plan needs a signed-in user. Not required → the block `ui: none`
-/ `api: none`. A further app (the map already has a block) skips this offer → §3.8.
+Later → nothing is written; ask again only when a plan needs a signed-in user. Later after the block was started
+(the account's `.env` entries stay empty, or the user wants signed-out tests only for now) → the started block is
+taken out of the map, its `.env` entries kept: with no block the sign-in smoke is skipped, not red on empty `.env`
+values, so signed-out features run and verify. Not required → the block `ui: none` / `api: none`. A further app (the map already has a block) skips this offer → §3.8.
 
 ### 3.2 What only the user knows — one action per message
 

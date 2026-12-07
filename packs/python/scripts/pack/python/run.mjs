@@ -384,6 +384,7 @@ const playwrightInstall = (browsers) => spawnSync(venvPython(), ["-m", "playwrig
 export function ensureBrowsers({ others = false, check = false, postinstall = false } = {}) {
   if (check) {
     if (!fs.existsSync(venvPython())) return { ready: false, line: `missing: .venv — npm install builds it${basePython() ? "" : `; ${installPythonLine()}`}` };
+    preferOsCacheOverSandbox();
     const missing = missingChromium();
     return { ready: !missing.length, line: missing.length ? `missing: ${missing.join(", ")}` : `ready: ${(requiredFolders() ?? ["chromium"]).join(", ")}` };
   }
@@ -417,6 +418,7 @@ export function installBrowsers({ all = false, extra = [] } = {}) {
     console.error("No .venv in this test home — npm install builds it.");
     return 1;
   }
+  preferOsCacheOverSandbox();
   return playwrightInstall([...(all ? ["chromium", "firefox", "webkit"] : ["chromium"]), ...extra]);
 }
 
