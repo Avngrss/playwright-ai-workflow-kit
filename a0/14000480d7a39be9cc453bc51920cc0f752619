@@ -1,0 +1,69 @@
+.claude/rules/plans.md
+  s_5a14ef979817d5::t_28e464a62b6ce8 109-111,149-154,406-409,478-482
+.claude/skills/plan/SKILL.md
+  s_5a14ef979817d5::t_3772e0b099d8b3 294-296
+agents/rules/plans.md
+  s_3031ac2cbfea5d::t_642c804385e77f 109-111,148-153,405-408,477-481
+bin/test/plan-guards.test.mjs
+  s_3031ac2cbfea5d::t_9e40d2c828eec1 404-466
+bin/test/plan-tools.test.mjs
+  s_74fe921a5745b2::t_b11e12afcaa590 210-229
+"docs/Layer Routing Algorithm.md"
+  s_3031ac2cbfea5d::t_7674f76289fe48 346-347
+package.json
+  s_d22d32a80340a3::t_909a364bf8d62d 49
+scripts/gate/cases.mjs
+  s_3031ac2cbfea5d::t_1ec43a5296d7b6 331-341,357-360,642-735,737-739
+scripts/gate/plans.mjs
+  s_3031ac2cbfea5d::t_ced2fece278bd1 52-53,94-101,240
+scripts/gate/said.mjs
+  s_3031ac2cbfea5d::t_091c994827cc21 54-60
+.cursor/rules/plans.mdc
+  s_3031ac2cbfea5d::t_5200add2b05750 110-112,150-155,407-410,479-483
+agents/skills/plan/SKILL.md
+  s_3031ac2cbfea5d::t_20cdf8354192e9 293-295
+scripts/agent/help.mjs
+  s_3031ac2cbfea5d::t_67a7e43e50cdab 40
+scripts/agent/plan-tools.mjs
+  s_3031ac2cbfea5d::t_b9e77c353a55fc 18-25,28,40,233-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a014000480d7a39be9cc453bc51920cc0f752619",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_5a14ef979817d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6586234-08a2-446c-b9e2-f5c8a7f3a2b1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_74fe921a5745b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18804424-ec36-4120-80ae-31b297d026d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
