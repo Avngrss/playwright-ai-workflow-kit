@@ -4,7 +4,7 @@
     attach("Background errors", text)                                       a text attachment of the test, masked
 
 Notes the plugin reads (src/reporting/plugin.py): `known-bug`, `page-at-failure`, `background-errors`, `app-messages`,
-`new-tab`, `session-ended`, `cleanup-failed`, `error-context` (the page's aria snapshot at the failure). Allure is reached only from src/reporting/.
+`new-tab`, `session-ended`, `cleanup-failed`, `slow-answers`, `error-context` (the page's aria snapshot at the failure). Allure is reached only from src/reporting/.
 """
 
 from __future__ import annotations

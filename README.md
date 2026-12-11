@@ -130,6 +130,7 @@ to run it in four commands, no account needed.
 | `/triage` | three or more red tests, or a CI run |
 | `/coverage` | a TMS folder, case by case |
 | `/escaped-bugs` | a feature's tracker bugs since the last check — would the suite catch them? |
+| `/blocked` | every plan's Blocked cases at once — which can be planned again? |
 | `/review` | Cursor: an independent review of new tests, or of a big plan, in a new chat (Claude Code and Copilot run the `reviewer` agent themselves) |
 
 A run's summary ends with the command it needs next. Which command when: [Workflow](docs/workflow.md).

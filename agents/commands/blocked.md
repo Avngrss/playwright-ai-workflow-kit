@@ -1,0 +1,11 @@
+---
+description: "Recheck the blocked cases: every plan's Blocked lines at once, each read against what its reason names"
+---
+Use Skill: {{skill:verify}} — §12 "Recheck the blocked cases".
+
+Every plan's *Not now* `Blocked` lines in one list (`npm run blocked`), first those with a sign their reason changed —
+the case it waits on is Blocked no more, its known bug's row is closed, the map's `## Auth` changed since its date.
+Each is read against what its reason names; no test runs and nothing is written until you choose which cases to plan
+again. Best after a regression run whose summary says "Blocked cases that may lift".
+
+App (optional — every app when empty): <app>

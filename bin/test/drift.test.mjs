@@ -40,8 +40,10 @@ async function tsReading() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-drift-ts-"));
   const source = (name) => fs.readFileSync(path.join(KIT, "src", "reporting", name), "utf8");
   const causesUrl = pathToFileURL(path.join(KIT, "scripts", "report", "causes.json")).href;
-  const own = (text) => text.replace(/from "\.\.\/\.\.\/scripts\/report\/causes\.json";/, `from ${JSON.stringify(causesUrl)} with { type: "json" };`).replace(/from "\.\/(failure-cause|what-changed)";/g, 'from "./$1.mts";');
+  const own = (text) => text.replace(/from "\.\.\/\.\.\/scripts\/report\/causes\.json";/, `from ${JSON.stringify(causesUrl)} with { type: "json" };`).replace(/from "\.\/(failure-cause|what-changed)";/g, 'from "./$1.mts";').replace(/from "\.\.\/setup\/request-capture";/, 'from "./request-capture.mts";');
   for (const name of ["failure-cause", "readable-error", "what-changed", "run-summary"]) fs.writeFileSync(path.join(dir, `${name}.mts`), own(source(`${name}.ts`)));
+  // The answer limits the summary's slow-answers line names (its other code is the page's, never run here).
+  fs.writeFileSync(path.join(dir, "request-capture.mts"), fs.readFileSync(path.join(KIT, "src", "setup", "request-capture.ts"), "utf8"));
   const load = (name) => import(pathToFileURL(path.join(dir, `${name}.mts`)).href);
   // The known-bugs reader resolves its file from __dirname, which an ES module lacks: any folder does, the text is given.
   fs.writeFileSync(path.join(dir, "known-bugs.mts"), fs.readFileSync(path.join(KIT, "src", "setup", "known-bugs.ts"), "utf8").replace(/\b__dirname\b/g, JSON.stringify(dir)));
@@ -67,7 +69,15 @@ const CHECK = { file: "tests/ui/shop/orders/cart/cart.ui.spec.ts", project: "ui:
 /** The case's tests, `checks` failing checks added (the Python side adds the same). */
 const testsOf = (each) => [...each.entries, ...Array.from({ length: each.checks ?? 0 }, (_, i) => ({ ...CHECK, id: `check-${i}`, title: `Check ${i + 1}`, line: 200 + i }))];
 const tsEntry = (home) => (each) => ({
-  test: { id: each.id, title: each.title, location: { file: path.join(home, each.file), line: each.line }, parent: { project: () => (each.project ? { name: each.project } : undefined) } },
+  test: {
+    id: each.id,
+    title: each.title,
+    location: { file: path.join(home, each.file), line: each.line },
+    parent: { project: () => (each.project ? { name: each.project } : undefined) },
+    // The page fixture's note of the server's answers over 5 s (pages.fixture.ts; the Python entry's slowAnswers).
+    annotations: each.slowAnswers ? [{ type: "slow-answers", description: each.slowAnswers.join("\n") }] : [],
+    results: [],
+  },
   outcome: each.outcome,
   explained: each.verdict ? { verdict: each.verdict, cause: each.cause, checkByHand: each.checkByHand ?? "", note: each.note } : undefined,
   checkByHand: each.checkByHand,
@@ -104,7 +114,7 @@ function tsSummary(each, home) {
   return ts.afterSecondPass({ ...first.data, secondPass: rerun }, again.map(entry), home, each.product, new Date(summary.finishedAt));
 }
 
-const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", ...summaryKeys]));
+const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "where", "times", "longest", ...summaryKeys]));
 const summaryKeys = ["total", "passed", "needLook", "knownBugs", "unstable", "skipped", "slow", "id", "title", "file", "line", "project", "plan", "app", "dialog", "outcome", "verdict", "cause", "step", "ticket", "checkByHand", "note", "locator", "secondPass", "productChange", "tickets", "how", "mergedNearby", "productQuiet", "changed", "since", "sources", "test", "product", "commit", "local", "files", "subject", "date", "repo", "needle", "searched", "tests"];
 
 test("the shared cases reach every cause and every verdict of core's list (scripts/report/causes.json)", () => {

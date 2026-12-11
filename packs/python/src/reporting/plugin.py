@@ -728,6 +728,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         if pending and not facts.get("knownBug"):
             facts["final"] = _failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"], pending["trace"])
         facts["leftover"] = bool(notes_of(item).get("cleanup-failed"))
+        facts["slowAnswers"] = [line for each in notes_of(item).get("slow-answers", []) for line in str(each).splitlines()]
         if RAW_FAILURE in item.stash:
             del item.stash[RAW_FAILURE]
     report.user_properties.append(("aqa", facts))
@@ -764,9 +765,10 @@ class RunSummary:
         facts = _facts_of(report)
         if facts is None:
             return
-        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False})
+        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False, "slowAnswers": []})
         # An undo that failed on any try leaves its data behind, though a retry's phases replace the try's.
         test["leftover"] = test["leftover"] or bool(facts.get("leftover"))
+        test.setdefault("slowAnswers", []).extend(facts.get("slowAnswers") or [])
         if report.failed:
             self.failed_reports.setdefault(report.nodeid, []).append(report)
         if report.outcome == "rerun":
@@ -824,7 +826,7 @@ class RunSummary:
             ran = bool(known) or not (skipped and not failed and (skipped.get("notRun") or not skipped.get("skip")))
             last = phases.get("teardown") or phases.get("call") or base
             leftover = test["leftover"]
-            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover}
+            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover, "slowAnswers": list(dict.fromkeys(test.get("slowAnswers") or []))}
             if shown:
                 entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator", "app", "dialog", "changed")})
             if known:

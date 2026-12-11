@@ -432,8 +432,9 @@ whose new ready scenarios outnumber 8 per part its change log names.
   is reworked only in a refresh the user asks for, then **whole**: every ready case routed, every test checked
   against its routes, a pair merged into the owner's one test and the twin deleted (its spec too when emptied).
 - Re-checks the `Blocked` lines first against what their reason names (a role now in the map, a block now on
-  the page, a status now in the contract): lifted → back into the cases with a change-log line; still there
-  → keeps its date. Say the outcome in one line.
+  the page, a status now in the contract; a known bug's row closed or its test looking fixed, §Known bugs): lifted →
+  back into the cases with a change-log line; still there → keeps its date. Say the outcome in one line. Every
+  plan at once: `/blocked` (the verify skill §12).
 - Nothing left → stop: no plan change, no code; give the one useful next step (heal a failed run, the run
   command, a refresh naming what changed).
 
@@ -526,3 +527,13 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
   known-bugs -- close <test> --how <fixed | fixed before it was filed | answered as intended | the product changed>`
   — a filed ticket only once the tracker says it is closed (still open → the row stays, the last message says it
   can be closed). The row moves to `## Closed` — the history, never removed — and the change log says so.
+- **A bug no test watches is lost** — nothing tells when it is fixed. **A case the bug stops is written** and waits
+  grey (its row above), not Blocked for the bug: its test fails at the bug's step until the fix, then the run says
+  "Known bug looks fixed" by itself. **Blocked only when the bug hides what its later steps need** (the screen they
+  act on never shows) — and then its *Not now* line names the row that watches the bug: the row's case id or its
+  ticket ("unblocks: TC-101's bug fixed (known-bugs)"); `qa:gate` fails a Blocked-as-bug line added without one.
+  A test leaving the suite takes its row with it: the bug goes to the tracker only — `specs/known-bugs.md` keeps
+  its two tables, never a list of bugs without a test (`qa:gate` fails another section).
+- **The cases waiting on it** — `known-bugs close` prints them, and a run whose known bug looks fixed lists them
+  under its summary ("Waiting on a known bug that looks fixed"): the last message offers them, one line each, to
+  plan again (§A later pass). The user decides; nothing is planned on their behalf.

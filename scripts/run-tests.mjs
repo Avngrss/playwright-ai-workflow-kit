@@ -10,7 +10,8 @@
  *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app. test:regression first looks
  *                                                     at each app's product (lookAtProduct): its merges since the last green run,
  *                                                     kept in reports/product-since.json; a full one, green, becomes the apps'
- *                                                     last green run (state/last-green.json)
+ *                                                     last green run (state/last-green.json); after it, the Blocked cases
+ *                                                     with a sign their reason changed (blockedMayLift)
  *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
@@ -212,6 +213,51 @@ export async function afterRegression(root, { rest, status, apps, startedAt = ne
   return true;
 }
 
+// After a run: the plans' cases Blocked on a known bug whose test passed in it ("Known bug looks fixed") — their *Not
+// now* line names the bug's case id or ticket (agent/blocked-on.mjs); after a regression run, also every Blocked line
+// with a sign its reason changed (`npm run blocked`), so a case nobody re-checked does not stay Blocked for good. Both
+// go under the run summary and to the console; planning the cases again is the user's call — nothing is changed here.
+const LOOKS_FIXED = "Known bug looks fixed — retest the ticket";
+
+function underSummary(root, heading, lines) {
+  console.log(["", `${heading}:`, ...lines.map((line) => `  ${line}`)].join("\n"));
+  const summary = path.join(root, "reports", "run-summary.md");
+  if (fs.existsSync(summary)) fs.appendFileSync(summary, ["", `## ${heading}`, "", ...lines.map((line) => `- ${line}`), ""].join("\n"));
+}
+
+/** The Blocked cases waiting on a known bug that looks fixed in this run (reports/run-summary.json of this run only). */
+export async function blockedOnFixedBugs(root = ROOT, since = STARTED) {
+  const file = path.join(root, "reports", "run-summary.json");
+  let data;
+  try {
+    data = fs.statSync(file).mtimeMs >= since ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined;
+  } catch {
+    return [];
+  }
+  const fixed = (data?.tests ?? []).filter(({ verdict }) => verdict === LOOKS_FIXED);
+  if (!fixed.length) return [];
+  const { blockedOn, caseIdOf, shownBlocked } = await import(here("agent/blocked-on.mjs"));
+  const lines = fixed.flatMap(({ title, ticket }) => shownBlocked(blockedOn(root, { test: title, ticket })).map((each) => `${each} — waited on ${caseIdOf(title) ?? title}${ticket ? ` (${ticket})` : ""}`));
+  if (lines.length) underSummary(root, "Waiting on a known bug that looks fixed — plan them again on the user's word", lines);
+  return lines;
+}
+
+/** After a regression run: the Blocked lines with a sign their reason changed — one line naming them. */
+export async function blockedMayLift(root = ROOT, pack = undefined) {
+  let lines;
+  try {
+    const { blockedLines, testedIdsOf } = await import(here("agent/blocked.mjs"));
+    lines = blockedLines(root, { tested: testedIdsOf(pack?.listTests()) }).filter(({ signs }) => signs.length);
+  } catch {
+    return [];
+  }
+  if (!lines.length) return [];
+  const { caseIdOf } = await import(here("agent/blocked-on.mjs"));
+  const line = `${lines.length} (${lines.map(({ title }) => caseIdOf(title) ?? title).join(", ")}) — npm run blocked, then /blocked`;
+  underSummary(root, "Blocked cases that may lift", [line]);
+  return [line];
+}
+
 async function main([what, ...rest]) {
   if (what === "--browsers") {
     // The kit fetched as the installer's package (npx) holds no pack: the browser comes with the test home's own npm install.
@@ -243,7 +289,11 @@ async function main([what, ...rest]) {
     if (looked) process.env.AQA_PRODUCT_SINCE = looked;
   }
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
-  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
+  await blockedOnFixedBugs();
+  if (what === "regression") {
+    await blockedMayLift(ROOT, pack);
+    await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
+  }
   // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
   keepLastResults(ROOT, { since: STARTED });
   process.exit(status);

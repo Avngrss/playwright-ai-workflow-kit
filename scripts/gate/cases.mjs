@@ -4,6 +4,7 @@ import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn, uncommitted } f
 import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
 import { lastLookDay, productSourcesOf } from "../agent/product-since.mjs";
 import { registered } from "./specs.mjs";
+import { waitsOn, watchersOf } from "../agent/blocked-on.mjs";
 
 /**
  * A manual case is automated whole or not at all (the plan skill, "Whole case"): no test links a case
@@ -143,6 +144,45 @@ function checkBugClaimSourced(_files, report) {
     report.fail(
       at(...plan.split("/")),
       `${unsourced.length} case(s) Blocked as a bug without the sources read (${named}) — " · searched:" names the ticket that decided the behaviour (the story or design, its comments) and the product's code or its own tests (a file path); read them first: the product may be right (the verify skill, "When the stand differs")`,
+    );
+  }
+}
+
+const BUG_NAMED = /\b(stand is wrong|possible bug|a bug|the bug|known bug)\b/i;
+
+/**
+ * A bug no test watches is lost: nothing tells when it is fixed (plans.md §Known bugs, "A case the bug stops"). A case
+ * the bug stops is written and waits grey — a row of specs/known-bugs.md; it is Blocked only when the bug hides what
+ * its later steps need, and then its *Not now* line names the row that watches the bug: the row's case id or its
+ * ticket — what `known-bugs close` and a run whose known bug looks fixed read (agent/blocked-on.mjs). Only a Blocked
+ * line this branch or the working tree added. specs/known-bugs.md, when changed, keeps its two tables only: a list
+ * of bugs without a test watches nothing.
+ */
+function checkBugWatched(_files, report) {
+  const file = at("specs", "known-bugs.md");
+  if (!fs.existsSync(file)) return;
+  const text = read(file).replace(/\r\n/g, "\n");
+  const extra = [...text.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading.trim()).filter((heading) => heading !== "Closed");
+  if (extra.length && inProgress("specs")?.has(file))
+    report.fail(
+      file,
+      `${extra.map((heading) => `"## ${heading}"`).join(", ")} — a bug no test watches is not kept here: nothing tells when it is fixed. A test of its case waits grey for it (npm run known-bugs -- add), or it goes to the tracker only (plans.md §Known bugs)`,
+    );
+  const closed = text.search(/^## Closed\b/m);
+  const rows = (closed === -1 ? text : text.slice(0, closed))
+    .split("\n")
+    .filter((line) => line.startsWith("|") && !/^\|\s*Test\s*\|/.test(line) && !/^\|[\s|:-]+\|$/.test(line))
+    .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim().replace(/^`|`$/g, "")));
+  const watchers = rows.flatMap(([test, , ticket]) => watchersOf({ test, ticket }));
+  for (const { plan, file: planFile, notNow } of plansInProgress()) {
+    const before = atBase(planFile);
+    const old = new Set(before ? before.replace(/\r\n/g, "\n").split("\n") : []);
+    const unwatched = notNow.filter((line) => line.status === "blocked" && !old.has(line.line) && BUG_NAMED.test(line.reason ?? "") && !waitsOn(line, watchers));
+    if (!unwatched.length) continue;
+    const named = unwatched.map(({ ids, title }) => (ids.length ? ids.join(", ") : `"${title}"`)).join("; ");
+    report.fail(
+      at(...plan.split("/")),
+      `${unwatched.length} case(s) Blocked on a bug no test watches (${named}) — write the case and let its test wait grey (npm run known-bugs -- add); Blocked only when the bug hides what its later steps need, and then its line names the known-bugs row that watches the bug — its case id or ticket (plans.md §Known bugs)`,
     );
   }
 }
@@ -590,6 +630,7 @@ export const caseRules = [
   checkBrowsersPhoneScreens,
   checkBlockedSearched,
   checkBugClaimSourced,
+  checkBugWatched,
   checkPlanPlaceholders,
   checkScreenMap,
   checkProductLooked,

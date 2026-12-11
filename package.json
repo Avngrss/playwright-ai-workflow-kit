@@ -49,6 +49,7 @@
     "case:texts": "node scripts/agent/case-texts.mjs",
     "product:changes": "node scripts/agent/product-changes.mjs",
     "known-bugs": "node scripts/agent/known-bugs.mjs",
+    "blocked": "node scripts/agent/blocked.mjs",
     "spec:draft": "node scripts/agent/spec-draft.mjs",
     "stand:find": "node scripts/agent/stand-find.mjs",
     "probe": "node scripts/agent/page-probe.mjs",

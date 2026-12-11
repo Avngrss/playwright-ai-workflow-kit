@@ -37,6 +37,7 @@ with what to do; a question it must ask you still gets through.
 | `/triage` | verify, §10 Triage the run | Three or more red tests, or a CI run: every failure sorted by its verdict, every changed expectation traced to a source | the run (default: `reports/run-summary.json`) · later, your answers: `1 yes, 2 no` |
 | `/coverage` | verify, §9 Coverage | A TMS suite case by case: automated, to rework, not automated or inconsistent, and how strongly each is proven. Read-only | the TMS folder link |
 | `/escaped-bugs` | verify, §11 Escaped bugs | A feature's bugs from the tracker since the last check, each sorted by whether the suite would catch it, the changes grouped. Writes only the plan's `- Escaped bugs:` line | the feature (a plan path or name) |
+| `/blocked` | verify, §12 Recheck the blocked cases | Every plan's Blocked lines at once, the ones with a sign their reason changed first (`npm run blocked`); each read against what its reason names. Writes nothing until you choose | the app (default: every app) |
 | `/review` | — (in a new chat; Claude Code: the `reviewer` subagent) | An independent review of new tests against their cases, or of a plan of more than 8 ready scenarios before its confirm | the plan and its blocks, the spec paths — the verify summary gives the whole line; a plan's review: the plan alone |
 
 Without a command of its own — ask in words, or name the skill (`.claude/skills/<name>/SKILL.md`):
@@ -81,7 +82,7 @@ One feature:
 ```text
 /plan → "Yes, write them" → implement (each test from spec:draft) → verify (one npm run verify, one automatic heal on red)
      → /review in a new chat (new tests)
-later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder) · /escaped-bugs (a feature's bugs the suite misses)
+later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder) · /escaped-bugs (a feature's bugs the suite misses) · /blocked (the Blocked cases that may lift)
 ```
 
 ### Which command after a run
@@ -313,6 +314,15 @@ Name the feature. The agent reads the map's tracker (read-only) for the feature'
 tests — nothing runs. You get the table and the changes grouped (new case drafts, stronger checks, unblock, a person
 checks, flags); the only file written is that header line, whose counts show over time how many product bugs the
 suite would catch.
+
+### Blocked cases: `/blocked`
+
+A Blocked case is re-checked when its plan is next touched; a plan nobody touches keeps it Blocked for good.
+`/blocked` takes every plan's Blocked lines at once: `npm run blocked` lists them, first those with a sign their
+reason changed (the case it waits on is Blocked no more, its known bug's row is closed, the map's `## Auth` changed).
+The agent reads each against what its reason names and answers: can be planned again (with the evidence), still
+blocked, only you can give. Nothing is written until you choose. A regression run says when to run it: its summary
+ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed".
 
 ### Before a commit
 

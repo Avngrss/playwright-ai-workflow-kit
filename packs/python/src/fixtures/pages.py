@@ -32,11 +32,26 @@ from src.setup.auth.auth_config import Account, auth_config, require_role, who
 from src.setup.auth.browser_session import browser_session, sign_in_here
 from src.setup.auth.form_login import login_form_shown
 from src.setup.platforms import missing_url
+from src.setup.request_capture import SLOW_ANSWER_MS
 
 SESSION_ENDED = (
     "The shared session ended during the run — this test was sent to the sign-in page. A test that signs out, changes "
     'the password or ends sessions needs a session of its own: @use(session="own").'
 )
+
+
+def _slow_answers_of(page: Page, found: list[str]) -> None:
+    """The server's answers later than SLOW_ANSWER_MS: listed under the run summary ("Slow answers"), so a test that
+    waited them out (request_capture's answer limit) does not hide a slow stand."""
+
+    def finished(request: Any) -> None:
+        if request.resource_type not in ("xhr", "fetch"):
+            return
+        took = (request.timing or {}).get("responseEnd", -1)
+        if took > SLOW_ANSWER_MS:
+            found.append(f"{request.method} {urlsplit(request.url).path} — {took / 1000:.1f} s")
+
+    page.on("requestfinished", finished)
 
 
 def _background_of(page: Page, found: list[str]) -> None:
@@ -73,6 +88,8 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     messages = record_app_messages(page.context)
     background: list[str] = []
     _background_of(page, background)
+    slow_answers: list[str] = []
+    _slow_answers_of(page, slow_answers)
     # A link with target="_blank" opens a tab of its own: it gets the app's overlay handling too, and when the test
     # fails while looking at the first tab, the failure names the new one (else it reads only as a timeout).
     tabs: list[Page] = []
@@ -90,6 +107,10 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     if found:
         attach("Background errors", found)
         note(request.node, "background-errors", found)
+    if slow_answers:
+        slow = "\n".join(slow_answers[:20])
+        attach("Slow answers", slow)
+        note(request.node, "slow-answers", slow)
     if not failed(request.node):
         return
     # A page still blank (the test failed before opening one) names nothing a person could open.

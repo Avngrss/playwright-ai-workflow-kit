@@ -456,6 +456,73 @@
    "absent": [
     "Needs attention"
    ]
+  },
+  {
+   "name": "slow answers: one line under an all-green summary, a request counted once per test, its longest kept",
+   "entries": [
+    {
+     "id": "slow-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/reports/sales/sales.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected",
+     "slowAnswers": [
+      "GET /api/reports/sales — 7.2 s",
+      "GET /api/orders — 5.4 s"
+     ]
+    },
+    {
+     "id": "slow-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/reports/sales/sales.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected",
+     "slowAnswers": [
+      "GET /api/reports/sales — 9.8 s"
+     ]
+    },
+    {
+     "id": "slow-2",
+     "title": "A passing test 3",
+     "file": "tests/ui/shop/reports/sales/sales.ui.spec.ts",
+     "line": 102,
+     "project": "ui:shop",
+     "outcome": "expected"
+    }
+   ],
+   "expect": [
+    "— ✅ all 3 passed",
+    "🐢 Slow answers, over 5 s (a test waits up to 20 s): GET /api/reports/sales (2×, up to 9.8 s), GET /api/orders (5.4 s)",
+    "\"slowAnswers\":[{\"where\":\"GET /api/reports/sales\",\"times\":2,\"longest\":9.8}"
+   ],
+   "absent": [
+    "Needs attention"
+   ]
+  },
+  {
+   "name": "slow answers: the line before the next step when tests need attention",
+   "entries": [
+    {
+     "id": "slow-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/reports/sales/sales.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected",
+     "slowAnswers": [
+      "POST /api/export — 12 s"
+     ]
+    }
+   ],
+   "checks": 1,
+   "expect": [
+    "🐢 Slow answers, over 5 s (a test waits up to 20 s): POST /api/export (12 s)\n\nDetails and what to check by hand"
+   ],
+   "absent": [
+    "2×"
+   ]
   }
  ]
 }

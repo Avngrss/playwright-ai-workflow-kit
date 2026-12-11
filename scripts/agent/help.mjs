@@ -39,6 +39,7 @@ export const SCRIPTS = [
     ["case:texts", "-- <app> [--repo <product repo>] [--ref <ref>] [--path <folder>] [--feature <slug>]", "each quoted text of the planned cases looked for at the product's default branch (the map's product source:, else --repo) — a text found nowhere: the case may be outdated"],
     ["product:changes", "-- <app> [--since <YYYY-MM-DD>]", "what was merged into the app's product sources (the map's product source: lines) since its last green run, by ticket — appended to state/product-changes/<app>.md, before new blocks are planned"],
     ["known-bugs", "-- add <test or case id> --ticket <id | \"not filed\" | \"question: <what, of whom>\"> --step \"<step>\" [--layer …] · -- close <test or case id> --how \"<how>\" · -- list", "specs/known-bugs.md kept: a row only for a real test and one of its steps · a row moved to ## Closed with how it ended · the waits with their age"],
+    ["blocked", "[-- --app <app>] [--json]", "every plan's Blocked lines in one list, first those with a sign their reason changed (the case it waits on is Blocked no more, its known bug's row closed, the map's ## Auth changed) — /blocked reads each; lifting is the user's call"],
     ["spec:draft", "-- <plan> <#>", "a test's skeleton from a filled case block"],
     ["api:types", "[-- <app>]", "the app's answer types from its contract"],
   ]],

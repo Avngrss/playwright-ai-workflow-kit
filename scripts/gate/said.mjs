@@ -43,6 +43,10 @@ export const CORE_RULES_SAID = {
   checkBrowsersPhoneScreens: saidIn("plan", [["a plan with UI cases and no browsers: / phone: / screenshots: decision, or a tag the decision does not name", "## Browsers, phone, screenshots from the probe of live-app.md, each line naming its cases (#N @cross-browser — why) or none — <what was checked>"]]),
   checkBlockedSearched: saidIn("plan", [["a Blocked line that does not say where the tests looked (warning)", "the reason ends · searched: <place> (<result>); … or · searched: none (<why>)"]]),
   checkBugClaimSourced: saidIn("plan", [["a Blocked line added on the branch calling it a bug (possible bug, the stand is wrong) whose searched: lacks a ticket or a product file", "· searched: <the ticket that decided it, its comments>; <the product file or its own test> — read first (the verify skill, \"When the stand differs\")"]]),
+  checkBugWatched: saidIn("plan", [
+    ["a Blocked line added on the branch on a bug that names no known-bugs row watching it (its case id or ticket)", "write the case and let its test wait grey (npm run known-bugs -- add); Blocked only when the bug hides what later steps need, naming the row (plans.md §Known bugs)"],
+    ["a section of specs/known-bugs.md, changed now, beside its two tables", "a bug no test watches goes to the tracker only"],
+  ]),
   checkPlanPlaceholders: saidIn("plan", [["a plan with a ready case still holding a <…> of the template", "each filled from the live check and the sources, or its line dropped"]]),
   checkScreenMap: saidIn("plan", [["a plan typed now with new ready UI/E2E blocks and no screen map written since its change", "the live walk writes state/screen-map/<app>.md (live-app.md §The screen map) before the confirm"]]),
   checkProductLooked: saidIn("plan", [["a plan typed now with new ready blocks and the product not looked at since its change (an app with a product source)", "npm run product:changes -- <app> before the blocks, then one run of the feature's existing tests; no source readable here → - Product source: none — <why>"]]),
