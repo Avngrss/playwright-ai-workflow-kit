@@ -1,0 +1,101 @@
+.claude/commands/blocked.md
+  s_3031ac2cbfea5d::t_d46536befa2942 1-12
+.claude/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_77c659ade48266 25-26
+.claude/rules/claude-code.md
+  s_3031ac2cbfea5d::t_b8d1b5e4f572f1 10
+.claude/rules/plans.md
+  s_3031ac2cbfea5d::t_e732fe08256a6d 435-437,530-539
+.claude/rules/ui.md
+  s_3031ac2cbfea5d::t_338ae31608dcb2 53-56
+.claude/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_2dfad1aefc4e2a 19,483-515
+.cursor/commands/blocked.md
+  s_3031ac2cbfea5d::t_dc5466dedbd8f0 1-12
+.cursor/rules/01-workflow.mdc
+  s_3031ac2cbfea5d::t_f85bd98ef6ccae 29-30
+.cursor/rules/plans.mdc
+  s_3031ac2cbfea5d::t_919039032fa444 436-438,531-540
+.cursor/rules/ui.mdc
+  s_3031ac2cbfea5d::t_a790a6e45f4ba9 51-54
+README.md
+  s_3031ac2cbfea5d::t_e8ef4f5164c4b3 133
+agents/commands/blocked.md
+  s_3031ac2cbfea5d::t_1a60fec285bb76 1-11
+agents/notes/claude-code.md
+  s_3031ac2cbfea5d::t_ec3038599b1cdc 9
+agents/notes/copilot.md
+  s_3031ac2cbfea5d::t_5f399858d90f10 8
+agents/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_9b8e9fdc0bab9e 28-29
+agents/rules/plans.md
+  s_3031ac2cbfea5d::t_1cd334f87eda14 434-436,529-538
+agents/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_f79195435bc1fd 18,453-485
+bin/test/drift.test.mjs
+  s_3031ac2cbfea5d::t_9dad621512ff06 43,45-46,72-80,117
+bin/test/fixtures/drift/summary.json
+  s_3031ac2cbfea5d::t_76ad4ec4bae606 459-525
+bin/test/python/answers_units_test.py
+  s_3031ac2cbfea5d::t_9932d204822737 117-165
+docs/workflow.md
+  s_3031ac2cbfea5d::t_0ec44e61cca8d3 40,85,318-326
+package.json
+  s_3031ac2cbfea5d::t_0a81fb2224d18b 52
+packs/python/scripts/pack/python/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_f8a391ef5aff0a 50-53
+packs/python/src/fixtures/pages.py
+  s_3031ac2cbfea5d::t_95fbf3bcb637fc 35,43-56,91-92,110-113
+packs/python/src/reporting/notes.py
+  s_3031ac2cbfea5d::t_ea3463af56babd 7
+packs/python/src/reporting/plugin.py
+  s_3031ac2cbfea5d::t_608d8213a9963a 731,768,771,829
+packs/python/src/reporting/run_summary.py
+  s_3031ac2cbfea5d::t_774a6be08725d0 19,259-299,455-457,487-489,506,538-539
+packs/python/src/setup/request_capture.py
+  s_3031ac2cbfea5d::t_50775572eb0af9 18-37,111-127,135-150
+scripts/agent/help.mjs
+  s_3031ac2cbfea5d::t_85652cf0968248 42
+scripts/agent/known-bugs.mjs
+  s_3031ac2cbfea5d::t_55c213c044d00f 13-15,25,195-200
+scripts/gate/cases.mjs
+  s_3031ac2cbfea5d::t_724d6f2e353505 7,151-189,633
+scripts/gate/said.mjs
+  s_3031ac2cbfea5d::t_8b628efea4f141 46-49
+scripts/pack/contracts.md
+  s_3031ac2cbfea5d::t_c9cb83da77ca3d 70
+scripts/pack/ts/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_7037cbea005dc6 50-53
+scripts/run-tests.mjs
+  s_3031ac2cbfea5d::t_0208542384318b 13-14,216-260,292-296
+src/fixtures/pages.fixture.ts
+  s_3031ac2cbfea5d::t_3c7c9241e30450 11,158-165,185-189
+src/reporting/readable-allure.reporter.ts
+  s_3031ac2cbfea5d::t_a3f03cfcbbc9c1 156-157,159
+src/reporting/run-summary.ts
+  s_3031ac2cbfea5d::t_d8f75e9961f051 7,105-111,121-122,320,341-375,501-502,526-527,551,593
+src/setup/request-capture.ts
+  s_3031ac2cbfea5d::t_94e4b964d59f4f 19-32,73-76,93-97
+bin/test/blocked.test.mjs
+  s_3031ac2cbfea5d::t_d60ee3acf23fa0 1-121
+scripts/agent/blocked-on.mjs
+  s_3031ac2cbfea5d::t_b793426cd3693b 1-33
+scripts/agent/blocked.mjs
+  s_3031ac2cbfea5d::t_e5f0b662a0c80f 1-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "50d74fbbaccc1b79a09bfe334ee4caff36f4c315",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
