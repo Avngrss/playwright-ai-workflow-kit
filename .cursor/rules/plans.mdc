@@ -107,8 +107,9 @@ one test in that owner's folder, decided by where a failure would point:
 - **The answer itself** — a step reading it (DevTools, a response, a payload) is an *answer step*; the block
   says who proves it: `- Answer steps: <n> — API: …` (the answer's own fields — an API scenario of the case) or
   `— UI check: …` (the answer held to the screen — the block listens to it); a step only worded like one (a
-  "payload limit" message on screen) is `— none: <why>`. `plan:block --case` writes the line from the case;
-  `qa:gate` fails it empty, or naming an owner the plan does not have.
+  "payload limit" message on screen) is `— none: <why>`. Every step that reads the answer is listed.
+  `plan:block --case` writes the line from the case; `qa:gate` fails it empty, naming an owner the plan does not
+  have, or leaving out a step that reads the answer.
 - **Owner check** — never a test for the sake of an owner, from evidence only: no API when nothing falls outside
   the screens · no UI without a screen · no E2E when no journey crosses pages, roles or services. A run limited
   to one owner that finds none → ask: drop the limit · stop; E2E asked, nothing crossing → ask: write it as UI
@@ -146,7 +147,12 @@ never changes it.
 - A later step that shows more of an earlier answer — a reopen from the front end's cache, a value the browser
   works out of it (a masked card, a client-side total) — is `no-request · screen …`, its fields or `check:` on the
   route of the step the answer came in; `screen-only` holds only what no answer does (a message, a label) —
-  `qa:gate` fails a `=value` token on a `screen-only` step after an `intercept` in a block being written.
+  `qa:gate` fails a `=value` token on a `screen-only` step after an `intercept` in a block being written. A step
+  whose action is a label the plan's `## API brief` ties to a call ("Choose delivery" — `GET /api/delivery-options`)
+  sends it: the gate fails it routed `no-request` / `screen-only`, and warns of an `intercept` on a step that only
+  looks ("Check the total"). A `Route (step n)` names a step the block has.
+- A field is its name in the answer (`error.code`, `items.sku`), never an index (`[0].code`), a value or words;
+  the status stands right after `→`. `qa:gate` refuses either in a line being written.
 - The path is evidence, like a locator: moved with the same fields → updated with the test, never a new
   scenario. A route the stand does not hold goes back to the plan, never into a changed check.
 
@@ -398,7 +404,10 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 Status words, exact: `ready to implement now` · `blocked` · `postponed` · `cannot be automated`; E2E cases are
 only `ready to implement now` or `blocked`. A *Not now* line keeps its TMS id and its first `since` date while
 the reason stays. "Covered by #N" (another case here proves the step) and "Covered by <spec path>" (another
-feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole. A block
+feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole. The gate
+refuses a new one whose `#N` is no ready block here, whose path is not in the test home, or whose `— the same as
+<id>` no test of that spec links. A plan is committed: no person's e-mail, id or personnel number in it — "the run
+account", `<customer>`; the value stays in `.env` or on the stand. A block
 leaves for *Not now* by `npm run plan:not-now` (the blocks after it and every `#N` renumbered, the change log
 kept as written); a `## Change log` line is added by `npm run plan:log -- <plan> "<what changed>" [--cases <ids>]`.
 
@@ -467,9 +476,11 @@ cases entering — the line "<n> cases enter — <why each risk is in the scope>
 **A plan of more than 8 ready scenarios is reviewed first** — the writer of a big plan does not see its own gaps:
 `/review <plan>` in a new chat (Claude Code: the reviewer subagent), each finding checked against the plan, the
 cases and the stand — a review is not a source — then fixed, or answered in one line; a choice only the user makes
-goes into one question. Then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or
-answered`; a change after that date → the review again, of the changed blocks only (the brief lists them and their
-cases; the rest stands reviewed). The reviewer runs on a lighter tier of the same model family where the host lets
+goes into one question. Then `npm run plan:review -- <plan> --done "<n> findings, each fixed or answered"` writes
+the header line `- Review: independent <YYYY-MM-DD> — …` and keeps the plan as reviewed in `state/reviews/`. A change
+after that date → the review again, of what changed only: `npm run plan:review -- <plan>` names it (blocks new or
+changed, the header, a brief, Not now lines) and gives the brief's "The plan:" line — the reviewer gets those blocks
+and their cases, the rest stands reviewed; "nothing changed" → no re-review. The reviewer runs on a lighter tier of the same model family where the host lets
 the caller choose: it only reads and judges. A plan in parts needs none for a part of 8 or fewer (§A big source in
 parts). `qa:gate` fails such a plan, new on the branch or gaining blocks, without the line or changed after its date.
 
