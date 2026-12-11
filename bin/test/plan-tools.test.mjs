@@ -207,3 +207,23 @@ test("plan:confirm: the cases kept out as not regression are one row; more than 
   assert.match(shown, /^\| TC-22 · An old browser \| P3, low value \/ low risk \|$/m);
   assert.match(shown, /^Cases entering: 6 — <why each risk is in the regression scope/m);
 });
+
+test("plan:review: never reviewed is whole; --done writes the Review line and keeps the copy; a re-review names only what changed", (t) => {
+  const { write, run, read } = home(t);
+  const planText = (second) => ["# Account — Addresses", "- Ticket: none", "", "## Test cases", caseBlock(1, "TC-7 · Customer adds an address"), second, "## Not now", "", "## Change log", "- 2026-11-20 — new plan — cases affected: none, new plan", ""].join("\n");
+  write(PLAN, planText(caseBlock(2, "TC-8 · Customer removes an address")));
+  const never = run("plan-tools.mjs", "review", PLAN);
+  assert.match(never.out, /never reviewed — the review is whole/);
+  const done = run("plan-tools.mjs", "review", PLAN, "--done", "3 findings, each fixed or answered");
+  assert.equal(done.status, 0, done.out);
+  assert.match(read(PLAN).replace(/\r\n/g, "\n"), /^# Account — Addresses\n- Ticket: none\n- Review: independent \d{4}-\d{2}-\d{2} — 3 findings, each fixed or answered\n\n/);
+  assert.match(run("plan-tools.mjs", "review", PLAN).out, /nothing changed since the review of \d{4}-\d{2}-\d{2} \(state\/reviews\/[^()]+\) — no re-review/);
+  const reviewed = read(PLAN).replace(/\r\n/g, "\n");
+  write(PLAN, reviewed.replace(caseBlock(2, "TC-8 · Customer removes an address"), caseBlock(2, "TC-9 · Customer edits an address")));
+  const again = run("plan-tools.mjs", "review", PLAN);
+  assert.match(again.out, /changed since: block\(s\) #2 \(new\), 1 block\(s\) taken out/, again.out);
+  assert.match(again.out, /re-review of block\(s\) #2 \(new\), 1 block\(s\) taken out; the rest stands reviewed/);
+  run("plan-tools.mjs", "review", PLAN, "--done", "1 finding, fixed");
+  assert.match(read(PLAN), /- Review: independent \d{4}-\d{2}-\d{2} — re-review of block\(s\) #2 \(new\), 1 block\(s\) taken out — 1 finding, fixed\n/);
+  assert.equal((read(PLAN).match(/^- Review:/gm) ?? []).length, 1);
+});

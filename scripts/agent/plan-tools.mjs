@@ -15,8 +15,17 @@
  *     `- <the correction>` to `## Manual case corrections` (made before `## Change log` when missing) — only for a
  *     correction the user chose (plans.md §TMS cases, "Case drift").
  *
+ *   npm run plan:review -- <plan> [--done "<n> findings, each fixed or answered"]
+ *     A re-review takes only what changed (plans.md §Confirm before any code). Without --done: what is not as the
+ *     plan's last review saw it — blocks new or changed (#n), the header, a brief, Not now lines, blocks taken out —
+ *     and the line for the reviewer's brief; never reviewed, or no copy of the plan as reviewed → the review is whole.
+ *     With --done: writes `- Review: independent <today> — [re-review of <what changed> — ]<text>` under the title
+ *     (replacing the older line) and keeps the plan as reviewed in state/reviews/<plan path> for the next comparison
+ *     (without it, the plan at the commit that last set its Review line).
+ *
  * Exit 0: written · 1: nothing written, the last line says why.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +37,7 @@ const USAGE = {
   "not-now":
     'npm run plan:not-now -- <plan> <block #> --status <Blocked|Postponed|Cannot be automated|Gap|Needs <owner>|Covered by <#N | spec path>> --reason "<text>" [--searched "<place>; <place>"]',
   log: 'npm run plan:log -- <plan> "<what changed>" [--cases <ids>] [--correction "<case id> step <n> — <before> → <after>"]',
+  review: 'npm run plan:review -- <plan> [--done "<n> findings, each fixed or answered"]',
 };
 
 /** Today as the plans write dates — the local calendar day. */
@@ -220,7 +230,97 @@ function log(argv) {
   console.log([`plan:log — ${plan.place.file}:`, ...printed, `§Change log: ${entry}`].join("\n"));
 }
 
-const COMMANDS = { "not-now": notNow, log };
+// ---------------------------------------------------------------- plan:review
+
+const REVIEW_LINE = /^- Review:[ \t]*independent\b.*$/m;
+
+/** The plan as its last review saw it: state/reviews/<plan path> (this machine), else the plan at the commit that last set its Review line. */
+function reviewedCopy(place) {
+  const saved = path.join(ROOT, "state", "reviews", place.file);
+  if (fs.existsSync(saved)) return { text: fs.readFileSync(saved, "utf8").replace(/\r\n/g, "\n"), from: posix(path.relative(ROOT, saved)) };
+  const git = (...args) => {
+    try {
+      return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return "";
+    }
+  };
+  const commit = git("log", "-1", "--format=%h", "-G", "^- Review:[ \t]*independent", "--", place.file);
+  const text = commit && git("show", `${commit}:${place.file}`);
+  return text ? { text: text.replace(/\r\n/g, "\n"), from: `the commit ${commit}, no copy in state/reviews/ on this machine` } : null;
+}
+
+/** What a re-review is about: the parts of the plan that are not as its last review saw them. */
+function sinceReview(before, now) {
+  const key = (block) => (block.ids.length ? `${block.ids.join(",")}|${block.scenario}` : block.title);
+  const body = (block) => block.text.split("\n").slice(1).join("\n").trimEnd();
+  const number = (block) => Number(/^(\d+)\./.exec(block.text)?.[1] ?? 0);
+  const was = new Map(casesOf(before).map((block) => [key(block), body(block)]));
+  const blocks = casesOf(now)
+    .filter((block) => was.get(key(block)) !== body(block))
+    .map((block) => ({ n: number(block), title: block.title, fresh: !was.has(key(block)) }));
+  const gone = [...was.keys()].filter((name) => !casesOf(now).some((block) => key(block) === name));
+  const header = (text) => text.split(/^## Test cases[ \t]*$/m)[0].replace(REVIEW_LINE, "").trim();
+  const briefs = ["API brief", "UI brief", "E2E brief"].filter((name) => (sectionOf(before, name)?.body ?? "").trim() !== (sectionOf(now, name)?.body ?? "").trim());
+  const lines = (text) => (sectionOf(text, "Not now")?.body ?? "").split("\n").filter((line) => line.startsWith("- "));
+  const notNow = lines(now).filter((line) => !lines(before).includes(line)).length;
+  return { blocks, gone: gone.length, header: header(before) !== header(now), briefs, notNow };
+}
+
+function review(argv) {
+  const stop = stopper("plan:review");
+  const { values, positional } = options(argv, ["--done"], stop, USAGE.review);
+  const plan = openPlan(positional[0], stop);
+  const prior = REVIEW_LINE.exec(plan.text)?.[0];
+  const copy = prior ? reviewedCopy(plan.place) : null;
+  const changed = copy ? sinceReview(copy.text, plan.text) : null;
+  const parts = changed
+    ? [
+        ...(changed.blocks.length ? [`block(s) ${changed.blocks.map(({ n, fresh }) => `#${n}${fresh ? " (new)" : ""}`).join(", ")}`] : []),
+        ...(changed.header ? ["the header"] : []),
+        ...changed.briefs.map((name) => `the ${name}`),
+        ...(changed.notNow ? [`${changed.notNow} Not now line(s)`] : []),
+        ...(changed.gone ? [`${changed.gone} block(s) taken out`] : []),
+      ]
+    : [];
+  const date = prior && /independent\s+(\d{4}-\d{2}-\d{2})/.exec(prior)?.[1];
+
+  if (!values.done) {
+    if (!prior) return console.log(`plan:review — ${plan.place.file}: never reviewed — the review is whole (plans.md §Confirm before any code)`);
+    if (!copy) return console.log(`plan:review — ${plan.place.file}: reviewed ${date}, and neither state/reviews/ nor git holds the plan as it was then — the review is whole`);
+    if (!parts.length) return console.log(`plan:review — ${plan.place.file}: nothing changed since the review of ${date} (${copy.from}) — no re-review`);
+    const titles = changed.blocks.map(({ n, title }) => `  #${n} ${title}`);
+    return console.log(
+      [
+        `plan:review — ${plan.place.file}: reviewed ${date} (${copy.from}); changed since: ${parts.join(", ")}`,
+        ...titles,
+        `For the brief's "The plan:" line: ${plan.place.file} — re-review of ${parts.join(", ")}; the rest stands reviewed on ${date}. The cases: only those of these blocks.`,
+      ].join("\n"),
+    );
+  }
+
+  const what = values.done.replace(/^[—–-]\s*/, "");
+  const scope = parts.length ? `re-review of ${parts.join(", ")} — ` : "";
+  const line = `- Review: independent ${today()} — ${scope}${what}`;
+  let text = plan.text;
+  if (prior) text = text.replace(REVIEW_LINE, line);
+  else {
+    const title = /^# .*$/m.exec(text);
+    if (!title) stop("the plan has no title line (# …) to put the Review line under");
+    const end = title.index + title[0].length;
+    // Under the title's own lines (- Ticket:, - Cases:, …), before the first blank line.
+    const blank = text.slice(end).search(/\n[ \t]*\n/);
+    const at = blank < 0 ? text.length : end + blank;
+    text = `${text.slice(0, at)}\n${line}${text.slice(at)}`;
+  }
+  fs.writeFileSync(plan.full, text.replace(/\n/g, plan.eol));
+  const saved = path.join(ROOT, "state", "reviews", plan.place.file);
+  fs.mkdirSync(path.dirname(saved), { recursive: true });
+  fs.writeFileSync(saved, text);
+  console.log(`plan:review — ${plan.place.file}: ${line}\nThe plan as reviewed is kept in ${posix(path.relative(ROOT, saved))}: the next re-review takes only what changes after it.`);
+}
+
+const COMMANDS = { "not-now": notNow, log, review };
 
 function main([command, ...argv]) {
   const run = COMMANDS[command];

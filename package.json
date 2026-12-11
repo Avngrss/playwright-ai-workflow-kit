@@ -46,6 +46,7 @@
     "plan:confirm": "node scripts/agent/plan-confirm.mjs",
     "plan:not-now": "node scripts/agent/plan-tools.mjs not-now",
     "plan:log": "node scripts/agent/plan-tools.mjs log",
+    "plan:review": "node scripts/agent/plan-tools.mjs review",
     "case:texts": "node scripts/agent/case-texts.mjs",
     "product:changes": "node scripts/agent/product-changes.mjs",
     "known-bugs": "node scripts/agent/known-bugs.mjs",

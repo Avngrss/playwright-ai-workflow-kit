@@ -401,3 +401,66 @@ test("proof strength: a check: rule without its strength on Rules fails in a blo
   assert.deepEqual(proofOf({ rules: "`periodHoldsWeek` (invariant) — PRD", routes: routes("api GET /api/report → 200 · check: periodHoldsWeek") }), { proof: "invariant", undeclared: [] });
   assert.deepEqual(proofOf({ rules: "", routes: routes("api GET /api/report → check: totalsAddUp(week)") }), { proof: "consistency", undeclared: ["totalsAddUp"] });
 });
+
+test("answer steps: every step reading the answer is listed on its line", () => {
+  const home = project();
+  const steps = ["Open the order", "Read the response body", "Read the response body of the refresh"];
+  home.write(PLAN, planOf([block(1, "TC-305", { extra: ["- Answer steps: 2 — UI check: the answer against the screen"], steps })]));
+  const short = home.gate();
+  home.write(PLAN, planOf([block(1, "TC-305", { extra: ["- Answer steps: 2–3 — UI check: the answer against the screen"], steps })]));
+  const whole = home.gate();
+  assert.match(short.out, /^✗ .*does not list step\(s\) 3/m, short.out);
+  assert.deepEqual(lines(whole.out, "does not list step"), [], whole.out);
+});
+
+test("routes by step: a step the block lacks fails, an intercept on a looking step warns, no-request on a brief's labelled call fails", () => {
+  const home = project();
+  const intercept = "- Route (step 1): intercept GET /api/orders/{id} → id, total · screen order=value";
+  home.write(PLAN, planOf([block(1, "TC-301", { route: [intercept, "- Route (step 4): no-request · screen order=visible"], steps: ["Open the order", "Look at it"] })]));
+  const missing = home.gate();
+  home.write(PLAN, planOf([block(1, "TC-301", { route: ["- Route (step 2): intercept GET /api/orders/{id} → id, total · screen order=value"], steps: ["Open the order", "Check the total"] })]));
+  const looking = home.gate();
+  const brief = '- GET /api/orders/{id} → 200\n- GET /api/delivery-options → 200 — "Choose delivery"';
+  home.write(PLAN, planOf([block(1, "TC-301", { route: [intercept, "- Route (step 2): no-request · screen order=visible"], steps: ["Open the order", "Choose delivery"] })], { brief }));
+  const sends = home.gate();
+  assert.match(missing.out, /^✗ .*Route \(step 4\) names a step the block does not have \(its steps: 1, 2\)/m, missing.out);
+  assert.match(looking.out, /^! .*Route \(step 2\) listens to GET .* on a step that only looks \("Check the total"\)/m, looking.out);
+  assert.match(sends.out, /^✗ .*Route \(step 2\) is no-request, and step 2 acts on "Choose delivery", which "## API brief" ties to GET \/api\/delivery-options/m, sends.out);
+});
+
+test("a route's fields are names; a status goes right after the arrow", () => {
+  const home = project();
+  home.write(PLAN, planOf([block(1, "TC-301", { route: "intercept GET /api/orders/{id} → id, items[0].sku, the total · screen order=value" })]));
+  const prose = home.gate();
+  assert.match(prose.out, /"items\[0\]\.sku" is no part of the formula/, prose.out);
+  assert.match(prose.out, /"the total" is no part of the formula/, prose.out);
+});
+
+test("a new Covered by names a ready block, a file that is here, a test linking the case", () => {
+  const home = project();
+  home.write(PLAN, planOf([block(1, "TC-301")]));
+  home.commit(PLAN, "specs/project-map.md");
+  const covered = (cover) => planOf([block(1, "TC-301")], { notNow: `- Customer edits an order · TMS: TC-310 · Covered by ${cover}\n` });
+  home.write(PLAN, covered("#5 — the edit is the same page"));
+  const noBlock = home.gate();
+  home.write(PLAN, covered("#1 — the same page proves it"));
+  const block1 = home.gate();
+  home.write(PLAN, covered("tests/ui/shop/orders/gone/gone.ui.spec.ts — another feature's"));
+  const noFile = home.gate();
+  assert.match(noBlock.out, /^✗ .*"Customer edits an order" is "Covered by #5", and block #5 of the plan is not there/m, noBlock.out);
+  assert.deepEqual(lines(block1.out, "Covered by #1"), [], block1.out);
+  assert.match(noFile.out, /^✗ .*is "Covered by tests\/ui\/shop\/orders\/gone\/gone\.ui\.spec\.ts", and no such file is here/m, noFile.out);
+});
+
+test("a person's e-mail or id in a plan's new lines fails; example.com and placeholders do not", () => {
+  const home = project();
+  home.write(PLAN, planOf([block(1, "TC-301", { data: "stand — the order of jane.doe@shop-corp.io" })]));
+  const named = home.gate();
+  home.write(PLAN, planOf([block(1, "TC-301", { data: "stand — the order of buyer@example.com, <customer>" })]));
+  const neutral = home.gate();
+  home.write(PLAN, planOf([block(1, "TC-301", { data: "stand — employee id 48213" })]));
+  const id = home.gate();
+  assert.match(named.out, /^✗ .*line\(s\) \d+ name a person/m, named.out);
+  assert.deepEqual(lines(neutral.out, "name a person"), [], neutral.out);
+  assert.match(id.out, /^✗ .*name a person/m, id.out);
+});

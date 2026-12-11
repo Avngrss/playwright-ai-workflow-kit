@@ -328,6 +328,17 @@ function checkDraftedFromSource(_files, report) {
  * scenario: nothing to say. A step only worded like one (a "payload limit" message on screen) is
  * `— none: <why>` — the reason in a few words.
  */
+/** The step numbers an `- Answer steps:` line lists before its owner: "3, 4 — API: …" / "3–5 — UI check: …" → {3, 4} / {3, 4, 5}. */
+function listedSteps(decision) {
+  // The owner follows an em dash, or a spaced en dash or hyphen — "2–3" is a range, not the separator.
+  const head = /^([\d,\s–-]*?)(?:\s*—|\s+[–-]\s)/.exec(decision);
+  const numbers = new Set();
+  for (const [, from, to] of String(head?.[1] ?? head?.[2] ?? "").matchAll(/(\d+)(?:\s*[–-]\s*(\d+))?/g)) {
+    for (let n = Number(from); n <= Number(to ?? from); n++) numbers.add(n);
+  }
+  return numbers;
+}
+
 function checkAnswerSteps(_files, report) {
   for (const { plan, cases, touched } of plansInProgress()) {
     for (const block of touched) {
@@ -343,6 +354,10 @@ function checkAnswerSteps(_files, report) {
         ? `"${block.title}" — step(s) ${[...new Set(reading.map(({ n }) => n))].join(", ")} read the server's answer itself ("${ANSWER_STEP.exec(reading[0].text)[0]}")`
         : `"${block.title}" — "- Answer steps: ${decision}"`;
       const [, owner, why = ""] = /^[\d,\s–-]*?[—–-]\s*(API|UI check|none)\b[\s:—–-]*(.*)$/.exec(decision) ?? [];
+      const unlisted = decision && owner ? [...new Set(reading.map(({ n }) => n))].filter((n) => !listedSteps(decision).has(n)) : [];
+      if (unlisted.length) {
+        report.fail(where, `${named}: "- Answer steps: ${decision}" does not list step(s) ${unlisted.join(", ")} — list every step that reads the server's answer: "<n>, <n> — <owner>: …" (plans.md §Layers)`);
+      }
       if (!decision || decision.includes("<")) {
         report.fail(where, `${named}: say who proves them — "- Answer steps: <n> — API: the answer's own fields" (an API scenario of the case) or "— UI check: the answer against the screen" (this block listens to it), or "— none: <why>" when the step does not read the answer (plans.md §Layers)`);
       } else if (owner === "API") {
@@ -624,7 +639,104 @@ function checkProductLooked(_files, report) {
   }
 }
 
+// A step that only looks — no action of its own sends anything: "Check the total", "Verify the list shows …".
+const LOOKS_ONLY = /^(?:check|verify|observe|look|see|ensure|confirm|make sure)(?!\p{L})/iu;
+const ACTS = /\b(?:open|click|press|tap|select|choose|pick|save|submit|send|enter|type|fill|navigate|go to|reload|refresh|filter|sort|switch|expand|collapse|delete|remove|add|create|edit|change|upload|search|apply|log ?in|sign ?in|scroll)\w*/iu;
+// A screen's label the brief names beside a call: "Choose delivery", “Save”, «Save», **Save**.
+const LABEL = /"([^"\n]{3,60})"|“([^”\n]{3,60})”|«([^»\n]{3,60})»|\*\*([^*\n]{3,60})\*\*/g;
+
+/**
+ * Each `Route (step n)` of a block being written sits on a step the block has, and its kind fits the step
+ * (docs/Layer Routing Algorithm.md §7): an `intercept` on a step that only looks ("Check the total") is warned —
+ * the answer came in on the step whose action sent it; a `no-request` / `screen-only` step whose action is a
+ * label the plan's `## API brief` ties to a call ("Choose delivery" — GET /api/delivery-options) sends it, so it fails.
+ */
+function checkRouteSteps(_files, report) {
+  for (const { plan, brief, touched } of plansInProgress()) {
+    const where = at(...plan.split("/"));
+    const tied = brief.split("\n").flatMap((line) => {
+      const calls = callsIn(line);
+      if (!calls.length) return [];
+      return [...line.matchAll(LABEL)].map((match) => ({ label: match.slice(1).find(Boolean).trim(), call: `${calls[0].method} /${calls[0].key}` }));
+    });
+    for (const block of touched.filter(({ status, routes }) => /^ready/i.test(status) && routes.length)) {
+      const numbers = block.steps.map(({ n }) => n);
+      for (const route of block.routes) {
+        const step = route.step === null || route.step === undefined ? null : block.steps.find(({ n }) => n === route.step);
+        if (route.step != null && numbers.length && !step) {
+          report.fail(where, `"${block.title}" — Route (step ${route.step}) names a step the block does not have (its steps: ${numbers.join(", ")}) — the case's own numbers (docs/Layer Routing Algorithm.md §7)`);
+          continue;
+        }
+        if (route.kind === "intercept" && step && LOOKS_ONLY.test(step.action) && !ACTS.test(step.action.replace(LOOKS_ONLY, ""))) {
+          report.warn(where, `"${block.title}" — Route (step ${route.step}) listens to ${route.method} ${route.path} on a step that only looks ("${step.action.slice(0, 60)}") — the answer comes in on the step whose action sends it; this step is "no-request · screen …" (docs/Layer Routing Algorithm.md §7)`);
+        }
+        if (route.kind !== "no-request" && route.kind !== "screen-only") continue;
+        for (const each of step ? [step] : block.steps) {
+          const hit = tied.find(({ label }) => each.action.toLowerCase().includes(label.toLowerCase()));
+          if (hit) {
+            report.fail(where, `"${block.title}" — Route${step ? ` (step ${route.step})` : ""} is ${route.kind}, and step ${each.n} acts on "${hit.label}", which "## API brief" ties to ${hit.call} — the step sends it: an intercept route of that call, or the brief's line corrected (docs/Layer Routing Algorithm.md §7)`);
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * A Not now `Covered by …` names what covers the case (plans.md §TMS cases): `#N` — a ready block of this plan;
+ * `<spec path>` — a file that is here; `— the same as <id>` — a test of that file linking that case. Lines new on
+ * the branch: a cover that is not there is a case nobody runs.
+ */
+function checkCoveredBy(_files, report, { testList }) {
+  for (const { plan, file, cases, notNow } of plansInProgress()) {
+    const before = new Set((atBase(file) ?? "").replace(/\r\n/g, "\n").split("\n"));
+    const where = at(...plan.split("/"));
+    for (const { line } of notNow.filter(({ status, line: text }) => status.startsWith("covered by") && !before.has(text))) {
+      const named = /· Covered by\s+(.+?)(?:\s+since \d{4}-\d{2}-\d{2})?\s*(?:—\s*(.*))?$/.exec(line);
+      if (!named) continue;
+      const [, cover, why = ""] = named;
+      const title = /^- (.+?) · TMS:/.exec(line)?.[1] ?? line.slice(2);
+      const number = /^#(\d+)$/.exec(cover.trim())?.[1];
+      if (number) {
+        const block = cases.find(({ number: n }) => String(n) === number);
+        if (!block || !/^ready/i.test(block.status)) report.fail(where, `"${title}" is "Covered by #${number}", and block #${number} of the plan is ${block ? `not ready (${block.status})` : "not there"} — name the block that proves it, or keep the case in Not now with its own reason (plans.md §TMS cases)`);
+        continue;
+      }
+      const target = cover.trim().replace(/^`|`$/g, "");
+      if (!/[\\/]|\.md$/.test(target) || /\s/.test(target)) continue;
+      const found = [target, path.join("tests", target), path.join("specs", target)].map((each) => path.resolve(ROOT, each)).find((each) => fs.existsSync(each));
+      if (!found) {
+        report.fail(where, `"${title}" is "Covered by ${target}", and no such file is here — the spec or plan's path as it is in the test home (plans.md §TMS cases)`);
+        continue;
+      }
+      const same = new RegExp(`the same as\\s+${CASE_PREFIX}?(\\d+)`).exec(why)?.[1];
+      const spec = testList.files.find((entry) => path.resolve(ROOT, entry.file) === found);
+      if (same && spec && !spec.tests.some((test) => caseIdsOf(test).some((id) => String(id).replace(/\D/g, "") === same))) {
+        report.fail(where, `"${title}" is "Covered by ${target} — the same as ${same}", and no test of that file links case ${same} — name the test that links it, or keep the case in Not now with its own reason (plans.md §TMS cases)`);
+      }
+    }
+  }
+}
+
+// What names a person in a committed plan: an address (the examples' domains and <placeholders> aside), a person's id or personnel number.
+const EMAIL = /(?<![\w.<])[\w.+-]+@(?!example\.(?:com|org|net)\b)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/i;
+const PERSON = /\b(?:person(?:al)?|employee|user)[ _-]?(?:id|number|no)\b\s*[:=#]?\s*\d{2,}|\bpersonnel number\s*[:=#]?\s*\d+/i;
+
+/** A plan is committed: no person's address, id or personnel number in its new lines — the account and its data stay in .env and on the stand. */
+function checkPersonalData(_files, report) {
+  for (const { plan, file } of plansInProgress()) {
+    const before = new Set((atBase(file) ?? "").replace(/\r\n/g, "\n").split("\n"));
+    const lines = read(file).replace(/\r\n/g, "\n").split("\n");
+    const found = lines.flatMap((line, index) => (!before.has(line) && (EMAIL.test(line) || PERSON.test(line)) ? [index + 1] : []));
+    if (found.length) report.fail(at(...plan.split("/")), `line(s) ${found.join(", ")} name a person — an e-mail, a person's id or personnel number; a plan is committed: say "the run account" / "<customer>" and keep the value in .env or the stand (plans.md §Plan body)`);
+  }
+}
+
 export const caseRules = [
+  checkRouteSteps,
+  checkCoveredBy,
+  checkPersonalData,
   checkPlannedLocks,
   checkWholeCases,
   checkBrowsersPhoneScreens,
