@@ -1,0 +1,292 @@
+.claude/commands/blocked.md
+  s_3031ac2cbfea5d::t_d46536befa2942 1-12
+.claude/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_77c659ade48266 25-26
+.claude/rules/claude-code.md
+  s_3031ac2cbfea5d::t_b8d1b5e4f572f1 10
+.claude/rules/plans.md
+  s_3031ac2cbfea5d::t_e732fe08256a6d 435-437,530-539
+.claude/rules/ui.md
+  s_3031ac2cbfea5d::t_338ae31608dcb2 53-56
+.claude/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_2dfad1aefc4e2a 19,487-519
+  s_5a14ef979817d5::t_c28b7f5488ec88 46,232-235,247
+.cursor/commands/blocked.md
+  s_3031ac2cbfea5d::t_dc5466dedbd8f0 1-12
+.cursor/rules/01-workflow.mdc
+  s_3031ac2cbfea5d::t_f85bd98ef6ccae 29-30
+.cursor/rules/plans.mdc
+  s_3031ac2cbfea5d::t_919039032fa444 436-438,531-540
+.cursor/rules/ui.mdc
+  s_3031ac2cbfea5d::t_a790a6e45f4ba9 51-54
+README.md
+  s_3031ac2cbfea5d::t_e8ef4f5164c4b3 133
+  s_3031ac2cbfea5d::t_32b67b1e6dcda1 81
+agents/commands/blocked.md
+  s_3031ac2cbfea5d::t_1a60fec285bb76 1-11
+agents/notes/claude-code.md
+  s_3031ac2cbfea5d::t_ec3038599b1cdc 9
+agents/notes/copilot.md
+  s_3031ac2cbfea5d::t_5f399858d90f10 8
+agents/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_9b8e9fdc0bab9e 28-29
+agents/rules/plans.md
+  s_3031ac2cbfea5d::t_1cd334f87eda14 434-436,529-538
+agents/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_f79195435bc1fd 18,457-489
+  s_3031ac2cbfea5d::t_776732c3b661eb 45,224-227,239
+bin/test/drift.test.mjs
+  s_3031ac2cbfea5d::t_9dad621512ff06 43,45-46,72-77,80-81
+  s_3031ac2cbfea5d::t_f65f6cae2e9898 78-79,118
+bin/test/fixtures/drift/summary.json
+  s_3031ac2cbfea5d::t_76ad4ec4bae606 459-525
+  s_d22d32a80340a3::t_d5e01da957b8e0 526-748
+bin/test/python/answers_units_test.py
+  s_3031ac2cbfea5d::t_9932d204822737 117-165
+docs/workflow.md
+  s_3031ac2cbfea5d::t_0ec44e61cca8d3 40,85,318-326
+  s_3031ac2cbfea5d::t_d7c221288ad34c 462,595
+package.json
+  s_3031ac2cbfea5d::t_0a81fb2224d18b 52
+  s_3031ac2cbfea5d::t_567201ddc88fce 53
+packs/python/scripts/pack/python/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_f8a391ef5aff0a 50-53
+packs/python/src/fixtures/pages.py
+  s_3031ac2cbfea5d::t_95fbf3bcb637fc 36,44-57,92-93,111-114
+  s_3031ac2cbfea5d::t_570a21af8de4bf 24,32,178-179
+packs/python/src/reporting/notes.py
+  s_3031ac2cbfea5d::t_ea3463af56babd 7
+packs/python/src/reporting/plugin.py
+  s_3031ac2cbfea5d::t_608d8213a9963a 731,768,771,829
+  s_3031ac2cbfea5d::t_f18fbb1d7ff216 11,64,70,86,749,824,830-832,937
+packs/python/src/reporting/run_summary.py
+  s_3031ac2cbfea5d::t_774a6be08725d0 20,276-316,508-510,545-547,596
+  s_3031ac2cbfea5d::t_a09f36c0499922 7-8,26-28,79,190-202,362-365,421-434,436-437,439-442,446-453,487,501-502,506-507,519-522,535-536,564,597
+packs/python/src/setup/request_capture.py
+  s_3031ac2cbfea5d::t_50775572eb0af9 18-37,111-127,135-150
+scripts/agent/help.mjs
+  s_3031ac2cbfea5d::t_85652cf0968248 43
+  s_3031ac2cbfea5d::t_cbbfd22ab81905 20,31
+scripts/agent/known-bugs.mjs
+  s_3031ac2cbfea5d::t_55c213c044d00f 13-15,25,195-200
+scripts/gate/cases.mjs
+  s_3031ac2cbfea5d::t_724d6f2e353505 7,151-189,633
+scripts/gate/said.mjs
+  s_3031ac2cbfea5d::t_8b628efea4f141 46-49
+  s_3031ac2cbfea5d::t_9451b04f54faa8 27
+scripts/pack/contracts.md
+  s_3031ac2cbfea5d::t_c9cb83da77ca3d 70
+  s_3031ac2cbfea5d::t_6f475535526835 71,90-92,114,132,134-136,149,168
+scripts/pack/ts/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_7037cbea005dc6 50-53
+scripts/run-tests.mjs
+  s_3031ac2cbfea5d::t_0208542384318b 13-14,247-291,323-327
+  s_3031ac2cbfea5d::t_35888ded1663cb 9,46,55-56,83,96,150,174-200,229-231
+src/fixtures/pages.fixture.ts
+  s_3031ac2cbfea5d::t_3c7c9241e30450 11,158-165,185-189
+src/reporting/readable-allure.reporter.ts
+  s_3031ac2cbfea5d::t_a3f03cfcbbc9c1 156-157,159
+src/reporting/run-summary.ts
+  s_3031ac2cbfea5d::t_d8f75e9961f051 7,107-113,123-124,358-392,546-547,577-578,602,645
+  s_3031ac2cbfea5d::t_dab763762db429 52-53,125-126,147,162-165,174,298-306,337,422-425,456-472,474-476,479-483,527,540-541,545,553-559,567,603,646,674
+src/setup/request-capture.ts
+  s_3031ac2cbfea5d::t_94e4b964d59f4f 19-32,73-76,93-97
+bin/test/blocked.test.mjs
+  s_3031ac2cbfea5d::t_d60ee3acf23fa0 1-121
+scripts/agent/blocked-on.mjs
+  s_3031ac2cbfea5d::t_b793426cd3693b 1-33
+scripts/agent/blocked.mjs
+  s_3031ac2cbfea5d::t_e5f0b662a0c80f 1-144
+.claude/rules/00-project-map.md
+  s_5a14ef979817d5::t_bb791576c4a76b 23,68-70
+.claude/rules/api.md
+  s_5a14ef979817d5::t_fc826c1098e3ba 77
+.claude/rules/code.md
+  s_5a14ef979817d5::t_16550bfe6f6d8c 61,243
+.claude/rules/specs.md
+  s_5a14ef979817d5::t_0c439b8c17c8e1 213
+.claude/skills/setup/SKILL.md
+  s_5a14ef979817d5::t_8df92785e99c41 74,221,244-246,250-253,291,316-317,382,396
+agents/rules/code.md
+  s_3031ac2cbfea5d::t_2d6c2a2cba1697 115
+bin/test/fixtures/drift/causes.json
+  s_3031ac2cbfea5d::t_492704709bc31f 123-140
+bin/test/python-run.test.mjs
+  s_3031ac2cbfea5d::t_a83c7329a1cb45 3-4,36,42-47,53
+bin/test/python/auth_units_test.py
+  s_3031ac2cbfea5d::t_be9a30915845d0 99-136
+bin/test/python/drift_units_test.py
+  s_3b9778f255cc90::t_cd1a02feab70a6 110
+bin/test/run-tests.test.mjs
+  s_d22d32a80340a3::t_49956a41473dba 38
+bin/test/spoil-reading.test.mjs
+  s_3031ac2cbfea5d::t_5a04922b31a0e3 5,54,57-61
+bin/test/stand-and-sign-in.test.mjs
+  s_3031ac2cbfea5d::t_1087038e206da0 1-135
+docs/failure-reporting.md
+  s_d22d32a80340a3::t_380ce5b68aaad4 32-35,51,67,110-111
+docs/test-strategy.md
+  s_d22d32a80340a3::t_a806eecf53ea8f 112-113,128
+packs/python/scripts/pack/python.files
+  s_3031ac2cbfea5d::t_80c5779f00f209 4
+packs/python/scripts/pack/python.mjs
+  s_3031ac2cbfea5d::t_517e212904dfda 36-37,46-47
+packs/python/scripts/pack/python/agents/rules/00-project-map.md
+  s_3031ac2cbfea5d::t_ca919375b0a910 20,47-48
+packs/python/scripts/pack/python/agents/rules/api.md
+  s_3031ac2cbfea5d::t_e7f80cce939882 106
+packs/python/scripts/pack/python/agents/rules/code.md
+  s_3031ac2cbfea5d::t_f2ec84ab00def6 57
+packs/python/scripts/pack/python/agents/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_4bb6c5d16d994f 9,70-72,78-79,115
+packs/python/scripts/pack/python/gate/said.mjs
+  s_3031ac2cbfea5d::t_2d017f2ca1a9ee 21
+packs/python/scripts/pack/python/run.mjs
+  s_3031ac2cbfea5d::t_aa27d34313897c 9-12,35,37,156-157,266,270,292
+packs/python/src/assertions/shared/http.py
+  s_3031ac2cbfea5d::t_a1f176d02146a5 100-101,106,146
+packs/python/src/assertions/shared/sign_in.py
+  s_3031ac2cbfea5d::t_f4676fa77ec9fa 12
+packs/python/src/fixtures/auth.py
+  s_3031ac2cbfea5d::t_4f2aa5a3a405b7 15,20,22,44-56,79,92
+packs/python/src/reporting/projects.py
+  s_3031ac2cbfea5d::t_834f5bcb94b7bf 1-2,5,16-18,51,53,73,81-82,89-90
+packs/python/src/reporting/report_tree.py
+  s_3031ac2cbfea5d::t_dc03aa9f24a2f1 4,70-71
+packs/python/src/setup/app_wide.py
+  s_3031ac2cbfea5d::t_baf301532b57a2 15
+packs/python/src/setup/auth/auth_config.py
+  s_3031ac2cbfea5d::t_a91439b343ff11 225-227,309-320
+packs/python/src/setup/stand_alive.py
+  s_3031ac2cbfea5d::t_9fb30fb4bc7445 1-91
+packs/python/tests/smoke/sign_in_smoke_test.py
+  s_3031ac2cbfea5d::t_05721770b78e28 1-2,4-6,21-22,25,82,92
+packs/python/tests/smoke/stand_smoke_test.py
+  s_3031ac2cbfea5d::t_9723ff9313e708 1-74
+playwright.config.ts
+  s_3031ac2cbfea5d::t_d0bfd624d4fbf4 22,26,28,41-44,50-61,65
+scripts/agent/spoil-reading.mjs
+  s_3031ac2cbfea5d::t_86171b1d559c7c 33-38,69
+scripts/agent/verify.mjs
+  s_3031ac2cbfea5d::t_167c195d2efd5b 26,337,366,493
+scripts/gate/layout.mjs
+  s_3031ac2cbfea5d::t_99563e8748287d 13-14,20,91-93
+scripts/pack/ts.files
+  s_3031ac2cbfea5d::t_bda28b4a79b2a8 6
+scripts/pack/ts.mjs
+  s_3031ac2cbfea5d::t_be53daf20cb12d 212-213,220-221
+scripts/pack/ts/agents/rules/00-project-map.md
+  s_3031ac2cbfea5d::t_681c5d94e19f29 18,43-45
+scripts/pack/ts/agents/rules/api.md
+  s_3031ac2cbfea5d::t_56c9e61cfccfa1 93
+scripts/pack/ts/agents/rules/code.md
+  s_3031ac2cbfea5d::t_7348f195a32948 57
+scripts/pack/ts/agents/rules/specs.md
+  s_3031ac2cbfea5d::t_1768962897cc09 136
+scripts/pack/ts/agents/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_e40249299a7f20 42,65-67,71-74,110,123,126
+scripts/pack/ts/gate/said.mjs
+  s_3031ac2cbfea5d::t_9fcde74f946852 19
+specs/project-map.md
+  s_3031ac2cbfea5d::t_3b4b77a94b8fd3 88-94,105-106,121-124,132-141
+src/assertions/shared/http.ts
+  s_3031ac2cbfea5d::t_bc67400693f00c 110-111,117,150
+src/assertions/shared/sign-in.ts
+  s_3031ac2cbfea5d::t_c41a971adae2d2 1
+src/fixtures/auth.fixture.ts
+  s_3031ac2cbfea5d::t_f14696d8d03fec 1,3-4,20-33,52,60,63
+src/reporting/report-tree.ts
+  s_3031ac2cbfea5d::t_88c0ca18220838 7,67-68
+src/setup/app-wide.ts
+  s_3031ac2cbfea5d::t_8cabceafa57b23 22
+src/setup/auth/auth-config.ts
+  s_3031ac2cbfea5d::t_fb02d18604878f 99-101,257-269
+tests/smoke/sign-in.smoke.spec.ts
+  s_3031ac2cbfea5d::t_5e7e8cc885b877 3,7-8,17,23
+tests/smoke/stand.smoke.spec.ts
+  s_3031ac2cbfea5d::t_c34d43484a7a86 1-62
+.cursor/rules/00-project-map.mdc
+  s_3031ac2cbfea5d::t_1e43522b0269b7 27,72-74
+.cursor/rules/api.mdc
+  s_3031ac2cbfea5d::t_70e355e32535e0 76
+.cursor/rules/code.mdc
+  s_3031ac2cbfea5d::t_9aff8e5c36a161 61,243
+.cursor/rules/specs.mdc
+  s_3031ac2cbfea5d::t_dba685f91d0f34 214
+.github/workflows/playwright.yml
+  s_3031ac2cbfea5d::t_b9ef36e72ba47d 76
+agents/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_2fd60ebe36cee4 222-223,288
+bin/test/install.test.mjs
+  s_3031ac2cbfea5d::t_306b1c97d16d20 115,118
+bin/test/python/product_report_units_test.py
+  s_3031ac2cbfea5d::t_c3b846e255d8b5 171
+ci/gitlab/gitlab-ci.yml
+  s_3031ac2cbfea5d::t_344b315a24f8be 77
+"docs/Layer Routing Algorithm.md"
+  s_3031ac2cbfea5d::t_06a6725a2e7284 436
+docs/auth-strategy.md
+  s_3031ac2cbfea5d::t_fc9cc38453d71f 31-32,130,136-139
+packs/python/ci/github/playwright.yml
+  s_3031ac2cbfea5d::t_bf2d73c4eeabdf 83,103
+packs/python/ci/gitlab/gitlab-ci.yml
+  s_3031ac2cbfea5d::t_ff615e587847cb 83
+packs/python/src/reporting/failure_cause.py
+  s_3031ac2cbfea5d::t_71f6fc3671f03f 167-173,179,285-295
+scripts/agent/product-since.mjs
+  s_3031ac2cbfea5d::t_a14106a43f809a 175-262
+scripts/agent/trace-read.mjs
+  s_3031ac2cbfea5d::t_abefa1959d5617 1-148
+scripts/auth.mjs
+  s_3031ac2cbfea5d::t_f2ac5e67cc4a9e 14,26,36-49,153-161,196-199,213-214,220-226
+scripts/report/causes.json
+  s_3031ac2cbfea5d::t_4f747ee8028430 3,6,16
+scripts/report/what-moved.mjs
+  s_3031ac2cbfea5d::t_4434aa6bcba2b1 11-14,25,64,70,73,114-127,131-132,134,136-139,161
+src/reporting/failure-cause.ts
+  s_3031ac2cbfea5d::t_4fbb5181f890fa 38,54,164-171,177,320-325
+src/reporting/what-changed.ts
+  s_3031ac2cbfea5d::t_b15a59ad4cd786 28,31-32
+src/setup/stand-alive.ts
+  s_3031ac2cbfea5d::t_d1ea173e7fc3c9 1-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c611b63507323c521e70a93119cf032001d6c7e1",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_3b9778f255cc90": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "36df8c9e-6653-4e6b-ae8a-850ec6c0314a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_5a14ef979817d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6586234-08a2-446c-b9e2-f5c8a7f3a2b1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_d22d32a80340a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40d8fb11-65a4-4394-b194-59e7ff21e7f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
