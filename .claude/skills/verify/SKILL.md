@@ -16,6 +16,7 @@ Rules: each step names the sections it follows — of `02-guardrails.md`, `code.
 - three or more, a CI run (`/triage`, "triage the run <link>") → §10;
 - `/coverage`, "coverage of <TMS link>" → §9 only, read-only;
 - `/escaped-bugs`, "escaped bugs of <feature>" → §11 only, read-only but its plan's header line;
+- `/blocked`, "recheck the blocked cases", a run summary's "Blocked cases that may lift" → §12 only, read-only until the user chooses;
 - after the implement skill, `/verify`, "verify the … tests" → §1–§7; red after a fresh implement → §8 once.
 
 ## 1. Must tests run?
@@ -479,3 +480,36 @@ so. Best once a release.
    under the plan's title, added or replaced; its date starts the next check:
    `- Escaped bugs: <today> — <n> product bug(s) since <from>: caught <c> · weakly <w> · no case <m> · blocked <b> · out of reach <o>`.
    No change-log entry (no case changed).
+
+## 12. Recheck the blocked cases
+
+A `Blocked` line is re-checked when its plan is next touched (`plans.md` §A later pass); a plan nobody touches keeps
+its cases Blocked for good, after the account was added, the rule written down or the bug fixed. This takes every
+plan's Blocked lines at once (or one app's), reads each against what its reason names and says which can be planned
+again. **Writes nothing** until the user chooses; runs no test. When: `/blocked`, "recheck the blocked cases", the run
+summary's "Blocked cases that may lift" or "Waiting on a known bug that looks fixed".
+
+1. **The list** — `npm run blocked` (`-- --app <app>` for one app): every Blocked line, first those with a sign their
+   reason changed — the case it waits on is Blocked no more, its known bug's row is closed, it waits on an account
+   and the map's `## Auth` changed since its date. A sign is a reason to read the line first, never a verdict.
+2. **Each line against what its reason names** — signed lines first, then the rest, oldest first; lines sharing one
+   reason read once. Cheapest check first, no test run:
+
+   | The reason names | Read |
+   |---|---|
+   | another case ("the same as TC-101") | that case's line or test now |
+   | a known bug | its row in `specs/known-bugs.md`, its test's last verdict (`plans.md` §Known bugs) |
+   | an account or a role | the map's `## Auth`, `npm run auth:check` |
+   | a rule not written down | the documents the line names and the product docs, on their default branch |
+   | stand data | the same `npm run stand:find` its `searched:` tail names, once per reason |
+   | what the tests cannot do (a job, a removal, a product limit) | the product's changes since the line's date (`npm run product:changes`) |
+
+   A line whose `searched:` says `none (<why>)` and whose reason names nothing that changes is "still blocked"
+   without a check, said so.
+3. **One message** — **Can be planned again (<n>)**: case, plan, what changed, the evidence (a file and line, an
+   answer, a commit) · **Still blocked (<n>)**: per plan the count and the oldest date; a reason found out of date is
+   named here · **Only you can give (<n>)**: an account, an answer, data — cheapest first, one per reason. Then one
+   question: which to plan again.
+4. **On the user's word** — each chosen case goes back into its plan as a later pass does (`plans.md` §A later pass):
+   a block, a `## Change log` line, then `/implement`. A still-blocked line keeps its `since`; one whose reason was
+   out of date gets it corrected (`npm run plan:log` names the change). Nothing else in the plans changes.

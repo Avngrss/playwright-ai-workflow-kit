@@ -50,7 +50,10 @@ a read (the gate warns).
 
 - **The one network wait allowed**: when the screen gives no sign that new data arrived (figures change in
   place), the action waits for the answers that bring it — `whenAnswered(this.page, paths, () => …)`, never a
-  hand-written `waitForResponse`, and only for an action that surely asks the server. **Never for an answer
+  hand-written `waitForResponse`, and only for an action that surely asks the server. It waits up to 20 s
+  (`ANSWER_TIMEOUT_MS`, apart from a click's limit); a later answer fails as "No answer within 20 s to …" (the stand),
+  and every answer over 5 s is listed under the run summary ("Slow answers") — never a test's own `timeout` for it;
+  a test of several slow screens gets `test.slow()`. **Never for an answer
   the case takes as truth**: the spec takes that one through `answerTo` (`specs.md` §A UI test reads as its
   case) — the method acts, may wait for its own screen, and never returns or checks that answer.
 - **No state**: every field `readonly`, set once; no stored answer, counter or flag.

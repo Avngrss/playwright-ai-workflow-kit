@@ -4,6 +4,7 @@ import type { TestCase, TestResult, TestStep } from "@playwright/test/reporter";
 import vocabulary from "../../scripts/report/causes.json";
 import { VERDICTS, type Explained, type Verdict } from "./failure-cause";
 import type { WhatChanged } from "./what-changed";
+import { ANSWER_TIMEOUT_MS, SLOW_ANSWER_MS } from "../setup/request-capture";
 
 /** One test of the run as the summary reads it: how it ended and, when it failed, what that means. */
 export interface RunEntry {
@@ -101,6 +102,13 @@ export interface SameLocator {
   tests: string[];
 }
 
+/** A request the server answered later than SLOW_ANSWER_MS in the run: how often, the longest in seconds. */
+export interface SlowAnswer {
+  where: string;
+  times: number;
+  longest: number;
+}
+
 /** The run as data — reports/run-summary.json. */
 export interface SummaryData {
   startedAt: string;
@@ -110,6 +118,8 @@ export interface SummaryData {
   tests: SummaryTest[];
   /** Failed for the stand alone and passed alone on the second pass (scripts/run-tests.mjs): the stand was slow. */
   slow: SummaryTest[];
+  /** The server's answers later than SLOW_ANSWER_MS (the page fixture's "slow-answers"), by request: how often, the longest in seconds. */
+  slowAnswers?: SlowAnswer[];
   /** The plans of the tests the product changed under — a refresh each: /plan <plan> — <what changed>. */
   stalePlans: string[];
   leftovers: string[];
@@ -307,7 +317,7 @@ const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, loc
 });
 
 /** The counts, the product's hints, the plans to refresh, the locators several tests missed and the next line. */
-function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
+function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product" | "slowAnswers">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
   const tests = data.tests.map((test) => ({ ...test, productChange: undefined, mergedNearby: undefined, productQuiet: undefined, ...holdToProduct(test, data.product, home) }));
   const failed = tests.filter(({ outcome }) => outcome !== "flaky");
   const knownBugs = failed.filter(({ cause }) => cause === "known bug").length;
@@ -326,6 +336,41 @@ function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "lef
     sameLocator: sameLocatorOf(failed, home),
     ...nextStep(look, home),
   };
+}
+
+/** The slow answers of the run's tests, by request, the slowest first (request-capture's SLOW_ANSWER_MS). */
+export function slowAnswerRows(entries: RunEntry[]): SlowAnswer[] {
+  const rows = new Map<string, SlowAnswer>();
+  for (const { test } of entries) {
+    const notes = [...test.annotations, ...test.results.flatMap((result) => result.annotations ?? [])].filter(({ type }) => type === "slow-answers");
+    for (const line of new Set(notes.flatMap(({ description }) => (description ?? "").split("\n")))) {
+      const found = /^(.+) — ([\d.]+) s$/.exec(line.trim());
+      if (!found) continue;
+      const row = rows.get(found[1]) ?? { where: found[1], times: 0, longest: 0 };
+      row.times += 1;
+      row.longest = Math.max(row.longest, Number(found[2]));
+      rows.set(found[1], row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.longest - a.longest);
+}
+
+/** Rows of two passes as one: a request's times added up, its longest kept. */
+const joinedRows = (rows: SlowAnswer[]): SlowAnswer[] =>
+  [
+    ...rows
+      .reduce((all, row) => {
+        const seen = all.get(row.where);
+        return all.set(row.where, seen ? { where: row.where, times: seen.times + row.times, longest: Math.max(seen.longest, row.longest) } : row);
+      }, new Map<string, SlowAnswer>())
+      .values(),
+  ].sort((a, b) => b.longest - a.longest);
+
+/** One line under the summary: the stand's slow answers — the tests waited them out, the stand's slowness stays in sight. */
+export function slowAnswersLine(rows: SummaryData["slowAnswers"]): string | undefined {
+  if (!rows?.length) return undefined;
+  const shown = rows.slice(0, 5).map(({ where, times, longest }) => `${where} (${times > 1 ? `${times}×, up to ` : ""}${longest} s)`);
+  return `🐢 Slow answers, over ${SLOW_ANSWER_MS / 1000} s (a test waits up to ${ANSWER_TIMEOUT_MS / 1000} s): ${shown.join(", ")}${rows.length > 5 ? ` and ${rows.length - 5} more` : ""}`;
 }
 
 const cut = (title: string, max = 70): string => (title.length > max ? `${title.slice(0, max - 1)}…` : title);
@@ -453,6 +498,8 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
 
   if (!needAttention && !waiting.length) {
     lines.push(`# ${head} — ✅ all ${counts.passed + counts.slow} passed${slow}${skipped}`);
+    const slowLine = slowAnswersLine(data.slowAnswers);
+    if (slowLine) lines.push("", slowLine);
     return done();
   }
 
@@ -476,6 +523,8 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
     for (const test of waiting) lines.push(`- ${cut(test.title)} — ${waitingLine(test.ticket)}`);
   }
 
+  const slowLine = slowAnswersLine(data.slowAnswers);
+  if (slowLine) lines.push("", slowLine);
   lines.push("");
   if (data.stalePlans.length) lines.push(`Plans to refresh: ${data.stalePlans.join(", ")}`);
   lines.push("Details and what to check by hand: npm run allure:open");
@@ -499,6 +548,7 @@ export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner,
       slow: [],
       leftovers: entries.filter(({ leftover }) => leftover).map(({ test }) => test.title),
       product: product?.apps,
+      slowAnswers: slowAnswerRows(entries),
     },
     entries.length,
     entries.filter(({ outcome }) => outcome === "skipped").length,
@@ -540,6 +590,7 @@ export function afterSecondPass(first: SummaryData, again: RunEntry[], home: str
       slow: [...first.slow, ...slow],
       leftovers: [...new Set([...first.leftovers, ...again.filter(({ leftover }) => leftover).map(({ test }) => test.title)])],
       product: product?.apps ?? first.product,
+      slowAnswers: joinedRows([...(first.slowAnswers ?? []), ...slowAnswerRows(again)]),
     },
     first.counts.total,
     first.counts.skipped,

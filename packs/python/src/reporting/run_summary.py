@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from src.reporting.failure_cause import verdicts, vocabulary
+from src.setup.request_capture import ANSWER_TIMEOUT_MS, SLOW_ANSWER_MS
 
 PRODUCT_CHANGED = "Not a bug — the product changed: refresh the plan"
 STAND = "Not a bug — the stand or its data"
@@ -255,6 +256,47 @@ def _completed(data: Data, total: int, skipped: int, home: Path, now: datetime |
     return out
 
 
+def slow_answer_rows(entries: list[Data]) -> list[Data]:
+    """The slow answers of the run's tests, by request, the slowest first (request_capture's SLOW_ANSWER_MS)."""
+    rows: dict[str, Data] = {}
+    for entry in entries:
+        for line in dict.fromkeys(entry.get("slowAnswers") or []):
+            found = re.match(r"^(.+) — ([\d.]+) s$", line.strip())
+            if not found:
+                continue
+            row = rows.setdefault(found.group(1), {"where": found.group(1), "times": 0, "longest": 0})
+            row["times"] += 1
+            row["longest"] = max(row["longest"], _number(found.group(2)))
+    return sorted(rows.values(), key=lambda row: -row["longest"])
+
+
+def _number(text: str) -> float | int:
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def _joined_rows(rows: list[Data]) -> list[Data]:
+    """Rows of two passes as one: a request's times added up, its longest kept."""
+    joined: dict[str, Data] = {}
+    for row in rows:
+        seen = joined.get(row["where"])
+        joined[row["where"]] = {"where": row["where"], "times": seen["times"] + row["times"], "longest": max(seen["longest"], row["longest"])} if seen else dict(row)
+    return sorted(joined.values(), key=lambda row: -row["longest"])
+
+
+def _times_of(row: Data) -> str:
+    return f"{row['times']}×, up to " if row["times"] > 1 else ""
+
+
+def slow_answers_line(rows: list[Data] | None) -> str | None:
+    """One line under the summary: the stand's slow answers — the tests waited them out, the stand's slowness stays in sight."""
+    if not rows:
+        return None
+    shown = [f"{row['where']} ({_times_of(row)}{row['longest']} s)" for row in rows[:5]]
+    more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
+    return f"🐢 Slow answers, over {SLOW_ANSWER_MS // 1000} s (a test waits up to {ANSWER_TIMEOUT_MS // 1000} s): {', '.join(shown)}{more}"
+
+
 def _cut(title: str, limit: int = 70) -> str:
     return f"{title[: limit - 1]}…" if len(title) > limit else title
 
@@ -410,6 +452,9 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
 
     if not need_attention and not waiting:
         lines.append(f"# {head} — ✅ all {counts['passed'] + counts['slow']} passed{slow}{skipped}")
+        slow_line = slow_answers_line(data.get("slowAnswers"))
+        if slow_line:
+            lines.extend(["", slow_line])
         return done()
 
     lines.extend([f"# {head}", ""])
@@ -439,6 +484,9 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         for test in waiting:
             lines.append(f"- {_cut(test['title'])} — {waiting_line(test.get('ticket'))}")
 
+    slow_line = slow_answers_line(data.get("slowAnswers"))
+    if slow_line:
+        lines.extend(["", slow_line])
     lines.append("")
     if data["stalePlans"]:
         lines.append("Plans to refresh: " + ", ".join(data["stalePlans"]))
@@ -455,7 +503,7 @@ def run_summary(entries: list[Data], started_at: str, home: Path, runner: bool, 
         word = _first_pass_word(test, home, runner)
         if word:
             test["secondPass"] = word
-    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps")}
+    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps"), "slowAnswers": slow_answer_rows(entries)}
     return _completed(data, len(entries), len([e for e in entries if e["outcome"] == "skipped"]), home, now)
 
 
@@ -487,7 +535,8 @@ def after_second_pass(first: Data, again: list[Data], home: Path, product: Data 
     tests = [{**t, "outcome": "flaky"} if t.get("secondPass") == PASSED_AGAIN else t for t in words if t not in slow]
     leftovers = list(dict.fromkeys([*first.get("leftovers", []), *(e["title"] for e in again if e.get("leftover"))]))
     looked = (product or {}).get("apps") or first.get("product")
-    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked}
+    slow_answers = _joined_rows([*(first.get("slowAnswers") or []), *slow_answer_rows(again)])
+    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked, "slowAnswers": slow_answers}
     counts = first.get("counts", {})
     return _completed(data, counts.get("total", 0), counts.get("skipped", 0), home, now)
 
