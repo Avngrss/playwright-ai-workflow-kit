@@ -209,14 +209,16 @@ export function printRunnerList(args = []) {
 }
 
 /**
- * Where specs and support code live: the folders of the pack's source, a layer's file suffix, the one smoke file, the
+ * Where specs and support code live: the folders of the pack's source, a layer's file suffix, the template's smoke files
+ * (the stand's, then the accounts' — auth:sign-in runs that one), the
  * kinds of support code split by app, a spec's file, and a file name's feature or journey as its folders spell it.
  */
 export const sourceDirs = ["tests", "src"];
 const specSuffix = (layer) => `.${layer}.spec.ts`;
 export const layout = {
   specSuffix,
-  smokeFile: "sign-in.smoke.spec.ts",
+  smokeFiles: ["stand.smoke.spec.ts", "sign-in.smoke.spec.ts"],
+  signInFile: "sign-in.smoke.spec.ts",
   supportKinds: PER_APP_KINDS,
   isSpec: (file) => SPEC.test(file),
   nameOf: (stem) => stem,

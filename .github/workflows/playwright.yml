@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           shopt -s globstar nullglob
-          # Feature tests only — the template's sign-in smoke is there from the start.
+          # Feature tests only — the template's stand and sign-in smoke are there from the start.
           files=(tests/api/**/*.spec.ts tests/ui/**/*.spec.ts tests/e2e/**/*.spec.ts)
           if (( ${#files[@]} > 0 )); then
             echo "has_tests=true" >> "$GITHUB_OUTPUT"

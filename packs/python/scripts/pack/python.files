@@ -1,6 +1,7 @@
 # The Python pack's files in a test home (scripts/pack/ts.files says how this list is read): its pytest configuration,
 # its support code and plugin under src/, its pack scripts.
 src/
+tests/smoke/stand_smoke_test.py
 tests/smoke/sign_in_smoke_test.py
 conftest.py
 pyproject.toml

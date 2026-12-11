@@ -43,7 +43,7 @@ npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <
   phone, same run (Firefox and WebKit downloaded once when missing: say so).
 
 It runs the gate (`qa:gate`, `tsc` included), can-fail, then **one run** with `--retries=0` (a pass on a retry is
-unstable, not green; the stand's second pass and a failed sign-in smoke's rerun included), stops at the first that
+unstable, not green; the stand's second pass and a failed stand smoke's rerun included), stops at the first that
 fails, its last line saying why; the block is in `test-results/verify.json`, the summary in `reports/test-result.md`
 (§7). Then:
 - gate findings → fixed as they say (`02-guardrails.md` §Quality gate), the command again: no run spent;
@@ -229,7 +229,10 @@ nearby" is where to start looking, never the verdict. Only explaining → stop t
 ### 8.2 Evidence and verdict
 
 The command, the error excerpt (no secrets), the spec path — by default the failures in `reports/run-summary.md`;
-missing → ask once. A verdict says where to look first, never what it is (its causes and first look: `code.md`
+missing → ask once. **Read its trace before any change**: `npm run trace:read -- test-results/<its folder>` — its
+steps, the page's requests and console errors on one clock, up to where it failed. A test that never failed keeps no
+trace: run it repeated with tracing on until it fails once. Name the cause from what the trace shows (the request that
+answered late, the navigation that raced, the element another step covered), never from the error line alone. A verdict says where to look first, never what it is (its causes and first look: `code.md`
 §Failures explain themselves):
 
 | Verdict | Heal |
@@ -241,6 +244,7 @@ missing → ask once. A verdict says where to look first, never what it is (its 
 | The product changed here — its ticket decides: a bug or intended | read the ticket and its comments (`changed.product`): intended → §8.4; not → §8.3 step 2 |
 | No change found where it failed — a bug, or the stand's data or deploy | the step by hand on the stand, in a clean context: as the case expects → the stand's data; as the run saw → §8.3 |
 | Not explained by the run — the agent decides | the step by hand on the stand: the behaviour differs → §8.3; a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
+| The stand runs an older build — redeploy, then rerun | no heal: the change it needs (`changed.standOlder`) is not on the stand yet — redeploy, then rerun |
 | Known bug looks fixed — retest the ticket | run it once more, alone; green twice → closed (`plans.md` §Known bugs) |
 | Known bug — waiting for the fix | nothing |
 | Unstable — passed on a retry or alone | §8.6 |

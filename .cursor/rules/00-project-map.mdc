@@ -24,7 +24,7 @@ features of one area. `qa:gate` (`layout.mjs`) fails any other place, depth or n
 | plan / E2E journey plan | `specs/<app>/<area>/<feature>/<feature>.md` / `specs/e2e/<app>/<area>/<journey>.md` |
 | API / UI spec | `tests/<api\|ui>/<app>/<area>/<feature>/<feature>.<api\|ui>.spec.ts` |
 | E2E spec | `tests/e2e/<app>/<area>/<journey>.e2e.spec.ts`, named after its outcome |
-| smoke | only the template's `tests/smoke/sign-in.smoke.spec.ts` |
+| smoke | only the template's `tests/smoke/stand.smoke.spec.ts` and `tests/smoke/sign-in.smoke.spec.ts` |
 | Page Objects / components | `src/pages/<app>/*.page.ts` / `src/components/<app>/*.component.ts` (a design system several apps share: `src/components/<library>/`) |
 | API clients | `src/api/clients/<app>/<area>.client.ts` |
 | data | `src/data/builders/<app>/*.builder.ts`, `src/data/generators\|datasets/<app\|shared>/*.generator\|dataset.ts`, `src/data/sweeps.ts` |
@@ -69,8 +69,9 @@ skill names the script its step needs. After an edit of `agents/` (a rule, skill
 
 ## Playwright projects and CI
 
-`playwright.config.ts` builds them per app from the map: `smoke:<app>` (sign-in smoke; the app's other
-projects wait for it, so a dead stand stops only that app), `api:<app>`, `ui:<app>` (desktop Chrome
+`playwright.config.ts` builds them per app from the map: `smoke:<app>` (the stand smoke, no account; the app's other
+projects wait for it, so a dead stand stops only that app), `sign-in:<app>` (the account checks, after it; nothing
+waits for them), `api:<app>`, `ui:<app>` (desktop Chrome
 1280×720), `e2e:<app>`, and for tagged UI tests only `firefox:<app>`, `webkit:<app>` (`@cross-browser`),
 `mobile:<app>` (Pixel 5, `@responsive`); no `:<app>` before the first app. Any other project is a config
 change the user approves. CI (`.github/workflows/playwright.yml` or `ci/gitlab/gitlab-ci.yml`) reads URLs and

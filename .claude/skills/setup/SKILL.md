@@ -71,7 +71,7 @@ Nothing said → a map with no app of its own yet → §2; otherwise ask which o
    and language** — the page's `<html lang>` and the user's words give `locale:` / `timezone:` lines in the same
    block when the app clearly serves one region (`lang="de"`, "our users are in Berlin"); otherwise nothing is
    written and the defaults hold (UTC, en-US) — never a question.
-8. **First smoke** — `npx playwright test --project=smoke:<app>` green (§3.7), then `npm run qa:gate`.
+8. **First smoke** — `npx playwright test --project=sign-in:<app>` green (the stand smoke runs first, §3.7), then `npm run qa:gate`.
 9. **Report** — the §3.4 shape; **Done** also says: App `<app>` — its tests go to `tests/<layer>/<app>/` (another
    name? say it now) · signs in like `<other app>` — the same test account | its own (`<APP>_LOGIN`) · from the
    second app on, `npm run test:app -- <app>` runs only this app (`npx playwright test --project="*:<app>"`),
@@ -218,7 +218,7 @@ test account.
 | 8 | none fits | `custom` (§3.6) | — | — |
 
 **The one trial (row 2)** — after "ready", write the block with the app's client id and run once: `npx playwright
-test --project=smoke:<app> --no-deps -g "data requests"`. Passed → keep it. `unauthorized_client` /
+test --project=sign-in:<app> --no-deps -g "data requests"`. Passed → keep it. `unauthorized_client` /
 `unsupported_grant_type` → this client may not sign in this way; nothing is paused — go to rows 3–5; never guess
 another client id. `invalid_grant` → wrong login or password; the account pauses as in §3.7.
 
@@ -241,14 +241,16 @@ for a project's own login; the report says plainly it is project code for the us
 
 1. `npm run auth:check` — ✓ for the account (every role, when there are roles).
 2. The sign-in smoke is the template's `tests/smoke/sign-in.smoke.spec.ts` — skipped until the block exists, **never
-   edited or replaced**. Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
+   edited or replaced**. It stops nothing (its own project, `sign-in:<app>`): "is the stand alive?" is the template's
+   `tests/smoke/stand.smoke.spec.ts` (the map's `alive:` lines, no account), which the app's tests wait for — write an
+   `alive:` line when the address alone is no sign of the real app (a proxy's page, a health address). Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
    sign-in page on the same host — e.g. `url starts with ${UI_BASE_URL}/app`, or a `text "…"` only the app shows)
    and `session check:` (a cheap "who am I" API request found in the signed-in app's requests and confirmed in the
    contract). It checks the first account only, on purpose.
-3. Run it, this app only: `npx playwright test --project=smoke:<app>`. No API base yet → the UI test first (`-g "web
-   app"`), then §3.3 step 3, then the whole file. With roles, `npm run auth:sign-in -- <app> all` signs each one in
-   the same way. A public app (`ui: none` + `api: none`) has one test, "The web app opens": its address answers and
-   its page shows. **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's
+3. Run it, this app only: `npx playwright test --project=sign-in:<app>` (the stand smoke runs first). No API base yet → the
+   UI test first (`-g "web app"`), then §3.3 step 3, then the whole file. With roles, `npm run auth:sign-in -- <app> all`
+   signs each one in the same way. A public app (`ui: none` + `api: none`) has no account checks: its smoke is the
+   stand smoke alone (`npx playwright test --project=smoke:<app>`). **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's
    rows are wrong.
 
 A failure is reported, not retried — the code never repeats a refused sign-in with the same login and password.
@@ -286,7 +288,7 @@ Another app is added to a map that has a block (§2 sends you here after its row
    by looks — one company's sign-in pages look alike yet keep separate accounts and lockout counters; the same domain
    suffix with another host is another service.
 2. **The same sign-in** → nothing is asked; the new block says `sign-in like: <app>` and writes only what differs
-   (§4). One trial with the borrowed account: `npx playwright test --project=smoke:<app> -g "web app"`.
+   (§4). One trial with the borrowed account: `npx playwright test --project=sign-in:<app> -g "web app"`.
    - Passed → §3.3 step 3 (its API and Swagger), then the whole smoke (§3.7).
    - Refused (the page says the account has no access, or `invalid_grant` / 403) → nothing more is tried. The block
      gets its own account lines (`login: ${BETA_LOGIN}`, `password: ${BETA_PASSWORD}`; with `api: token` also the
@@ -311,7 +313,8 @@ Another account a case needs (a role, a user without some right) — only on the
    `password <role>: ${<APP>_<ROLE>_PASSWORD}` — nothing of the first account renamed.
 3. The user fills them (an account signed in with by hand) and replies ready (values sent in chat: §1); then `npm run
    auth:check -- <app>:<role>` and `npm run auth:sign-in -- <app> <role>` (the account really signs in; the smoke
-   checks only the first one). Tests use `test.use({ role: "<role>" })`.
+   checks only the first one). A role whose `.env` values a machine lacks is skipped there, named in the run's
+   summary (🔑), never red; on CI it fails. Tests use `test.use({ role: "<role>" })`.
 
 **Done** — the map holds the block, the API row and its Docs; `.env.example` lists the names, GitHub's workflow too
 (`env:prepare` adds them; the summary passes on its line on what to create). One closing line:
@@ -376,7 +379,7 @@ section is filled when it becomes known, never in advance:
 | Apps and services | one row per web app / API: `Platform` (the app's slug), Name, Kind, Env URL name, Docs (Swagger/OpenAPI), Notes | §2; the API row's Docs when the contract is found (§3.3); never an API URL derived from a UI URL |
 | Auth | one ```auth block per app (§4) | sign-in set up (§3); after a change `npm run auth:check` |
 | External systems | `App · System · What the app takes from it · The tests' access · Facts given by the engineer` | a plan first meets a fact another system owns (the plan skill); access `none`, `read-only — <ENV name>` or `through the app only` |
-| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7) (format: `src/setup/app-wide.ts`) |
+| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>`, `alive: page <path> [text "<text>"]` / `alive: GET <path> [→ <status>]` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7); `alive:` when the app's address alone is no sign of the real app (a proxy's page, a health address) — the stand smoke checks it with no account (format: `src/setup/app-wide.ts`) |
 | Test cases (TMS) | `- tms: <name>`, `- case link <app>: <one case URL with {id}, and {folder} when the TMS needs it>`, `- id format:` | the first case link of that app is pasted (ids → `{id}`, folders → `{folder}`); never guessed, never another app's |
 | Tracker queue | `- query:` in the tracker's own query language | only the user's own open tickets; empty disables it |
 | Allowed tags | the tag registry: tag, kind, apply when | before any spec uses the tag (`specs.md` §Tags and annotations) |
@@ -390,7 +393,7 @@ section is filled when it becomes known, never in advance:
 Turning a project back into the reusable kit — asked in words, no command of its own. Inventory and classify
 every file — **keep** (rules, skills, commands, reusable docs, package and config files such as
 `playwright.config.ts`, `tsconfig.json`, `.gitignore` and a generic `.env.example`, generic scripts and workflow
-templates, the shared sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, plans,
+templates, the shared stand and sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, plans,
 `src/<kind>/<app>/` folders, the product's map rows and blocks, known-bug rows, `src/**` code bound to the
 product even in a generic folder, sample tests not marked as templates, visual snapshot folders, product-only
 docs and URLs, committed credentials or sessions, app-specific CI) · **generated** (`state/`, `reports/allure/**`, `reports/run-summary.*`,

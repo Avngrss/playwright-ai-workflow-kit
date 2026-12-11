@@ -19,6 +19,7 @@ import { defaultPlatform } from "./platforms";
  *   test id: <attribute>                                   e.g. test id: data-test (none: data-testid)
  *   timezone: <IANA zone>                                  e.g. timezone: Europe/Berlin (none: UTC)
  *   locale: <BCP 47 tag>                                   e.g. locale: de-DE (none: en-US)
+ *   alive: page <path> [text "<text>"] · GET <path> [→ <status>]   what "the stand is alive" means (src/setup/stand-alive.ts)
  */
 
 interface Dismiss {

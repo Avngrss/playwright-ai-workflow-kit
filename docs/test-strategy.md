@@ -109,7 +109,8 @@ specs/project-map.md                                apps, URL env names, auth, r
 specs/<platform>/<area>/<feature>/<feature>.md      the feature's plan: cases, what is not automated and why
 tests/<api|ui>/<platform>/<area>/<feature>/         the feature's tests
 tests/e2e/<platform>/<area>/                        journeys of an area
-tests/smoke/sign-in.smoke.spec.ts                   smoke's sign-in check (the template's); a feature's smoke test is tagged @smoke in its own folder
+tests/smoke/stand.smoke.spec.ts                     smoke's stand check (the template's; the map's alive: lines, no account)
+tests/smoke/sign-in.smoke.spec.ts                   smoke's account checks (the template's); a feature's smoke test is tagged @smoke in its own folder
 src/                                           support code — clients, Page Objects, data, fixtures, reporting
 src/data/sweeps.ts                             the marker sweep: what no undo journal knows
 src/data/datasets/<app>/<feature>.baseline.ts  a baseline period: a closed period's figures signed off by a person — the exact check of stand figures
@@ -124,7 +125,7 @@ File names above are TypeScript's; Python keeps the folders and changes the name
 
 | | TypeScript | Python |
 |---|---|---|
-| a spec | `<feature>.<api\|ui>.spec.ts`, `<journey>.e2e.spec.ts`, `sign-in.smoke.spec.ts` | `<feature>_<api\|ui>_test.py`, `<journey>_e2e_test.py`, `sign_in_smoke_test.py` |
+| a spec | `<feature>.<api\|ui>.spec.ts`, `<journey>.e2e.spec.ts`, `stand.smoke.spec.ts`, `sign-in.smoke.spec.ts` | `<feature>_<api\|ui>_test.py`, `<journey>_e2e_test.py`, `stand_smoke_test.py`, `sign_in_smoke_test.py` |
 | support code | `src/<kind>/<app>/<name>.<kind>.ts` | `src/<kind>/<app_snake>/<name>_<kind>.py` |
 | configuration | `playwright.config.ts`, `tsconfig.json` | `conftest.py`, `pyproject.toml` (pytest, pyright) |
 

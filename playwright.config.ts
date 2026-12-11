@@ -19,13 +19,13 @@ type Projects = NonNullable<PlaywrightTestConfig<Options>["projects"]>;
 const SEP = "[\\\\/]";
 
 /**
- * One set of projects per app of specs/project-map.md §Apps and services — `smoke:<app>`,
+ * One set of projects per app of specs/project-map.md §Apps and services — `smoke:<app>`, `sign-in:<app>`,
  * `api:<app>`, `ui:<app>`, `e2e:<app>` from the first app on, so a second app adds projects and
  * renames none. Each takes only its app's folders (tests/<layer>/<app>/…), opens and signs in to its
  * own app (its addresses and ```auth block), and waits only for its own smoke — a dead stand of one
- * app stops only that app's tests. The sign-in smoke runs once per app. Run one app:
+ * app stops only that app's tests. The smoke and the account checks run once per app. Run one app:
  * --project="*:<app>"; one layer of every app: --project="ui*". The app is each test's `platform`
- * option and its report label and tag. Before the first app is set up: plain smoke, api, ui, e2e.
+ * option and its report label and tag. Before the first app is set up: plain smoke, sign-in, api, ui, e2e.
  */
 function projectsOf(app: Platform, all: Platform[]): Projects {
   const perApp = isRegistered();
@@ -38,18 +38,31 @@ function projectsOf(app: Platform, all: Platform[]): Projects {
   const browser = { ...devices["Desktop Chrome"], ...web };
   const common = { metadata: { platform: app.slug }, dependencies: [name("smoke")] };
   return [
-    // Smoke: "is the stand alive?" — the template's sign-in check, the first account only, seconds.
-    // The app's other projects depend on it, so a dead stand stops the run instead of failing
-    // hundreds of tests. Each feature joins `npm run test:smoke` with one test of its own tagged @smoke
+    // Smoke: "is the stand alive?" — the template's stand check (the map's `alive:` lines), no account, seconds.
+    // The app's other projects depend on it, so a dead stand stops the run instead of failing hundreds of tests.
+    // It needs no credentials: a machine without them, an app without a login or with its own one is checked the
+    // same way. Each feature joins `npm run test:smoke` with one test of its own tagged @smoke
     // (specs/project-map.md §Smoke) — it runs in its layer and never stops the others. Run only
     // regression with --no-deps when the stand is known to be up.
     {
       name: name("smoke"),
       testDir: "./tests/smoke",
-      testMatch: /sign-in\.smoke\.spec\.ts$/,
-      // The sign-in smoke declares every app's checks, each tagged with its app; this app runs its own.
+      testMatch: /stand\.smoke\.spec\.ts$/,
+      // The smoke files declare every app's checks, each tagged with its app; this app runs its own.
       grepInvert: others.length ? new RegExp(`@(${others.join("|")})(\\s|$)`) : undefined,
       retries: 0,
+      metadata: common.metadata,
+      use: browser,
+    },
+    // Accounts: each role's sign-in (the first account; `npm run auth:sign-in` the others). Nothing waits for it —
+    // a refused sign-in fails only its role's tests, and a role without credentials on this machine is skipped.
+    {
+      name: name("sign-in"),
+      testDir: "./tests/smoke",
+      testMatch: /sign-in\.smoke\.spec\.ts$/,
+      grepInvert: others.length ? new RegExp(`@(${others.join("|")})(\\s|$)`) : undefined,
+      retries: 0,
+      dependencies: [name("smoke")],
       metadata: common.metadata,
       use: browser,
     },

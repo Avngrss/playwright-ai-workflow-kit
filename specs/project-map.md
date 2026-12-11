@@ -85,6 +85,13 @@ the working tree. One line per repo, the web app first, then its API and service
 `npm run test:regression` read them for what was merged since the last green run; without them, or with the repo not
 on this machine, nothing is looked at and the agent decides.
 
+`alive:` — what "the stand is alive" means for the app, checked with no account before its tests (the template's
+stand smoke, §Smoke): `alive: page <path>` (it opens — no 5xx, no network error — and shows something; `text "<text>"`
+after it: shows that text) or `alive: GET <path>` (the API answers with no credentials; `→ <status>` after it: with
+that status, e.g. `alive: GET /health → 200`). Several lines = all of them; none = the web app's address opens
+(`page /`), or the API's for an app with no web UI. Write one when the address alone is no sign of the real app (a
+proxy's page, a health address).
+
 ```app-wide
 # dismiss: dialog "<text in the dialog>" by "<button>"
 # dismiss: "<text the banner shows>" by "<button>"
@@ -95,6 +102,8 @@ on this machine, nothing is looked at and the agent decides.
 # locale: de-DE
 # product source: ../web-shop src
 # product source: ../shop-api . origin/main
+# alive: page / text "<a sign of the real app>"
+# alive: GET /api/health → 200
 ```
 
 ## Stand quirks
@@ -109,9 +118,10 @@ read by every plan into its `Data:` or a step (`plans.md` §Read the map first).
 
 Built by the kit's runner settings from §Apps and services — nothing to write here:
 
-- per app, from the first app on: `smoke:<app>` (runs first; the app's others depend on it),
-  `api:<app>`, `ui:<app>`, `e2e:<app>`, each taking only `tests/<layer>/<app>/` and waiting only for
-  its own smoke (before the first app is set up: plain `smoke`, `api`, `ui`, `e2e`)
+- per app, from the first app on: `smoke:<app>` (the stand check, runs first; the app's others depend on it),
+  `sign-in:<app>` (the account checks, after it; nothing depends on them), `api:<app>`, `ui:<app>`, `e2e:<app>`,
+  each taking only `tests/<layer>/<app>/` and waiting only for its own smoke (before the first app is set up:
+  plain `smoke`, `sign-in`, `api`, `ui`, `e2e`)
 - one app: `npm run test:app -- <app>` (every layer) or `npm run test:app -- <app> ui` (one layer); one
   layer of every app: `npm run test:ui` (`test:api`, `test:e2e`, `test:smoke`); everything: `npm test`
 
@@ -119,11 +129,16 @@ Built by the kit's runner settings from §Apps and services — nothing to write
 
 "Is the stand alive, and does each feature work at all?" — two parts, never stretched by roles:
 
-- **Sign-in** — the template's sign-in smoke in `tests/smoke/` (never edited; skipped until
-  login is set up), per app: the first account signs in to the web app, the API accepts its
-  session, a signed-out visitor is sent to sign in (an app open to visitors: on its `members only:`
-  page). A public app (`ui: none` + `api: none`): one test, "The web app opens". Every other test of
-  the app waits for it. A further role's account: `npm run auth:sign-in -- <app> <role|all>`.
+- **Stand** — the template's stand smoke in `tests/smoke/` (never edited), per app: the app's `alive:` lines
+  (§App-wide behaviour), with no account — a public app, an app with its own login and a machine with no
+  credentials are checked the same way. Every other test of the app waits for it: a dead stand stops the run
+  with one cause.
+- **Accounts** — the template's sign-in smoke in `tests/smoke/` (never edited; skipped until login is set up;
+  nothing for an app that signs in nowhere), per app: the first account signs in to the web app, the API accepts
+  its session, a signed-out visitor is sent to sign in (an app open to visitors: on its `members only:` page).
+  Nothing waits for it. A role whose credentials this machine's `.env` lacks is not run — its tests are skipped,
+  and the run's summary names the account and the `.env` names to fill (on CI, and under `npm run auth:sign-in`,
+  they fail). A further role's account: `npm run auth:sign-in -- <app> <role|all>`.
 - **Features** — at most one test per feature, under the app's first account (a public app: signed
   out), tagged `@smoke` besides `@regression` (`plans.md` §Smoke). They run with `npm run test:smoke`
   and in the regression, in their own layer — a red one never stops the other tests. The list:

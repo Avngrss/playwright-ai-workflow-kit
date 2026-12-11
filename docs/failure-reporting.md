@@ -29,9 +29,10 @@ Product since the last green run (2026-10-20): SHOP-12 cart · SHOP-15 wishlist 
 ```
 
 The header names the run, its apps (with the product's ref when test:regression looked at it) and its
-minutes; then one count line and, for a regression run, the product's merges since the last green run.
-**❗ Needs attention**: one row per test, most urgent first (the verdicts' order below); tests that miss
-the same locator are one row; a test that passed only on a retry or alone is listed, but no "heal" for it.
+minutes; then one count line and, for a regression run, the product's merges since the last green run. A role
+with no credentials in this machine's `.env` is one 🔑 line: the names to fill and how many tests it left unrun
+(skipped, never red). **❗ Needs attention**: one row per test, most urgent first (the verdicts' order below); tests that miss
+the same locator are one row, and three or more of one app stopped at sign-in are one row; a test that passed only on a retry or alone is listed, but no "heal" for it.
 "Merged nearby" (the plan's latest tickets first, then merges touching the test's area) is where to start
 looking, never the verdict — and none is named beside a failure the stand's data, a sign-in or a setting
 explains. **⏸ Waiting on people**: one line per known bug — a filed ticket, a bug not filed or a question, with its age. All green, or the stand down → one line.
@@ -47,7 +48,7 @@ second try can tell apart once more at the end — the stand's (`stand unavailab
 checks' (`element not found`, `check / answer / request did not match`), the first 20 of them — one at a
 time, without a retry, in the project each failed in. Passed now → not red: the stand was slow, or
 **unstable — passed alone** (and it leaves `npm run test:failed`'s list); failed again → red, **failed
-twice**. The sign-in smoke never runs again (a dead stand stops the run); `setting missing`, `stand data`,
+twice**. The smoke never runs again (a dead stand stops the run); `setting missing`, `stand data`,
 `sign-in or access`, `server error`, `cleanup`, `test code` and a changed contract or text are never rerun;
 a run without npm gets none. Its traces and HTML report go to `test-results/second-pass/` and
 `playwright-report/second-pass/`.
@@ -63,6 +64,7 @@ source a check reads "Not explained by the run".
 | Verdict | Causes |
 |---|---|
 | **Known bug looks fixed — retest the ticket** | `known bug looks fixed`: a test listed in `specs/known-bugs.md` passed |
+| **The stand runs an older build — redeploy, then rerun** | a check, a wait or a product finding — and the change that explains it (the test's ticket, or the product commit found where it failed) was merged after the build the stand serves (the summary's "Stand built … — not on it" line) |
 | **The test changed since it last passed — check the test first** | a check, a wait or a product finding — and the test, its plan or an import changed since the last green run (committed or on this machine) |
 | **The product changed here — its ticket decides: a bug or intended** | a check or a wait — and a product commit touched what it names (the Allure result links its ticket) |
 | **No change found where it failed — a bug, or the stand's data or deploy** | a check whose texts, test ids or paths no commit touched since the last green run |
@@ -105,8 +107,8 @@ Playwright HTML report (`playwright-report/`).
 
 - **Green** passed. **Red** failed, whatever broke; Allure's yellow "broken" is not used. **Grey**
   means a known bug still failing at its step (Allure calls it "Skipped").
-- **Retries:** a failed test is retried once locally and twice on CI. The sign-in smoke is never
-  retried. A test that passes on the retry stays green but is marked **unstable**, and is listed in
+- **Retries:** a failed test is retried once locally and twice on CI. The smoke (the stand's and the
+  accounts') is never retried. A test that passes on the retry stays green but is marked **unstable**, and is listed in
   the summary's table and in the Categories tab under "Unstable — passed on a retry". `npm run verify` runs
   once with `--retries=0`, so a new or healed test must pass without a retry. Before that run, a check
   spoiled on purpose that fails at another line stops verify ("red elsewhere"), and its block says "the

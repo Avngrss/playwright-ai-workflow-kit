@@ -222,8 +222,9 @@ def auth_config(platform: str | None = None) -> AuthConfig:
 
 
 def sign_in_roles(platform: str, roles: list[str]) -> list[str]:
-    """The accounts the sign-in smoke checks: the first only ("is the stand alive?"), unless `npm run auth:sign-in --
-    <app> <role|all>` asks for others (AQA_SIGN_IN=<app>:<role|all>)."""
+    """The accounts the sign-in smoke checks (its own project, sign-in:<app> — nothing waits for it; "is the stand
+    alive?" is the stand smoke's): the first only, unless `npm run auth:sign-in -- <app> <role|all>` asks for others
+    (AQA_SIGN_IN=<app>:<role|all>)."""
     app, _, asked = os.environ.get("AQA_SIGN_IN", "").partition(":")
     if app != platform or not asked:
         return roles[:1]
@@ -305,3 +306,15 @@ def resolve_all(templates: list[str], account: Account | None = None) -> list[st
 
 def resolve(template: str, account: Account | None = None) -> str:
     return resolve_all([template], account)[0]
+
+
+def missing_credentials(account: Account) -> list[str]:
+    """The `.env` names an account signs in with — its login, password and key, and the token request's and sign-in
+    request's fields — that this machine's .env leaves empty. Addresses are not among them: a missing address is the
+    stand smoke's to name."""
+    config = auth_config(account.platform)
+    lines = [config.ui.login, config.ui.password, config.api.key or "", *(value for _, value in [*config.api.token_fields, *config.api.login_body])]
+    templates = [for_account(line, account) for line in lines if line]
+    values = env()
+    names = dict.fromkeys(name for template in templates for name in env_names(template, account.role))
+    return [name for name in names if not values.get(name, "").strip()]

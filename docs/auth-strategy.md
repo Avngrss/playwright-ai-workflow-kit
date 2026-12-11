@@ -28,8 +28,8 @@ session check: ${API_BASE_URL}/me
 
 - The block holds `.env` **names** (`${NAME}`), never values. You type the values into `.env`.
 - With no block, sign-in is not set up yet, and the sign-in smoke is skipped.
-- `ui: none` together with `api: none` means a public app; the tests run signed out. Its smoke is one test,
-  "The web app opens": the app's address answers and its page shows (no sign-in test is listed). Any
+- `ui: none` together with `api: none` means a public app; the tests run signed out. It has no account checks: its
+  smoke is the stand smoke alone (the map's `alive:` lines, or its address opening). Any
   set-up app lists only the checks its block has: no web sign-in (`ui: none`) → no web or signed-out test,
   no API sign-in (`api: none`) → no API test.
 - An app open to visitors that also has accounts (a shop, a portal) names a page only a signed-in user may
@@ -127,13 +127,16 @@ npm run auth:check                         # which login entries in .env are emp
 npm run auth:check -- shop:member          # one role of one app (also: -- shop, -- member)
 npm run auth:sign-in -- shop               # sign the first account in (what the smoke checks)
 npm run auth:sign-in -- shop member        # one role; "all" for every role of the app
-npm run test:app -- shop smoke             # the app's smoke: the sign-in check, then its @smoke tests
+npm run test:app -- shop smoke             # the app's smoke: the stand check, the account checks, its @smoke tests
 npm run stand:find -- shop --in "GET /api/stores/{tenant}/orders" --where "status=Paid"
                                            # every account × tenant searched for stand data — read-only
 ```
 
 The sign-in smoke checks the first account only: the web app, the API session, and a signed-out
-redirect. Further roles are checked with `auth:sign-in`.
+redirect. Further roles are checked with `auth:sign-in`. It runs in its own project (`sign-in:<app>`) after the
+stand smoke, and nothing waits for it: a refused sign-in fails only its role's tests. A role with no credentials in
+this machine's `.env` is skipped, not red — the run's summary names it in one 🔑 line with the names to fill; on CI
+and under `auth:sign-in` it fails. "Is the stand alive?" is the stand smoke's, with no account.
 
 ## Several apps
 

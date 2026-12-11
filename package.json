@@ -50,6 +50,7 @@
     "product:changes": "node scripts/agent/product-changes.mjs",
     "known-bugs": "node scripts/agent/known-bugs.mjs",
     "blocked": "node scripts/agent/blocked.mjs",
+    "trace:read": "node scripts/agent/trace-read.mjs",
     "spec:draft": "node scripts/agent/spec-draft.mjs",
     "stand:find": "node scripts/agent/stand-find.mjs",
     "probe": "node scripts/agent/page-probe.mjs",

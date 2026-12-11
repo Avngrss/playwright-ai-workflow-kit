@@ -1,5 +1,7 @@
+import type { TestInfo } from "@playwright/test";
 import { expect, test as base } from "./api.fixture";
-import { authConfig, requireRole } from "../setup/auth/auth-config";
+import { NO_CREDENTIALS } from "../reporting/run-summary";
+import { authConfig, missingCredentials, requireRole, who, type Account } from "../setup/auth/auth-config";
 import { apiHeaders, browserSession, ownSession } from "../setup/auth/auth";
 
 /**
@@ -14,6 +16,20 @@ export type Session = "shared" | "own" | "signed-out";
 
 /** The role a test runs as: its own, else the app's default — "none" for a public app; before login is set up, none to fall back on. */
 const askedRole = (role: string, platform: string): string => role || (authConfig(platform).configured ? authConfig(platform).defaultRole : "");
+
+/**
+ * The account a test runs as — a role asked for before login is set up, or not listed, fails here, never signed out
+ * silently. Credentials differ from machine to machine: a role this .env has none for is skipped with the names to
+ * fill, never a sign-in that fails every test of it. Failed with the names instead: on CI (the secrets are the job's)
+ * and when `npm run auth:sign-in` asked for the account (AQA_SIGN_IN).
+ */
+function accountOf(platform: string, role: string, testInfo: TestInfo): Account {
+  const account = requireRole({ platform, role });
+  const skips = !process.env.CI && !process.env.AQA_SIGN_IN;
+  const missing = skips ? missingCredentials(account) : [];
+  if (missing.length) testInfo.skip(true, `${NO_CREDENTIALS} ${who(account)} needs ${missing.join(", ")} in .env (npm run auth:check)`);
+  return account;
+}
 
 /**
  * Who a test is signed in as. `role` is an option: every test runs as its app's default role
@@ -33,8 +49,7 @@ export const test = base.extend<{ role: string; session: Session; authHeaders: R
       // It is resolved before the test's trace starts, so the password typed here is never in a trace.
       const asked = askedRole(role, platform);
       if (asked === "none" || session === "signed-out" || /[\\/]tests[\\/]api[\\/]/.test(testInfo.file)) return use(undefined);
-      // a role asked for before login is set up, or not listed, fails here — never signed out silently
-      const account = requireRole({ platform, role: asked });
+      const account = accountOf(platform, asked, testInfo);
       // No UI login (an API-only app, ui: none) → the browser simply has no session.
       if (authConfig(platform).ui.mode === "none") return use(undefined);
       await use(session === "own" ? await ownSession(browser, account) : await browserSession(browser, account));
@@ -42,10 +57,10 @@ export const test = base.extend<{ role: string; session: Session; authHeaders: R
     { scope: "test", timeout: 90_000 },
   ],
   authHeaders: [
-    async ({ role, platform, browser }, use) => {
+    async ({ role, platform, browser }, use, testInfo) => {
       const asked = askedRole(role, platform);
       if (asked === "none") return use({});
-      await use(await apiHeaders(async () => browser, requireRole({ platform, role: asked })));
+      await use(await apiHeaders(async () => browser, accountOf(platform, asked, testInfo)));
     },
     { scope: "test", timeout: 90_000 },
   ],

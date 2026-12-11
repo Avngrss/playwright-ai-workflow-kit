@@ -1,8 +1,9 @@
 {
   "version": 1,
-  "about": "Core's failure vocabulary: every cause a pack may give a failure, the words the report and the run summary use (label), and its default verdict. Verdicts in the order the report lists them — who acts first. Each pack maps its own error text to these causes. moved: what moved under a red test since its app's last green run (scripts/report/what-moved.mjs) overrides the default verdict — check: the test changed, the product changed where it failed, or (needles searched) no change found; wait: only a change of the test or the product; product: only a change of the test (scripts/pack/contracts.md §Verdicts). secondPass: a failure a second try can tell apart, run again at the end alone (scripts/run-tests.mjs), at most secondPassMax tests. notTheCheck: never the check itself — verify reads a spoil failing so as red elsewhere (scripts/agent/spoil-reading.mjs).",
+  "about": "Core's failure vocabulary: every cause a pack may give a failure, the words the report and the run summary use (label), and its default verdict. Verdicts in the order the report lists them — who acts first. Each pack maps its own error text to these causes. moved: what moved under a red test since its app's last green run (scripts/report/what-moved.mjs) overrides the default verdict — first the stand (standOlder: the change that explains it is not on the stand's build — any moved kind), then check: the test changed, the product changed where it failed, or (needles searched) no change found; wait: only a change of the test or the product; product: only a change of the test (scripts/pack/contracts.md §Verdicts). secondPass: a failure a second try can tell apart, run again at the end alone (scripts/run-tests.mjs), at most secondPassMax tests. notTheCheck: never the check itself — verify reads a spoil failing so as red elsewhere (scripts/agent/spoil-reading.mjs).",
   "verdicts": [
     "Known bug looks fixed — retest the ticket",
+    "The stand runs an older build — redeploy, then rerun",
     "The test changed since it last passed — check the test first",
     "The product changed here — its ticket decides: a bug or intended",
     "No change found where it failed — a bug, or the stand's data or deploy",
@@ -12,7 +13,7 @@
     "Not a bug — the test needs fixing",
     "Known bug — waiting for the fix"
   ],
-  "movedVerdicts": { "test": "The test changed since it last passed — check the test first", "product": "The product changed here — its ticket decides: a bug or intended", "nothingFound": "No change found where it failed — a bug, or the stand's data or deploy" },
+  "movedVerdicts": { "standOlder": "The stand runs an older build — redeploy, then rerun", "test": "The test changed since it last passed — check the test first", "product": "The product changed here — its ticket decides: a bug or intended", "nothingFound": "No change found where it failed — a bug, or the stand's data or deploy" },
   "secondPassMax": 20,
   "causes": [
     { "id": "setting-missing", "label": "setting missing", "verdict": "Not a bug — the stand or its data", "notTheCheck": true },

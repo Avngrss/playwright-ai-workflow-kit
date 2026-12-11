@@ -11,7 +11,7 @@
  *   npm run auth:check -- crm                     every role of one app
  *
  * Sign in: signs an app's accounts in and checks them — the sign-in smoke for the accounts it leaves
- * out (it checks the first account only: "is the stand alive?"). Each role's session lands in state/,
+ * out (it checks the first account only; "is the stand alive?" is the stand smoke's, with no account). Each role's session lands in state/,
  * so a role can be explored with (the MCP browser started with --storage-state) without its password typed anywhere. A
  * refused password is never tried again as it is (src/setup/auth/state.ts) — fix it in .env.
  *
@@ -23,6 +23,7 @@ import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { keepLastResults } from "./report/last-results.mjs";
 import { loadPack } from "./pack/index.mjs";
 import { appsOfMap } from "./run-tests.mjs";
@@ -31,6 +32,20 @@ dotenv.config({ quiet: true });
 
 // A further account's own line (`login member:`, `password member:`, `key member:`) — as auth-config.ts reads it.
 const ROLE_LINE = /^(login|password|key) (?!(?:url|body|format|header|prefix)\s*:)([a-z0-9-]+)\s*:/;
+
+/**
+ * What state/ keeps of an account's sign-in (src/setup/auth/state.ts and the Python pack's state.py, the same names): a
+ * refusal (never tried again with the same login and password) and a saved session — a ✓ of the .env alone does not
+ * say the next run signs in.
+ */
+export function signInState(root, platform, role, now = Date.now()) {
+  const dir = path.join(root, "state");
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.startsWith(`${platform}.${role}.`)) : [];
+  const refused = files.find((name) => name.endsWith(".failed.json"));
+  const saved = files.filter((name) => /\.(session|api)\.json$/.test(name)).map((name) => fs.statSync(path.join(dir, name)).mtimeMs);
+  const minutes = saved.length ? Math.round((now - Math.max(...saved)) / 60_000) : undefined;
+  return { refused: refused && path.join("state", refused), minutes };
+}
 
 /** Whether the .env values the asked roles' login needs are filled — each role on a line of its own. */
 function checkLogin(args) {
@@ -135,7 +150,15 @@ function checkLogin(args) {
       const label = several ? `${block.platform ?? "?"} — ${who}${block.like ? ` (signs in like ${block.like})` : ""}` : who;
       if (missing.length) console.log(`✗ ${label} — fill in .env yourself: ${missing.join(", ")}`);
       for (const problem of problems) console.log(`✗ ${label} — ${problem}`);
-      if (!missing.length && !problems.length) console.log(`✓ ${label}`);
+      if (missing.length || problems.length) continue;
+      // The map's app (a one-app map's block names none): its state files are named after it.
+      const { refused, minutes } = signInState(process.cwd(), block.platform ?? appsOfMap()[0] ?? "default", role);
+      if (refused) {
+        ready = false;
+        console.log(`✗ ${label} — filled in .env, but its sign-in was refused (${refused}): the same login and password are never tried again. Change them in .env (the next run tries once), or — once they work in a browser by hand — delete that file`);
+      } else {
+        console.log(`✓ ${label} — filled in .env; ${minutes === undefined ? "no saved session: the next run signs in" : `a session saved ${minutes} min ago (a run checks it before using it)`}`);
+      }
     }
   }
   // Two apps with sign-in services of their own (no `sign-in like` between them) holding the same login
@@ -170,8 +193,10 @@ function checkLogin(args) {
 }
 
 /**
- * Runs the sign-in smoke for one role, every role or the first account of an app — through the language pack
- * (scripts/pack/contracts.md §Runs): the app's smoke project, the pack's one smoke file.
+ * Runs the account checks (the sign-in smoke, after the stand smoke) for one role, every role or the first account of
+ * an app — through the language pack (scripts/pack/contracts.md §Runs): the app's sign-in project, the pack's sign-in
+ * file. AQA_SIGN_IN is always set: an account asked for by name, or the first, fails on missing credentials instead
+ * of being skipped as an ordinary run skips it.
  */
 async function signIn([app, role, ...options]) {
   const apps = appsOfMap();
@@ -185,15 +210,17 @@ async function signIn([app, role, ...options]) {
   const named = role && !role.startsWith("-");
   const extra = named || !role ? options : [role, ...options];
   const started = Date.now();
-  const smoke = `tests/smoke/${pack.layout.smokeFile}`;
-  const status = pack.runTests({ locations: [smoke], selection: { layers: ["smoke"], apps: [app] }, env: named ? { AQA_SIGN_IN: `${app}:${role}` } : {}, extra });
+  const smoke = `tests/smoke/${pack.layout.signInFile}`;
+  const status = pack.runTests({ locations: [smoke], selection: { layers: ["sign-in"], apps: [app] }, env: { AQA_SIGN_IN: `${app}:${named ? role : ""}` }, extra });
   // The sign-in smoke's results join reports/last-results.json, from the run summary.
   keepLastResults(process.cwd(), { since: started });
   return status;
 }
 
-const [command, ...args] = process.argv.slice(2);
-if (command === "check") process.exit(checkLogin(args) ? 0 : 1);
-if (command === "sign-in") process.exit(await signIn(args));
-console.error("node scripts/auth.mjs check [<role>|<app>:<role>|<app>]... | sign-in <app> [<role>|all]");
-process.exit(1);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "check") process.exit(checkLogin(args) ? 0 : 1);
+  if (command === "sign-in") process.exit(await signIn(args));
+  console.error("node scripts/auth.mjs check [<role>|<app>:<role>|<app>]... | sign-in <app> [<role>|all]");
+  process.exit(1);
+}

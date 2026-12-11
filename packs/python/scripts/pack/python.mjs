@@ -33,7 +33,8 @@ const SPEC = /_test\.py$/;
 const LAYERS = new Set(["api", "ui", "e2e", "smoke"]);
 
 /**
- * Where specs and support code live (scripts/pack/contracts.md §The gate): a layer's file suffix, the one smoke file,
+ * Where specs and support code live (scripts/pack/contracts.md §The gate): a layer's file suffix, the template's smoke
+ * files (the stand's, then the accounts'),
  * a file name's feature or journey in the folders' kebab spelling (`order_history_ui_test.py` → `order-history`), the
  * support kinds split by app. Folders under tests/ keep the kebab app, area and feature; Python names are snake.
  */
@@ -42,7 +43,8 @@ const nameOf = (stem) => stem.replace(/_/g, "-");
 export const sourceDirs = ["tests", "src"];
 export const layout = {
   specSuffix,
-  smokeFile: "sign_in_smoke_test.py",
+  smokeFiles: ["stand_smoke_test.py", "sign_in_smoke_test.py"],
+  signInFile: "sign_in_smoke_test.py",
   supportKinds: PER_APP_KINDS,
   isSpec: (file) => SPEC.test(file),
   nameOf,

@@ -23,7 +23,7 @@
  * 3. Run — the specs and --also (other features' tests, other apps' too) together, once, --retries=0,
  *    through scripts/run-tests.mjs (the stand's second pass included). --with-browsers: the tests tagged
  *    @cross-browser / @responsive also run in Firefox, WebKit and the phone (firefox:, webkit:, mobile:
- *    <app> — Firefox and WebKit installed when missing), in the same one run. A phase whose sign-in smoke
+ *    <app> — Firefox and WebKit installed when missing), in the same one run. A phase whose stand smoke
  *    failed runs once more.
  * 4. Block — the gate, can fail, the run's counts (reports/run-summary.json) and each test's verdict in
  *    each project it ran in (that file's summary and rows), the stand-slow ones, the coverage of the
@@ -334,7 +334,7 @@ function results(since) {
 }
 
 /**
- * One run through the runner (its second pass included); once more when the app's sign-in smoke failed.
+ * One run through the runner (its second pass included); once more when the app's stand smoke failed.
  * `withBrowsers` adds the apps' firefox:, webkit: and mobile: projects (scripts/run-tests.mjs --with-browsers).
  */
 function runTests(apps, paths, withBrowsers = false) {
@@ -363,7 +363,7 @@ function countsLine(counts) {
 }
 
 /**
- * Each test of the run (the sign-in smoke aside) in each project it ran in, with its verdict, from the
+ * Each test of the run (the smoke aside) in each project it ran in, with its verdict, from the
  * summary — passes from its rows (`results[]`).
  */
 function verdicts(run, also) {
@@ -490,7 +490,7 @@ function finish(report, reason, code) {
   }
   if (run) {
     const smoke = run.tests.length - run.listed.length;
-    block.push(`- Run: ${run.counts ? `${run.counts.total} tests: ${countsLine(run.counts)}` : "no summary written"} — reports/run-summary.json${smoke ? ` (the sign-in smoke included: ${smoke})` : ""}${run.smokeAgain ? "; the sign-in smoke failed once, the run went again" : ""}`);
+    block.push(`- Run: ${run.counts ? `${run.counts.total} tests: ${countsLine(run.counts)}` : "no summary written"} — reports/run-summary.json${smoke ? ` (the smoke included: ${smoke})` : ""}${run.smokeAgain ? "; the stand smoke failed once, the run went again" : ""}`);
     block.push(`  \`${run.command}\``);
     for (const { named, changed } of report.widened) block.push(`  - ${named} — whole spec: ${changed.join(", ")} changed`);
     // [app] with several apps, [firefox] / [webkit] / [mobile] for a run in another browser.

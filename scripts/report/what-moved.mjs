@@ -8,6 +8,10 @@
  *     failure names — a text, a test id, an API path (`git log -S`; test files alone never count);
  *   - searched, found nothing: a fact too. Nothing to search (no needle) says nothing about the product.
  *
+ * The stand: a test changed for a ticket, or the product commit found where it failed, that reached the product after
+ * the build the stand serves (product-since.json `apps.<app>.stand`) is not on the stand — `standOlder`: a deploy, then
+ * a rerun, never a heal.
+ *
  * Language-neutral: the pack's reporter takes the needles out of its own error text and calls `whatMoved` (the TS
  * reporter imports this module; the Python plugin runs it as a JSON filter — `node scripts/report/what-moved.mjs`
  * with the request on stdin, the answers on stdout). The sources and the day come from reports/product-since.json
@@ -18,7 +22,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gitSince, NO_PROMPT, ticketKeyPattern } from "../agent/product-since.mjs";
+import { gitSince, NO_PROMPT, ticketKeyPattern, ticketKeysOf } from "../agent/product-since.mjs";
 
 /** At most this many needles are searched per test, each `git log -S` within GIT_TIMEOUT. */
 export const MAX_NEEDLES = 6;
@@ -57,16 +61,16 @@ function productChange(sources, needles, since, keyPattern) {
     for (const needle of needles) {
       let log;
       try {
-        log = git(source.repo, ["log", source.ref, `--since=${gitSince(since)}`, `-S${needle}`, "--format=%x1e%h %ad %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])]);
+        log = git(source.repo, ["log", source.ref, `--since=${gitSince(since)}`, `-S${needle}`, "--format=%x1e%h %ad %cI %s", "--date=short", "--name-only", "--", ...(source.folder ? [source.folder] : [])]);
       } catch {
         continue;
       }
       for (const chunk of log.split("\x1e").filter((part) => part.trim())) {
         const [head, ...names] = chunk.split("\n").map((line) => line.trim());
-        const [, commit, date, subject] = /^(\S+) (\S+) (.*)$/.exec(head) ?? [];
+        const [, commit, date, at, subject] = /^(\S+) (\S+) (\S+) (.*)$/.exec(head) ?? [];
         const files = names.filter(Boolean).filter((file) => !isTestFile(file));
         if (!commit || !files.length) continue;
-        if (!found || date > found.date) found = { ticket: new RegExp(`\\b${keyPattern}\\b`).exec(subject)?.[0] ?? null, commit, subject, date, repo: source.name, files: files.slice(0, 3), needle };
+        if (!found || date > found.date) found = { ticket: new RegExp(`\\b${keyPattern}\\b`).exec(subject)?.[0] ?? null, commit, subject, date, at, repo: source.name, files: files.slice(0, 3), needle };
         break;
       }
     }
@@ -108,20 +112,31 @@ function testChange(home, files, since) {
 }
 
 /**
+ * The change that explains the failure, held to the stand's build: the test's commit names a ticket merged after the
+ * build, or the product commit found where it failed came after it. An uncommitted test change names no ticket.
+ */
+export function olderStand(stand, test, product, keyPattern) {
+  if (!stand?.built || !stand.after?.length) return null;
+  const missing = new Set(stand.after.flatMap(({ keys }) => keys));
+  const named = test?.commit ? ticketKeysOf(test.commit, keyPattern).filter((key) => missing.has(key)) : [];
+  if (named.length) return { built: stand.built, tickets: named, by: "test" };
+  const late = product && stand.repo === product.repo && (Date.parse(product.at ?? product.date) > Date.parse(stand.built) || (product.ticket && missing.has(product.ticket)));
+  if (late) return { built: stand.built, tickets: [product.ticket ?? product.commit], by: "product" };
+  return null;
+}
+
+/**
  * What moved under one red test (see the top of this file). `file`, `plan` and `imports` as the test list gives them
  * (from the test home); `needles` = { texts, testIds, apiPaths }; `sources` [{ name, repo, folder, ref }] and `since`
- * from reports/product-since.json; `from` — the moment git reads from (its `sinceAt`), else `since`. Returns { since,
- * sources: [names], test: {…} | null, product: {…} | null, searched }.
+ * from reports/product-since.json; `from` — the moment git reads from (its `sinceAt`), else `since`; `stand` — the
+ * app's `stand` there. Returns { since, sources: [names], test: {…} | null, product: {…} | null, searched, standOlder? }.
  */
-export function whatMoved({ home, file, plan, imports = [], needles, sources, since, from = since, keyPattern = "[A-Z][A-Z0-9]+-\\d+" }) {
+export function whatMoved({ home, file, plan, imports = [], needles, sources, since, from = since, keyPattern = "[A-Z][A-Z0-9]+-\\d+", stand }) {
   const searched = searchNeedles(needles);
-  return {
-    since,
-    sources: sources.map(({ name }) => name),
-    test: testChange(home, [file, plan, ...imports], from) ?? null,
-    product: (searched.length && productChange(sources, searched, from, keyPattern)) || null,
-    searched: searched.length > 0,
-  };
+  const test = testChange(home, [file, plan, ...imports], from) ?? null;
+  const product = (searched.length && productChange(sources, searched, from, keyPattern)) || null;
+  const standOlder = olderStand(stand, test, product, keyPattern);
+  return { since, sources: sources.map(({ name }) => name), test, product, searched: searched.length > 0, ...(standOlder ? { standOlder } : {}) };
 }
 
 /** reports/product-since.json (or the file AQA_PRODUCT_SINCE names) — undefined when the run did not look. */
@@ -143,7 +158,7 @@ export function whatMovedOfRun(home, tests) {
   const keyPattern = ticketKeyPattern(home);
   return tests.map(({ id, app, ...test }) => {
     const at = looked[app];
-    return { id, moved: at ? whatMoved({ home, ...test, sources: at.sources, since: at.since, from: at.sinceAt ?? at.since, keyPattern }) : null };
+    return { id, moved: at ? whatMoved({ home, ...test, sources: at.sources, since: at.since, from: at.sinceAt ?? at.since, keyPattern, stand: at.stand }) : null };
   });
 }
 

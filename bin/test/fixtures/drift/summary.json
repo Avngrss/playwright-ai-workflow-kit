@@ -523,6 +523,229 @@
    "absent": [
     "2×"
    ]
+  },
+  {
+   "name": "the stand runs an older build: its line under the product line, the test read as a redeploy",
+   "product": {
+    "version": 1,
+    "apps": {
+     "shop": {
+      "since": "2026-11-28",
+      "sinceGreen": true,
+      "sources": [
+       {
+        "name": "web-shop",
+        "repo": "/repos/web-shop",
+        "folder": null,
+        "ref": "origin/main",
+        "sha": "a1b2c3d"
+       }
+      ],
+      "keyed": [
+       {
+        "key": "SHOP-12",
+        "subject": "SHOP-12 Rename the total label",
+        "count": 1,
+        "latest": "2026-12-01",
+        "paths": [
+         "src/cart/Total.tsx"
+        ],
+        "repos": [
+         "web-shop"
+        ]
+       }
+      ],
+      "unkeyed": [],
+      "stand": {
+       "built": "2026-11-30T10:00:00Z",
+       "from": "/version.json",
+       "repo": "web-shop",
+       "after": [
+        {
+         "keys": [
+          "SHOP-12"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   },
+   "entries": [
+    {
+     "id": "older",
+     "title": "TC-102 · Cart shows its total",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "plan": "specs/shop/orders/cart/cart.md",
+     "outcome": "unexpected",
+     "verdict": "The stand runs an older build — redeploy, then rerun",
+     "cause": "check did not match",
+     "step": "Pay and verify the total",
+     "checkByHand": "Do it by hand.",
+     "changed": {
+      "since": "2026-11-28",
+      "sources": [
+       "web-shop"
+      ],
+      "test": null,
+      "product": {
+       "ticket": "SHOP-12",
+       "commit": "9f8e7d6",
+       "subject": "SHOP-12 Rename the total label",
+       "date": "2026-12-01",
+       "repo": "web-shop",
+       "files": [
+        "src/cart/Total.tsx"
+       ],
+       "needle": "\"Total\""
+      },
+      "searched": true,
+      "standOlder": {
+       "built": "2026-11-30T10:00:00Z",
+       "tickets": [
+        "SHOP-12"
+       ],
+       "by": "product"
+      }
+     }
+    }
+   ],
+   "expect": [
+    "Product since the last green run (2026-11-28): SHOP-12 cart\nStand built 2026-11-30T10:00:00Z — not on it: SHOP-12",
+    "the stand's build (2026-11-30T10:00:00Z) lacks SHOP-12 | redeploy the stand, then rerun"
+   ],
+   "absent": [
+    "the product changed here"
+   ]
+  },
+  {
+   "name": "a role without credentials here: one key line under an all-green summary, its tests counted once",
+   "entries": [
+    {
+     "id": "keys-pass-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "keys-pass-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "keys-skip-1",
+     "title": "TC-301 · A buyer sees the orders",
+     "file": "tests/ui/shop/orders/history/history.ui.spec.ts",
+     "line": 11,
+     "project": "ui:shop",
+     "outcome": "skipped",
+     "skip": "No credentials on this machine: Role \"buyer\" needs SHOP_BUYER_PASSWORD in .env (npm run auth:check)"
+    },
+    {
+     "id": "keys-skip-2",
+     "title": "TC-302 · A buyer sees the orders",
+     "file": "tests/ui/shop/orders/history/history.ui.spec.ts",
+     "line": 12,
+     "project": "ui:shop",
+     "outcome": "skipped",
+     "skip": "No credentials on this machine: Role \"buyer\" needs SHOP_BUYER_PASSWORD in .env (npm run auth:check)"
+    }
+   ],
+   "expect": [
+    "✅ all 2 passed · 2 skipped\n\n🔑 Role \"buyer\" needs SHOP_BUYER_PASSWORD in .env (npm run auth:check) — 2 tests not run"
+   ],
+   "absent": [
+    "Needs attention"
+   ]
+  },
+  {
+   "name": "three or more reds of one app stopped at sign-in: one row; two stay rows of their own",
+   "entries": [
+    {
+     "id": "keys-pass-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected"
+    },
+    {
+     "id": "refused-0",
+     "title": "TC-400 · An order is placed for the cart number 1",
+     "file": "tests/api/shop/orders/checkout/checkout.api.spec.ts",
+     "line": 20,
+     "project": "api:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "sign-in or access",
+     "step": "Sign in",
+     "checkByHand": "Sign in once by hand."
+    },
+    {
+     "id": "refused-1",
+     "title": "TC-401 · An order is placed for the cart number 2",
+     "file": "tests/api/shop/orders/checkout/checkout.api.spec.ts",
+     "line": 21,
+     "project": "api:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "sign-in or access",
+     "step": "Sign in",
+     "checkByHand": "Sign in once by hand."
+    },
+    {
+     "id": "refused-2",
+     "title": "TC-402 · An order is placed for the cart number 3",
+     "file": "tests/api/shop/orders/checkout/checkout.api.spec.ts",
+     "line": 22,
+     "project": "api:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "sign-in or access",
+     "step": "Sign in",
+     "checkByHand": "Sign in once by hand."
+    },
+    {
+     "id": "refused-3",
+     "title": "TC-403 · An order is placed for the cart number 4",
+     "file": "tests/api/shop/orders/checkout/checkout.api.spec.ts",
+     "line": 23,
+     "project": "api:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "sign-in or access",
+     "step": "Sign in",
+     "checkByHand": "Sign in once by hand."
+    },
+    {
+     "id": "keys-skip-1",
+     "title": "TC-301 · A buyer sees the orders",
+     "file": "tests/ui/shop/orders/history/history.ui.spec.ts",
+     "line": 11,
+     "project": "ui:shop",
+     "outcome": "skipped",
+     "skip": "No credentials on this machine: Role \"buyer\" needs SHOP_BUYER_PASSWORD in .env (npm run auth:check)"
+    }
+   ],
+   "expect": [
+    "| 4 tests of shop stopped at sign-in — TC-400 · An order is placed for the car…, TC-401 · An order is placed for the car…, TC-402 · An order is placed for the car…, … | sign-in or access — step \"Sign in\" | the sign-in or the account's rights |",
+    "🔑 Role \"buyer\" needs SHOP_BUYER_PASSWORD in .env (npm run auth:check) — 1 test not run"
+   ],
+   "absent": [
+    "| TC-401 ·"
+   ]
   }
  ]
 }

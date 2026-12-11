@@ -35,7 +35,7 @@ test("a selection reads as the projects, tags and exclusions the npm scripts alw
   assert.deepEqual(argsOf({ lastFailed: true }), ["--last-failed"]);
 });
 
-test("the second pass reruns what a second try can tell apart — the stand's causes and the checks' — never the sign-in smoke, at most secondPassMax", () => {
+test("the second pass reruns what a second try can tell apart — the stand's causes and the checks' — never the smoke, at most secondPassMax", () => {
   assert.deepEqual([...slowCauses(KIT)].sort(), ["answer did not match", "check did not match", "element not found", "out of time", "request did not match", "stand unavailable"]);
   const red = (id, cause, file = "tests/ui/shop/orders/cart/cart.ui.spec.ts") => ({ id, cause, file: path.join(KIT, file), outcome: "unexpected" });
   const tests = [

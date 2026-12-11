@@ -6,10 +6,10 @@
  * Also the test home's .venv (npm install builds it), the browser builds Python Playwright needs, the last run's
  * failures (pytest's own cache), the type check (pyright) and the data sweep.
  *
- * Playwright waits for each app's sign-in smoke before the app's other tests; pytest has no project dependencies, so
- * a run is two pytest sessions: the smoke of the apps the run touches first, then the rest, the apps whose smoke
- * failed passed as dead (their tests are not run). The plugin writes one run summary for both (AQA_RUN_ID), and the
- * run has one exit status.
+ * Playwright waits for each app's stand smoke (smoke:<app>) before the app's other tests; pytest has no project
+ * dependencies, so a run is two pytest sessions: the stand smoke of the apps the run touches first, then the rest — the
+ * account checks (sign-in:<app>) among them, stopping nothing — the apps whose stand smoke failed passed as dead (their
+ * tests are not run). The plugin writes one run summary for both (AQA_RUN_ID), and the run has one exit status.
  */
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -32,9 +32,9 @@ function appsOfMap() {
   return [...new Set(slugs)];
 }
 
-const LAYER_KINDS = ["smoke", "api", "ui", "e2e"];
+const LAYER_KINDS = ["smoke", "sign-in", "api", "ui", "e2e"];
 const BROWSER_KINDS = ["firefox", "webkit", "mobile"];
-const NOT_SMOKE = ["api", "ui", "e2e", ...BROWSER_KINDS];
+const NOT_SMOKE = ["sign-in", "api", "ui", "e2e", ...BROWSER_KINDS];
 const MINIMUM = [3, 11];
 
 // ── The selection, as pytest arguments ────────────────────────────────────────────────────────────────
@@ -153,8 +153,8 @@ function kindsOf(selection = {}) {
 }
 
 /**
- * The run as pytest sessions: [{ args, smoke }] — the apps' sign-in smoke first when the run touches anything past
- * it (not on the second pass, nor with --no-deps), then the rest. Pure: what runTests runs, the kit's tests read.
+ * The run as pytest sessions: [{ args, smoke }] — the apps' stand smoke first when the run touches anything past
+ * it (not on the second pass, nor with --no-deps), then the rest — the account checks too (auth:sign-in). Pure: what runTests runs, the kit's tests read.
  */
 export function sessionsOf({ selection, locations = [], projects = [], workers, retries, secondPass = false, extra = [] } = {}) {
   const typed = translateExtra(extra);
@@ -263,11 +263,11 @@ function pytest(args, env = {}) {
 /** pytest's "no tests collected" (5) is a pass here, as Playwright's --pass-with-no-tests. */
 const passWithNoTests = (status) => (status === 5 ? 0 : status);
 
-/** The apps whose sign-in smoke failed in this run (the run summary's results). */
+/** The apps whose stand smoke failed in this run (the run summary's results; the account checks stop nothing). */
 function deadApps() {
   try {
     const { results = [] } = JSON.parse(fs.readFileSync(path.join(ROOT, "reports", "run-summary.json"), "utf8"));
-    return [...new Set(results.filter(({ layer, status }) => layer === "smoke" && status === "failed").map(({ app }) => app).filter(Boolean))];
+    return [...new Set(results.filter(({ project, status }) => String(project ?? "").split(":")[0] === "smoke" && status === "failed").map(({ app }) => app).filter(Boolean))];
   } catch {
     return [];
   }
@@ -289,7 +289,7 @@ export function runTests(options = {}) {
   if (!sessions[0]?.list) fs.rmSync(path.join(ROOT, "test-results", ...(options.secondPass ? ["second-pass"] : [])), { recursive: true, force: true, maxRetries: 3 });
   let status = 0;
   for (const [index, session] of sessions.entries()) {
-    // After the smoke's own session: the apps whose sign-in smoke failed run none of their other tests.
+    // After the smoke's own session: the apps whose stand smoke failed run none of their other tests.
     const dead = !session.smoke && sessions[0].smoke ? deadApps() : [];
     const done = passWithNoTests(pytest([...session.args, ...(dead.length ? [`--aqa-dead-apps=${dead.join(",")}`] : [])], { ...env, AQA_MORE_SESSIONS: index < sessions.length - 1 ? "1" : "" }));
     if (done !== 0 && status === 0) status = done;
