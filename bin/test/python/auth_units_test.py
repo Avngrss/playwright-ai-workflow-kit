@@ -96,3 +96,41 @@ def test_a_token_is_reused_until_its_expiry_less_a_margin():
     assert seconds_left(_jwt(now + 3600, now)) == pytest.approx(3600 - 300, abs=2), "5 minutes off an hour's token"
     assert seconds_left(_jwt(now + 300, now)) == pytest.approx(300 - 60, abs=2), "a fifth of a 5-minute token's life"
     assert seconds_left("not-a-jwt") is None
+
+
+def test_a_role_without_credentials_on_this_machine_is_skipped_with_the_names_to_fill_and_fails_on_ci(home_map, monkeypatch):
+    from src.fixtures.auth import account_of
+    from src.setup.auth.auth_config import missing_credentials
+
+    home_map(FORM, SHOP_URL="https://shop.test", SHOP_MANAGER_LOGIN="m@shop.test", SHOP_AUDIT_LOGIN="a@shop.test")
+    monkeypatch.delenv("SHOP_MANAGER_PASSWORD", raising=False)
+    monkeypatch.delenv("SHOP_AUDITOR_PASSWORD", raising=False)
+    assert missing_credentials(Account("shop", "manager")) == ["SHOP_MANAGER_PASSWORD"], "Addresses are the stand smoke's"
+    assert missing_credentials(Account("shop", "auditor")) == ["SHOP_AUDITOR_PASSWORD"], "A further account's own login is read"
+    with pytest.raises(pytest.skip.Exception, match=r'No credentials on this machine: Role "manager" needs SHOP_MANAGER_PASSWORD in \.env'):
+        account_of("shop", "manager")
+    monkeypatch.setenv("CI", "1")
+    assert account_of("shop", "manager") == Account("shop", "manager"), "On CI the sign-in runs and fails with the names"
+    monkeypatch.setenv("CI", "")
+    monkeypatch.setenv("AQA_SIGN_IN", "shop:manager")
+    assert account_of("shop", "manager") == Account("shop", "manager"), "auth:sign-in asked for it: it fails, never skipped"
+
+
+def test_the_stand_is_alive_by_the_maps_lines_or_the_web_address_or_the_apis(home_map, monkeypatch):
+    from src.setup.stand_alive import AliveCheck, alive_checks, alive_url, not_alive
+
+    lines = '```app-wide\nplatform: shop\nalive: page /shop text "Our shop"\nalive: GET /health → 200\nalive: HEAD /ping\nalive: POST /x\n```'
+    home_map(lines, SHOP_URL="https://shop.test/web", SHOP_API_URL="https://api.shop.test")
+    page, health, ping, wrong = alive_checks("shop")
+    assert (page.kind, page.path, page.text, page.line) == ("page", "/shop", "Our shop", "page /shop")
+    assert (health.kind, health.method, health.status) == ("api", "GET", 200) and (ping.method, ping.status) == ("HEAD", None)
+    assert wrong.error and wrong.error.startswith('Unknown line "alive: POST /x"'), "A wrong line fails only its own check"
+    assert alive_url("shop", page) == "https://shop.test/web/shop", "The base's own path is kept"
+    assert not_alive(health, "u", 200) is None and "expected 200" in (not_alive(health, "u", 503) or "")
+    assert not_alive(ping, "u", 401) is None, "A 401 is alive: the sign-in is the account checks'"
+    assert "the stand is down or deploying" in (not_alive(AliveCheck("page", "GET", "/", "page /"), "u", 502) or "")
+    home_map("", SHOP_URL="https://shop.test")
+    assert [check.line for check in alive_checks("shop")] == ["page /"], "No line: the web app opens"
+    monkeypatch.delenv("SHOP_URL")
+    home_map("", SHOP_API_URL="https://api.shop.test")
+    assert [check.line for check in alive_checks("shop")] == ["GET /"], "No web address on this machine: the API's"

@@ -75,7 +75,8 @@ const tsEntry = (home) => (each) => ({
     location: { file: path.join(home, each.file), line: each.line },
     parent: { project: () => (each.project ? { name: each.project } : undefined) },
     // The page fixture's note of the server's answers over 5 s (pages.fixture.ts; the Python entry's slowAnswers).
-    annotations: each.slowAnswers ? [{ type: "slow-answers", description: each.slowAnswers.join("\n") }] : [],
+    // A skip's reason (the auth fixture's, for an account with no credentials here; the Python entry's skip).
+    annotations: [...(each.slowAnswers ? [{ type: "slow-answers", description: each.slowAnswers.join("\n") }] : []), ...(each.skip ? [{ type: "skip", description: each.skip }] : [])],
     results: [],
   },
   outcome: each.outcome,
@@ -114,7 +115,7 @@ function tsSummary(each, home) {
   return ts.afterSecondPass({ ...first.data, secondPass: rerun }, again.map(entry), home, each.product, new Date(summary.finishedAt));
 }
 
-const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "where", "times", "longest", ...summaryKeys]));
+const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "accounts", "where", "times", "longest", ...summaryKeys]));
 const summaryKeys = ["total", "passed", "needLook", "knownBugs", "unstable", "skipped", "slow", "id", "title", "file", "line", "project", "plan", "app", "dialog", "outcome", "verdict", "cause", "step", "ticket", "checkByHand", "note", "locator", "secondPass", "productChange", "tickets", "how", "mergedNearby", "productQuiet", "changed", "since", "sources", "test", "product", "commit", "local", "files", "subject", "date", "repo", "needle", "searched", "tests"];
 
 test("the shared cases reach every cause and every verdict of core's list (scripts/report/causes.json)", () => {

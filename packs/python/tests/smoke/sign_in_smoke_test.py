@@ -1,10 +1,10 @@
-"""Part of the template, never edited — "is the stand alive?" for every app of the map, first in every run. Roles,
-sign-in and "who am I" come from each app's ```auth block.
+"""Part of the template, never edited — the accounts of each app's ```auth block (roles, sign-in, "who am I"). Nothing
+waits for them; "is the stand alive?" is stand_smoke_test.py, with no account, run before them.
 
-Each check runs once per app (its `smoke:<app>` project) and is declared only for the apps whose block has it
-(`aqa_apps`), decided before a browser or a request starts — an app without a web UI never needs its address:
+Each check runs once per app (its `sign-in:<app>` project) and is declared only for the apps whose block has it
+(`aqa_apps`), decided before a browser or a request starts — an app that signs in nowhere declares none. A role this
+machine's .env has no credentials for is skipped with the names to fill (failed on CI and under auth:sign-in):
 
-    a public web app (its block signs in nowhere)   opens at its address
     the first account (or `npm run auth:sign-in -- <app> <role|all>`: those roles, a step each)
         web sign-in                                 is signed in to the web app, not sent to its sign-in page
         API sign-in                                 its session is accepted by the API's "who am I" (`session check:`),
@@ -18,19 +18,14 @@ import pytest
 from playwright.sync_api import Page, Playwright
 
 from src.assertions.shared.http import answer_of
-from src.assertions.shared.sign_in import expect_app_opened, sees_sign_in_form, session_check_url, signed_in
+from src.assertions.shared.sign_in import sees_sign_in_form, session_check_url, signed_in
+from src.fixtures.auth import account_of
 from src.fixtures.test import poll, step, test, use
 from src.setup.auth.api_credentials import api_headers
-from src.setup.auth.auth_config import SINGLE_ACCOUNT, Account, auth_config, resolve, sign_in_roles
-from src.setup.platforms import platform_of
+from src.setup.auth.auth_config import SINGLE_ACCOUNT, auth_config, resolve, sign_in_roles
 
 SETTLE_S = 25
 NOT_SET_UP = "Login is not set up yet — the setup skill (/setup) sets it up"
-
-
-def _public_web_app(app: str) -> bool:
-    config = auth_config(app)
-    return config.configured and platform_of(app).ui is not None and not config.roles
 
 
 def _web_sign_in(app: str) -> bool:
@@ -66,16 +61,6 @@ def _guarded_page(platform: str) -> str:
     return resolve(members_only) if members_only else "./"
 
 
-@pytest.mark.aqa_apps.with_args(_public_web_app)
-@use(role="none")
-@test("The web app opens", tag="@smoke")
-def test_web_app_opens(page: Page) -> None:
-    with step("Open the web app"):
-        opened = page.goto("./")
-    with step("Verify the app shows its page"):
-        expect_app_opened(page, opened)
-
-
 @pytest.mark.aqa_apps.with_args(_web_sign_in)
 @test("The user is signed in to the web app", tag="@smoke")
 def test_signed_in_to_the_web_app(platform: str, page_as: Callable[[str], Page]) -> None:
@@ -94,7 +79,7 @@ def test_session_accepted_for_data_requests(platform: str, playwright: Playwrigh
     request.addfinalizer(api.dispose)
     for role, user in _roles(platform):
         with step(f"Ask the server who is signed in as {user}"):
-            headers = api_headers(lambda: request.getfixturevalue("browser"), Account(platform, role))
+            headers = api_headers(lambda: request.getfixturevalue("browser"), account_of(platform, role))
             answer = answer_of(api.get(session_check_url(platform), headers=headers))
             assert answer.status == 200, answer.says
 
@@ -104,7 +89,7 @@ def test_session_accepted_for_data_requests(platform: str, playwright: Playwrigh
 def test_gets_credentials_for_data_requests(platform: str, request: pytest.FixtureRequest) -> None:
     for role, user in _roles(platform):
         with step(f"Get sign-in credentials as {user}"):
-            headers = api_headers(lambda: request.getfixturevalue("browser"), Account(platform, role))
+            headers = api_headers(lambda: request.getfixturevalue("browser"), account_of(platform, role))
             assert len(headers) > 0, "Sign-in credentials"
 
 

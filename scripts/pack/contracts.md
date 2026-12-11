@@ -68,6 +68,7 @@ Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `same
 | `tests[].productChange` | `{ tickets, how: "dialog", dialog }` | it waited while a dialog was open: the product probably changed |
 | `tests[].ticket` | string, or absent | a known bug's wait (`specs/known-bugs.md`): the ticket id; `bug not filed[ for <n> day(s)]`; `question: <what, of whom> — unanswered[ for <n> day(s)]` — the ⏸ line reads it |
 | `slowAnswers[]` | `{ where, times, longest }` | the server's answers over 5 s to a page's xhr or fetch, by request (`GET /api/report`): how often, the longest in seconds, the slowest first; the summary's 🐢 line. A test waits up to 20 s for an answer it needs (`No answer within 20 s to …`) |
+| `accounts[]` | string | an account this machine's `.env` has no credentials for: `<who> needs <names> in .env (npm run auth:check) — <n> tests not run` — its tests skipped (the reason starts `No credentials on this machine:`), never red; the summary's 🔑 line. On CI and under `auth:sign-in` such a test fails instead |
 | `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
 
 `counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats.
@@ -85,6 +86,9 @@ moved — a run that looked at the product) overrides it, by the cause's `moved`
 | `wait` (stand unavailable, out of time) | `movedVerdicts.test` | `movedVerdicts.product` | the cause's own |
 | `product` (API changed, screen changed) | `movedVerdicts.test` | the cause's own | the cause's own |
 | none | the cause's own | the cause's own | the cause's own |
+
+Before all of these, `moved.standOlder` (the change that explains it is not on the stand's build) reads
+`movedVerdicts.standOlder`, whatever the cause's `moved` — but never over a cause with none.
 
 No look at the product (no `product source:` line, a run not through test:regression, nothing searchable) keeps the
 cause's own verdict: a check reads "Not explained by the run — the agent decides". A new or changed spec (not committed)
@@ -107,6 +111,7 @@ read is left out; no app read → no file.
 | `apps.<app>.sources[]` | `{ name, repo, folder, ref, sha }` | each source read: `repo` absolute, `folder` null for the whole repo |
 | `apps.<app>.keyed[]` | `{ key, subject, count, latest, paths, repos }` | the commits per ticket key, newest first |
 | `apps.<app>.unkeyed[]` | `{ date, subject, paths, repos }` | commits naming no ticket key |
+| `apps.<app>.stand` | `{ address, built, from, repo, after: [{ commit, date, subject, keys }] }` · `{ address, error }` · absent | the build the stand serves, read from the app's ui address (the newest `Last-Modified` of its start page's own scripts, else the page's): when it was built, and the merges of `repo` after it — not on the stand. `{ error }`: not read; absent: no address in the map |
 
 ## What moved: `scripts/report/what-moved.mjs`
 
@@ -124,9 +129,11 @@ timeout). Only with `AQA_PRODUCT_SINCE` set; otherwise the pack does not call co
 | `withSpecFacts(home, tests)` | fills a test's absent `imports` / `plan` from the active pack's test list |
 | `node scripts/report/what-moved.mjs` | the same as a JSON filter: `{ home?, tests }` on stdin → `[{ id, moved }]` on stdout (a pack not in Node; `withSpecFacts` first) |
 
-`moved` = `{ since, sources: [names], test, product, searched }`: `test` `{ commit, local, files }` — the spec, its plan or an
+`moved` = `{ since, sources: [names], test, product, searched, standOlder? }`: `test` `{ commit, local, files }` — the spec, its plan or an
 import changed (`local`: not committed; whitespace and blank lines alone are no change) — or null; `product` `{ ticket, commit, subject, date, repo, files, needle }` — the
-newest commit that added or removed a needle, test files left out — or null; `searched` false when no needle was given.
+newest commit that added or removed a needle, test files left out, `at` its commit time — or null; `searched` false when no needle was given;
+`standOlder` `{ built, tickets, by: "test" | "product" }` — the test's commit names a ticket merged after the stand's
+build, or `product` reached the product after it: the stand runs an older build (only with `apps.<app>.stand` read).
 The pack puts `moved` on the failure (its verdict, §Verdicts) and its run summary row (`tests[].changed`). Its Allure
 report gets `environment.properties` (each app's ref and merges since the last green run) and, per failure, a link to the
 changing commit's ticket or to the merged-nearby tickets (specs/known-bugs.md `ticket link:`; none without a tracker).
@@ -139,7 +146,7 @@ changing commit's ticket or to the merged-nearby tickets (specs/known-bugs.md `t
 | Member | What core does with it |
 |---|---|
 | `sourceGroups()` | gives the `files` argument: the pack's source files by kind, which only its own rules read |
-| `layout.specSuffix(layer)` · `layout.smokeFile` | checks a spec's file name and the one smoke file |
+| `layout.specSuffix(layer)` · `layout.smokeFiles` · `layout.signInFile` | checks a spec's file name and the template's smoke files (the stand's, the accounts'); `auth:sign-in` runs the accounts' |
 | `layout.isSpec(file)` · `layout.nameOf(stem)` · `layout.stemOf(fileName, layer)` | tells a spec file (verify's arguments, the repeats rule); a file name's feature or journey as its folders spell it — `nameOf` the part before the suffix, `stemOf` the whole file name (the journey plan, `planOf`) |
 | `gateRules` | runs them after its own rules. They read the source, for example a test's body against its routes |
 | `rulesSaid` | `npm run qa:rules -- <group>` prints them after core's: `{ <rule's function name>: [{ group, what, how }] }`, one line per finding a rule of `gateRules` gives (groups: `scripts/gate/said.mjs` `RULE_GROUPS`); `bin/test/rules-said.test.mjs` holds every rule to a line |
@@ -158,7 +165,7 @@ never reads as the check are `notTheCheck`.
 
 | Member | What core asks |
 |---|---|
-| `runTests({ selection, locations, projects, workers, retries, secondPass, env, extra })` | one run, its exit status; the reporter writes the run summary. `selection` = `{ layers, browsers, apps, tags, exclude, feature, lastFailed }` (layers `smoke·api·ui·e2e`, browsers `firefox·webkit·mobile`); `extra` = the person's own runner options, last |
+| `runTests({ selection, locations, projects, workers, retries, secondPass, env, extra })` | one run, its exit status; the reporter writes the run summary. `selection` = `{ layers, browsers, apps, tags, exclude, feature, lastFailed }` (layers `smoke·sign-in·api·ui·e2e` — `smoke` the stand smoke every other project of its app waits for, `sign-in` the account checks after it, which nothing waits for; browsers `firefox·webkit·mobile`); `extra` = the person's own runner options, last |
 | `lastFailed()` · `dropFromLastFailed(ids)` | how many tests the last run failed · the second pass's passes leave that list |
 | `ensureBrowsers({ others, check, postinstall })` | the browsers a run needs; `check` → `{ ready, line }` |
 | `installBrowsers({ all })` · `typecheck()` · `dataSweep()` | `npm run browsers:install[:all]`, `typecheck`, `data:sweep` (through `scripts/pack/cli.mjs`) |

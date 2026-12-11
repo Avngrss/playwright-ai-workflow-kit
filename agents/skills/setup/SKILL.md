@@ -219,7 +219,8 @@ Another account a case needs (a role, a user without some right) — only on the
    `password <role>: ${<APP>_<ROLE>_PASSWORD}` — nothing of the first account renamed.
 3. The user fills them (an account signed in with by hand) and replies ready (values sent in chat: §1); then `npm run
    auth:check -- <app>:<role>` and `npm run auth:sign-in -- <app> <role>` (the account really signs in; the smoke
-   checks only the first one). Tests use {{pack:use-role}}.
+   checks only the first one). A role whose `.env` values a machine lacks is skipped there, named in the run's
+   summary (🔑), never red; on CI it fails. Tests use {{pack:use-role}}.
 
 **Done** — the map holds the block, the API row and its Docs; `.env.example` lists the names, GitHub's workflow too
 (`env:prepare` adds them; the summary passes on its line on what to create). One closing line:
@@ -284,7 +285,7 @@ section is filled when it becomes known, never in advance:
 | Apps and services | one row per web app / API: `Platform` (the app's slug), Name, Kind, Env URL name, Docs (Swagger/OpenAPI), Notes | §2; the API row's Docs when the contract is found (§3.3); never an API URL derived from a UI URL |
 | Auth | one ```auth block per app (§4) | sign-in set up (§3); after a change `npm run auth:check` |
 | External systems | `App · System · What the app takes from it · The tests' access · Facts given by the engineer` | a plan first meets a fact another system owns (the plan skill); access `none`, `read-only — <ENV name>` or `through the app only` |
-| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7) (format: {{pack:app-wide-file}}) |
+| App-wide behaviour | an ```app-wide block per app: `dismiss: dialog "<text>" by "<button>"`, `ready when: hidden …`, `test id: <attribute>`, `timezone: <IANA zone>`, `locale: <BCP 47 tag>`, `alive: page <path> [text "<text>"]` / `alive: GET <path> [→ <status>]` | an overlay or global spinner the test does not cause is met; never a toast; `test id:` when the app marks its elements with another attribute than `data-testid`, `timezone:` / `locale:` when it clearly serves one region (§2 step 7); `alive:` when the app's address alone is no sign of the real app (a proxy's page, a health address) — the stand smoke checks it with no account (format: {{pack:app-wide-file}}) |
 | Test cases (TMS) | `- tms: <name>`, `- case link <app>: <one case URL with {id}, and {folder} when the TMS needs it>`, `- id format:` | the first case link of that app is pasted (ids → `{id}`, folders → `{folder}`); never guessed, never another app's |
 | Tracker queue | `- query:` in the tracker's own query language | only the user's own open tickets; empty disables it |
 | Allowed tags | the tag registry: tag, kind, apply when | before any spec uses the tag (`specs.md` §Tags and annotations) |

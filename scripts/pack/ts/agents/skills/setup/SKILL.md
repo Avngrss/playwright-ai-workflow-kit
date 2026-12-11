@@ -39,7 +39,7 @@
    and language** — the page's `<html lang>` and the user's words give `locale:` / `timezone:` lines in the same
    block when the app clearly serves one region (`lang="de"`, "our users are in Berlin"); otherwise nothing is
    written and the defaults hold (UTC, en-US) — never a question.
-8. **First smoke** — `npx playwright test --project=smoke:<app>` green (§3.7), then `npm run qa:gate`.
+8. **First smoke** — `npx playwright test --project=sign-in:<app>` green (the stand smoke runs first, §3.7), then `npm run qa:gate`.
 9. **Report** — the §3.4 shape; **Done** also says: App `<app>` — its tests go to `tests/<layer>/<app>/` (another
    name? say it now) · signs in like `<other app>` — the same test account | its own (`<APP>_LOGIN`) · from the
    second app on, `npm run test:app -- <app>` runs only this app (`npx playwright test --project="*:<app>"`),
@@ -62,14 +62,16 @@ for a project's own login; the report says plainly it is project code for the us
 
 1. `npm run auth:check` — ✓ for the account (every role, when there are roles).
 2. The sign-in smoke is the template's `tests/smoke/sign-in.smoke.spec.ts` — skipped until the block exists, **never
-   edited or replaced**. Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
+   edited or replaced**. It stops nothing (its own project, `sign-in:<app>`): "is the stand alive?" is the template's
+   `tests/smoke/stand.smoke.spec.ts` (the map's `alive:` lines, no account), which the app's tests wait for — write an
+   `alive:` line when the address alone is no sign of the real app (a proxy's page, a health address). Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
    sign-in page on the same host — e.g. `url starts with ${UI_BASE_URL}/app`, or a `text "…"` only the app shows)
    and `session check:` (a cheap "who am I" API request found in the signed-in app's requests and confirmed in the
    contract). It checks the first account only, on purpose.
-3. Run it, this app only: `npx playwright test --project=smoke:<app>`. No API base yet → the UI test first (`-g "web
-   app"`), then §3.3 step 3, then the whole file. With roles, `npm run auth:sign-in -- <app> all` signs each one in
-   the same way. A public app (`ui: none` + `api: none`) has one test, "The web app opens": its address answers and
-   its page shows. **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's
+3. Run it, this app only: `npx playwright test --project=sign-in:<app>` (the stand smoke runs first). No API base yet → the
+   UI test first (`-g "web app"`), then §3.3 step 3, then the whole file. With roles, `npm run auth:sign-in -- <app> all`
+   signs each one in the same way. A public app (`ui: none` + `api: none`) has no account checks: its smoke is the
+   stand smoke alone (`npx playwright test --project=smoke:<app>`). **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's
    rows are wrong.
 
 A failure is reported, not retried — the code never repeats a refused sign-in with the same login and password.
@@ -105,7 +107,7 @@ once more. A new password in `.env` gets one attempt on its own. Never loop.
 Turning a project back into the reusable kit — asked in words, no command of its own. Inventory and classify
 every file — **keep** (rules, skills, commands, reusable docs, package and config files such as
 `playwright.config.ts`, `tsconfig.json`, `.gitignore` and a generic `.env.example`, generic scripts and workflow
-templates, the shared sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, plans,
+templates, the shared stand and sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, plans,
 `src/<kind>/<app>/` folders, the product's map rows and blocks, known-bug rows, `src/**` code bound to the
 product even in a generic folder, sample tests not marked as templates, visual snapshot folders, product-only
 docs and URLs, committed credentials or sessions, app-specific CI) · **generated** (`state/`, `reports/allure/**`, `reports/run-summary.*`,
@@ -118,10 +120,10 @@ as the kit ships it (a product fact written into it goes, never a blank to fill)
 
 <!-- pack:smoke-trial -->
 `npx playwright
-test --project=smoke:<app> --no-deps -g "data requests"`
+test --project=sign-in:<app> --no-deps -g "data requests"`
 
 <!-- pack:smoke-trial-borrowed -->
-`npx playwright test --project=smoke:<app> -g "web app"`
+`npx playwright test --project=sign-in:<app> -g "web app"`
 
 <!-- pack:use-role -->
 `test.use({ role: "<role>" })`

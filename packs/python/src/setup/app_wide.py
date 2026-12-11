@@ -12,6 +12,7 @@ them; installed for every page by src/fixtures/pages.py — specs and Page Objec
     timezone: <IANA zone>                                  e.g. timezone: Europe/Berlin (none: UTC)
     locale: <BCP 47 tag>                                   e.g. locale: de-DE (none: en-US)
     product source: <repo> [<folder>] [<ref>]              e.g. product source: ../web-shop src (one per repo; product_sources_of)
+    alive: page <path> [text "<text>"] · GET <path> [→ <status>]   what "the stand is alive" means (src/setup/stand_alive.py)
 """
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
 import { expect, test } from "src/fixtures/test";
 import { answerOf } from "src/assertions/shared/http";
-import { expectAppOpened, seesSignInForm, sessionCheckUrl, signedIn } from "src/assertions/shared/sign-in";
+import { seesSignInForm, sessionCheckUrl, signedIn } from "src/assertions/shared/sign-in";
 import { authConfig, resolve, signInRoles, SINGLE_ACCOUNT } from "src/setup/auth/auth-config";
 import { isRegistered, platforms } from "src/setup/platforms";
 
-// Part of the template, never edited — roles, sign-in and "who am I" come from each app's ```auth block.
-// Skips are decided before a browser or request starts, so an app without a web UI never needs its URL.
+// Part of the template, never edited — the accounts of each app's ```auth block; nothing waits for them (sign-in:<app>).
+// Skips are decided before a browser or request starts; "is the stand alive?" is stand.smoke.spec.ts, with no account.
 const smoke = { tag: ["@smoke"] };
 
 for (const { slug: platform, ui: webApp } of platforms()) {
@@ -14,27 +14,13 @@ for (const { slug: platform, ui: webApp } of platforms()) {
   const noWebSignIn = webApp ? "The web app has no sign-in" : "The app has no web UI";
   // An app open to visitors is checked on its members-only page: a visitor is sent to sign in, a user stays.
   const guardedPage = () => (ui.membersOnly ? resolve(ui.membersOnly) : "./");
-  // One group per app, tagged with it — each app's smoke project runs its own group (from the first app on).
+  // One group per app, tagged with it — each app's sign-in project runs its own group (from the first app on).
   const perApp = (body: () => void) => (isRegistered() ? test.describe(`${platform} sign-in`, { tag: `@${platform}` }, body) : test.describe(body));
 
   perApp(() => {
     test.skip(!configured, "Login is not set up yet — the setup skill (/setup) sets it up");
 
-    // A public web app (its block signs in nowhere): "is the stand alive?" is the app opening at its address.
-    if (configured && webApp && !roles.length) {
-      test.describe("Public web app (smoke)", () => {
-        test.use({ role: "none" });
-
-        test("The web app opens", smoke, async ({ page }) => {
-          const opened = await test.step("Open the web app", () => page.goto("./"));
-          await test.step("Verify the app shows its page", async () => {
-            await expectAppOpened(page, opened);
-          });
-        });
-      });
-    }
-
-    // "Is the stand alive?" — the first account only; `npm run auth:sign-in -- <app> <role|all>` checks the others.
+    // Does the first account sign in? The first account only; `npm run auth:sign-in -- <app> <role|all>` checks the others.
     for (const role of signInRoles(platform, roles)) {
       const user = single ? "user" : role;
 

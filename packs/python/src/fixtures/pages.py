@@ -21,6 +21,7 @@ import pytest
 from playwright.sync_api import Browser, Page, Playwright, Response
 
 from src.assertions.shared.answers import AnswersTo, AnswerTo
+from src.fixtures.auth import account_of
 from src.fixtures.base import prepared
 from src.reporting.notes import attach, failed, note
 from src.reporting.product_change import error_context
@@ -28,7 +29,7 @@ from src.reporting.readable_error import mask_secrets
 from src.reporting.steps import step
 from src.setup.app_messages import record_app_messages
 from src.setup.app_wide import install_app_wide_handlers, test_id_of
-from src.setup.auth.auth_config import Account, auth_config, require_role, who
+from src.setup.auth.auth_config import Account, auth_config, who
 from src.setup.auth.browser_session import browser_session, sign_in_here
 from src.setup.auth.form_login import login_form_shown
 from src.setup.platforms import missing_url
@@ -174,7 +175,8 @@ def page_as(
     opened = []
 
     def open_as(role: str) -> Page:
-        account = require_role(Account(platform, role))
+        # A role this machine's .env has no credentials for skips the test, as the test's own role does (auth.py).
+        account = account_of(platform, role)
         playwright.selectors.set_test_id_attribute(test_id_of(platform))
         context = prepared(browser.new_context(**{**browser_context_args, "storage_state": browser_session(browser, account)}), aqa_project)
         opened.append(context)

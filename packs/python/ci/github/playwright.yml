@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           shopt -s globstar nullglob
-          # Feature tests only — the template's sign-in smoke is there from the start.
+          # Feature tests only — the template's stand and sign-in smoke are there from the start.
           files=(tests/api/**/*_test.py tests/ui/**/*_test.py tests/e2e/**/*_test.py)
           if (( ${#files[@]} > 0 )); then
             echo "has_tests=true" >> "$GITHUB_OUTPUT"
@@ -100,7 +100,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Chromium always: every project waits for the app's sign-in smoke, which runs in Chromium.
+          # Chromium always: every project waits for the app's stand smoke, which runs in Chromium.
           - name: Functional Smoke
             browsers: browsers:install
             command: npm run test:smoke

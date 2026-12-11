@@ -10,13 +10,14 @@ import { at, listFiles, registeredPlatforms, SPECS_OWN_FILES, specsIn } from "./
  *   tests/api/<platform>/<area>/<feature>/<feature>.api.spec.ts
  *   tests/ui/<platform>/<area>/<feature>/<feature>.ui.spec.ts
  *   tests/e2e/<platform>/<area>/<journey>.e2e.spec.ts
- *   tests/smoke/sign-in.smoke.spec.ts                       the template's "is the stand alive?" — the only smoke file
+ *   tests/smoke/stand.smoke.spec.ts                         the template's "is the stand alive?" (the map's alive: lines)
+ *   tests/smoke/sign-in.smoke.spec.ts                       the template's account checks — the only other smoke file
  *
  * <platform> = product/app (crm, order-desk), <area> = a product area grouping features (account),
  * <feature> = one feature/tab/section of it (addresses). E2E has no <feature> level: a journey
  * crosses several features of one area by definition.
  *
- * Specs are read from the test list (ctx.testList), their file suffix and the one smoke file from the language pack
+ * Specs are read from the test list (ctx.testList), their file suffix and the template's smoke files from the language pack
  * (pack.layout); where support code lives is the pack's own rule (scripts/pack/ts/gate/layout.mjs).
  */
 
@@ -87,9 +88,9 @@ function checkSpecPlacement(_files, report, { testList, pack }) {
   }
 
   for (const { path: spec, parts: [, ...parts] } of specsIn(testList, "smoke")) {
-    if (parts.length === 1 && parts[0] === pack.layout.smokeFile) continue; // the template's, app-wide
-    // Smoke is the sign-in check; a feature joins it with one test of its own tagged @smoke (§Smoke).
-    report.fail(spec, "smoke has no files of its own besides the template's sign-in check — a feature joins smoke with one of its own API or UI tests tagged @smoke (specs/project-map.md §Smoke)");
+    if (parts.length === 1 && pack.layout.smokeFiles.includes(parts[0])) continue; // the template's, app-wide
+    // Smoke is the template's stand and account checks; a feature joins it with one test of its own tagged @smoke (§Smoke).
+    report.fail(spec, "smoke has no files of its own besides the template's stand and sign-in checks — a feature joins smoke with one of its own API or UI tests tagged @smoke (specs/project-map.md §Smoke)");
   }
 }
 

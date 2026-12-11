@@ -433,7 +433,7 @@ Next to this idea there was an adoption checklist. Only what matched the kit's d
 | `scripts/agent/plan-block.mjs`, `plan-draft.mjs` | A plan block in the template's shape with `Route:` lines (per step), from an empty call or from a saved TMS case or bug |
 | `scripts/agent/spec-draft.mjs` | A test skeleton from a filled block: steps with the route and `expect` in comments; the gate fails a skeleton left as it is |
 | `agents/skills/*`, `agents/commands/*` | Point to the rules and this document, never copy the grammar |
-| The smoke `tests/smoke/sign-in.smoke.spec.ts` (`sign_in_smoke_test.py`) | Not touched: it is the sign-in template, not a case with a `Route` |
+| The smoke `tests/smoke/stand.smoke.spec.ts`, `sign-in.smoke.spec.ts` (`stand_smoke_test.py`, `sign_in_smoke_test.py`) | Not touched: they are the template's stand and sign-in checks, not cases with a `Route` |
 
 ## 15. How to carry it to another project
 

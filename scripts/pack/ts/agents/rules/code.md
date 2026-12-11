@@ -54,7 +54,7 @@ a later change cannot weaken one the step does not show. Helpers read and find; 
 
 | What is checked | The reader | The step |
 |---|---|---|
-| an HTTP answer (a client's call or the page's, `whenAnswered`) | `answerOf(…)` → `{ status, body, says }` (`says`: the endpoint, status, body; for a 401/403 session or rights) | `expect(order.status, order.says).toBe(201)`, then checks of `order.body` |
+| an HTTP answer (a client's call or the page's, `whenAnswered`) | `answerOf(…)` → `{ status, body, text, says }` (`text`: the body as it came, `""` only when empty; `says`: the endpoint, status, body; for a 401/403 session or rights) | `expect(order.status, order.says).toBe(201)`, then checks of `order.body` |
 | signed in / sent to sign-in | `signedIn(page, app)` / `seesSignInForm(page, app)` | `await expect.poll(() => signedIn(page, app), { message: "…" }).toBe(true)` |
 | a message after an action | `toastWith(page, "<exact text>")` | `await expect(toastWith(page, text), 'Message "…"').toBeVisible()` |
 | order, filters | `outOfOrder(values, "asc")` / `itemsNotMatching(items, rule)` | `.toBe("none")` / `.toEqual([])` (§Sorting and filtering) |

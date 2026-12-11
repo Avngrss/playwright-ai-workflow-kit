@@ -459,7 +459,7 @@ The first app stays as it is: nothing is renamed or moved. The new app gets:
 - its own rows in the map, with `.env` names `<APP>_UI_URL` and `<APP>_API_URL`;
 - its own fixtures (`src/fixtures/<app>/`);
 - its own folders, created as its tests are written;
-- its own Playwright projects (`smoke:<app>`, `api:<app>`, `ui:<app>` …);
+- its own Playwright projects (`smoke:<app>` — the stand, `sign-in:<app>` — the accounts, `api:<app>`, `ui:<app>` …);
 - its own ```auth block.
 
 If the new app uses the very same sign-in service (the same sign-in page host), its block says
@@ -592,7 +592,7 @@ What `npm run verify` prints and keeps in `test-results/verify.json`; the summar
 **Passed** — 4 of 4 tests green, no retry; qa:gate passed.
 - Can fail: 4 of 4 red on purpose · TC-401 · Customer adds a delivery address (tests/ui/shop/account/addresses/addresses.ui.spec.ts:24): red at its line · …
 - Put back: tests/ui/shop/account/addresses/addresses.ui.spec.ts, tests/api/shop/account/addresses/addresses.api.spec.ts — each file's hash as before (sha256)
-- Run: 5 tests: 5 passed — reports/run-summary.json (the sign-in smoke included: 1)
+- Run: 5 tests: 5 passed — reports/run-summary.json (the smoke included: 1)
   `npm run test:app -- shop tests/ui/shop/account/addresses/addresses.ui.spec.ts tests/api/shop/account/addresses/addresses.api.spec.ts --retries=0`
   - TC-401 · Customer adds a delivery address — passed
   - …

@@ -1,8 +1,8 @@
-"""The kit's projects in pytest (pytest has none): one set per app of specs/project-map.md — `smoke:<app>`, `api:<app>`,
-`ui:<app>`, `e2e:<app>`, and the UI tests tagged for them in `firefox:<app>`, `webkit:<app>` (@cross-browser) and
+"""The kit's projects in pytest (pytest has none): one set per app of specs/project-map.md — `smoke:<app>` (the stand
+smoke), `sign-in:<app>` (the account checks), `api:<app>`, `ui:<app>`, `e2e:<app>`, and the UI tests tagged for them in `firefox:<app>`, `webkit:<app>` (@cross-browser) and
 `mobile:<app>` (@responsive). Each test runs once per project it belongs to: the plugin parametrizes it
 (`test_x[ui:shop]`), so the names, the results' `project` and core's second pass stay as in the TypeScript pack.
-Before the first app is set up: plain `smoke`, `api`, `ui`, `e2e`, `firefox`, `webkit`, `mobile`.
+Before the first app is set up: plain `smoke`, `sign-in`, `api`, `ui`, `e2e`, `firefox`, `webkit`, `mobile`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,9 @@ from dataclasses import dataclass
 
 from src.setup.platforms import default_platform, is_registered, platforms
 
-SMOKE_FILE = "sign_in_smoke_test.py"
+# The template's two smoke files: the stand (smoke:<app>, the app's other tests wait for it) and the accounts
+# (sign-in:<app>, after it; nothing waits for them).
+SMOKE_FILES = {"stand_smoke_test.py": "smoke", "sign_in_smoke_test.py": "sign-in"}
 LAYERS = ("smoke", "api", "ui", "e2e")
 BROWSERS = {"firefox": "firefox", "webkit": "webkit", "mobile": "chromium"}
 # The phone the mobile project runs as (Playwright's device list).
@@ -46,9 +48,9 @@ def app_of(project: str) -> str:
 
 
 def layer_of(project: str) -> str:
-    """The folder under tests/ a project runs: a browser's project runs UI tests."""
+    """The folder under tests/ a project runs: a browser's project runs UI tests, the account checks smoke's."""
     kind = kind_of(project)
-    return "ui" if kind in BROWSERS else kind
+    return "ui" if kind in BROWSERS else "smoke" if kind == "sign-in" else kind
 
 
 def browser_of(project: str) -> str:
@@ -68,7 +70,7 @@ def timing_of(project: str | None) -> Timing:
 def retries_of(project: str | None) -> int:
     """Retries when the run names none: smoke never retries, e2e once, the rest twice in CI and once on a machine."""
     kind = kind_of(project) if project else None
-    if kind == "smoke":
+    if kind in ("smoke", "sign-in"):
         return 0
     if kind == "e2e":
         return 1
@@ -76,15 +78,16 @@ def retries_of(project: str | None) -> int:
 
 
 def projects_of(file: str, tags: list[str]) -> list[str]:
-    """The projects a test of `file` (from the test home, `/`) runs in. The sign-in smoke runs once per app; a file
-    of an app the map does not list belongs to none."""
+    """The projects a test of `file` (from the test home, `/`) runs in. Each smoke file runs once per app, in its own
+    project; a file of an app the map does not list belongs to none."""
     parts = file.split("/")
     if len(parts) < 3 or parts[0] != "tests" or parts[1] not in LAYERS:
         return []
     layer = parts[1]
     apps = [platform.slug for platform in platforms()]
     if layer == "smoke":
-        return [name("smoke", app) for app in apps] if parts[-1] == SMOKE_FILE else []
+        kind = SMOKE_FILES.get(parts[-1])
+        return [name(kind, app) for app in apps] if kind else []
     if not parts[-1].endswith(f"_{layer}_test.py"):
         return []
     if is_registered():

@@ -172,6 +172,94 @@ export function mergesOfSources(sources, since, options) {
   return { sources: read, keyed, unkeyed };
 }
 
+/**
+ * The ticket keys a subject names: SHOP-12, the short form SHOP-12/13 (two tickets), and a merge's branch name in
+ * lower case (`Merge branch 'story/shop-14-wishlist'` → SHOP-14). `keyPattern` as the map's tracker spells a key.
+ */
+export function ticketKeysOf(subject, keyPattern = GENERIC_KEY) {
+  const keys = new Set();
+  for (const [, key, more] of subject.matchAll(new RegExp(`\\b(${keyPattern})((?:/\\d+)*)`, "g"))) {
+    keys.add(key);
+    const prefix = key.replace(/\d+$/, "");
+    for (const each of more.split("/").filter(Boolean)) keys.add(`${prefix}${each}`);
+  }
+  const branch = /^Merge branch '([^']+)'/.exec(subject)?.[1];
+  const whole = new RegExp(`^(?:${keyPattern})$`);
+  for (const [, key, number] of branch?.matchAll(/(?:^|[/_-])([a-z][a-z0-9]+)-(\d+)\b/gi) ?? []) {
+    const upper = `${key.toUpperCase()}-${number}`;
+    if (whole.test(upper)) keys.add(upper);
+  }
+  return [...keys];
+}
+
+/**
+ * The stand's address of an app's web app: the `.env` name its map row gives (§Apps and services, kind `UI`), read
+ * from the shell first, then .env. Undefined when the map or .env holds none.
+ */
+export function standAddressOf(root, slug) {
+  const mapFile = path.join(root, "specs", "project-map.md");
+  const map = fs.existsSync(mapFile) ? fs.readFileSync(mapFile, "utf8").replace(/\r\n/g, "\n") : "";
+  const section = /^## Apps and services\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(map)?.[1] ?? "";
+  const row = section
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) => line.split("|").slice(1).map((cell) => cell.trim()))
+    .find(([app, , kind]) => app === slug && /^ui\b/i.test(kind ?? ""));
+  const name = /`([A-Z0-9_]+)`/.exec(row?.[3] ?? "")?.[1];
+  if (!name) return undefined;
+  const envFile = path.join(root, ".env");
+  const fromFile = fs.existsSync(envFile) ? new RegExp(`^[ \\t]*${name}[ \\t]*=[ \\t]*["']?([^"'\\r\\n#]*)`, "m").exec(fs.readFileSync(envFile, "utf8"))?.[1] : undefined;
+  const value = (process.env[name] ?? fromFile ?? "").trim();
+  return /^https?:\/\/\S+$/.test(value) ? value : undefined;
+}
+
+/**
+ * When the build the stand serves was made: the newest Last-Modified of its start page's own scripts (the bundle a
+ * deploy replaces), else of the page itself. Read-only, no sign-in: a start page that sends elsewhere (a sign-in
+ * server) is said, never read. Returns { address, built?, from?, error? } — `built` an ISO time.
+ */
+export async function standBuild(address, { timeout = 8_000 } = {}) {
+  const get = (url, method = "GET") => fetch(url, { method, redirect: "follow", signal: AbortSignal.timeout(timeout) });
+  try {
+    const page = await get(address);
+    const origin = new URL(address).origin;
+    if (new URL(page.url).origin !== origin) return { address, error: `the start page sends to ${new URL(page.url).origin} (a sign-in?)` };
+    const html = await page.text();
+    const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(([, src]) => new URL(src, page.url)).filter((url) => url.origin === origin);
+    let found;
+    for (const url of scripts.slice(0, 6)) {
+      const modified = (await get(url.href, "HEAD").catch(() => undefined))?.headers.get("last-modified");
+      const at = modified ? Date.parse(modified) : NaN;
+      if (!Number.isNaN(at) && (!found || at > Date.parse(found.built))) found = { built: new Date(at).toISOString(), from: url.pathname };
+    }
+    const own = Date.parse(page.headers.get("last-modified") ?? "");
+    if (!found && !Number.isNaN(own)) found = { built: new Date(own).toISOString(), from: new URL(page.url).pathname };
+    return found ? { address, ...found } : { address, error: "no Last-Modified on its start page or its scripts" };
+  } catch (error) {
+    return { address, error: `not reached — ${String(error?.cause?.code ?? error?.name ?? error?.message ?? error)}` };
+  }
+}
+
+/**
+ * What reached a source's ref after a moment — merged later than the stand's build, so not on the stand: each commit on
+ * the ref's first-parent line committed after `after` (ISO), with the ticket keys its subject and, for a merge, the
+ * commits it brought name. Returns [{ commit, date, subject, keys }], newest first. Throws when git cannot read.
+ */
+export function mergedAfter(source, after, { timeout = 30_000, keyPattern = GENERIC_KEY } = {}) {
+  const ref = refOf(source);
+  const log = gitIn(source.repo, ["log", "--first-parent", ref, `--since=${after}`, "--format=%h%x1f%cI%x1f%P%x1f%s", "--", ...(source.folder ? [source.folder] : [])], timeout);
+  return log
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.split("\x1f"))
+    .filter(([, date]) => Date.parse(date) > Date.parse(after))
+    .map(([commit, date, parents, subject]) => {
+      const [first, ...merged] = parents.split(" ");
+      const brought = merged.length ? gitIn(source.repo, ["log", "--format=%s", `${first}..${commit}`], timeout).split("\n").filter(Boolean) : [];
+      return { commit, date, subject, keys: [...new Set([subject, ...brought].flatMap((each) => ticketKeysOf(each, keyPattern)))] };
+    });
+}
+
 const LAST_GREEN = (root) => path.join(root, "state", "last-green.json");
 
 /** When each app's last full green regression run started: { "<app>": "YYYY-MM-DDTHH:MM:SS" } (older: a bare day). */

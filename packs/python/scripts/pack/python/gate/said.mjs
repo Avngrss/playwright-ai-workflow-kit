@@ -18,7 +18,7 @@ export const rulesSaid = {
   checkTags: saidIn("spec", [
     ["a tag not registered", "a tag of specs/project-map.md §Allowed tags, registered with its \"apply when\" first"],
     ["a layer tag @api / @ui / @e2e (warning)", "none — the folder tests/<layer>/ says the layer"],
-    ["a smoke spec without @smoke, or with @regression", "the sign-in smoke carries @smoke only"],
+    ["a smoke spec without @smoke, or with @regression", "the template's smoke carries @smoke only"],
   ]),
   checkSmokeGroups: saidIn("spec", [["an E2E journey in smoke, a whole @describe tagged @smoke", "a feature's smoke is one API or UI test, tagged on its own"]]),
   checkRepeatedSetup: saidIn("spec", [["the same Setup call in several tests", "a fixture of the app (src/fixtures/<app>/data.py, or pages.py through a Page Object), taken as a parameter"]]),

@@ -1,18 +1,6 @@
-import { expect, type Page, type Response } from "@playwright/test";
-import { appReady } from "../../setup/app-wide";
+import { expect, type Page } from "@playwright/test";
 import { authConfig, resolve } from "../../setup/auth/auth-config";
 import { loginFormShown } from "../../setup/auth/form-login";
-
-/**
- * A public app (its ```auth block signs in nowhere) opened: its address answered, the page finished
- * loading by the app's own sign (the map's ```app-wide `ready when:`) and shows something — a blank
- * page means a dead stand too.
- */
-export async function expectAppOpened(page: Page, response: Response | null): Promise<void> {
-  expect(response?.ok() ?? true, `The app's address answers (status ${response?.status()})`).toBe(true);
-  await appReady(page);
-  await expect(page.locator("body :visible").first(), "The app shows its page, not a blank one").toBeVisible();
-}
 
 /**
  * Signed in = the page settled on the app's own address and the sign-in form (the map's first

@@ -112,10 +112,10 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.ok(["conftest.py", "pyproject.toml", "src/fixtures/test.py", "scripts/pack/python/read_source.py"].every((file) => fs.existsSync(path.join(dir, file))), "the Python pack's own files");
   assert.equal(pkg.devDependencies.pyright, "1.1.414", "the Python pack's own package (its type check)");
   assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\.venv\/$[\s\S]*^__pycache__\/$/m, "the venv and Python's caches stay out of git");
-  // The pack lists its own sign-in smoke; the type check without node_modules (no npm install here) says what to do.
+  // The pack lists its own smoke (the stand's, the accounts'); the type check without node_modules (no npm install here) says what to do.
   const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
   assert.equal(list.status, 0, list.stderr);
-  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file), ["tests/smoke/sign_in_smoke_test.py"]);
+  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file).sort(), ["tests/smoke/sign_in_smoke_test.py", "tests/smoke/stand_smoke_test.py"]);
   const typecheck = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "typecheck"], { cwd: dir, encoding: "utf8" });
   assert.match(typecheck.stderr, /pyright is not installed — npm install/);
 });

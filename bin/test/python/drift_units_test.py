@@ -107,7 +107,7 @@ def test_a_run_sums_up_as_the_typescript_pack_sums_it_up():
         data = run_summary([_entry(home, t) for t in tests], every["startedAt"], home, bool(case.get("runner")), case.get("product"), now)
         if case.get("again") or case.get("againFails"):
             # The second pass's choice (scripts/run-tests.mjs secondPassOf): a cause a second try can tell apart, not the
-            # sign-in smoke, the first secondPassMax.
+            # smoke, the first secondPassMax.
             red = [t for t in data["tests"] if t["outcome"] == "unexpected" and t.get("cause") in rerun_causes() and not from_home(home, t["file"]).startswith("tests/smoke/")]
             rerun = [t["id"] for t in red[: second_pass_max()]]
             again = [t for t in tests if t["id"] in rerun] if case.get("againFails") else case["again"]

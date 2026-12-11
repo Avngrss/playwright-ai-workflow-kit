@@ -6,7 +6,7 @@
 0. **A fresh clone** (no `node_modules`, no `.venv`) — `npm install` first (its postinstall builds `.venv` from
    `pyproject.toml` with Python 3.11+ and fetches the Chromium this Playwright runs; no Python → it prints the
    install line: say it to the user), then `npm run test:list` and `npm run qa:gate` must pass with no feature tests
-   (the template's sign-in smoke is listed, skipped until an app has an ```auth block); a failure there is reported
+   (the template's stand and sign-in smoke are listed, skipped until an app is set up and has an ```auth block); a failure there is reported
    as it is, not worked around.
    Not a fresh clone → no `npm install` again for browsers. Browsers are never installed by hand (`playwright install`
    puts them where the agent's sandbox points PLAYWRIGHT_BROWSERS_PATH, an empty folder): the kit's runs use the OS
@@ -67,14 +67,16 @@ for a project's own login; the report says plainly it is project code for the us
 
 1. `npm run auth:check` — ✓ for the account (every role, when there are roles).
 2. The sign-in smoke is the template's `tests/smoke/sign_in_smoke_test.py` — skipped until the block exists, **never
-   edited or replaced**. Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
+   edited or replaced**. It stops nothing (its own project, `sign-in:<app>`): "is the stand alive?" is the template's
+   `tests/smoke/stand_smoke_test.py` (the map's `alive:` lines, no account), which the app's tests wait for — write an
+   `alive:` line when the address alone is no sign of the real app (a proxy's page, a health address). Everything app-specific comes from the block: `signed in when:` (it must tell the app from a
    sign-in page on the same host — e.g. `url starts with ${UI_BASE_URL}/app`, or a `text "…"` only the app shows)
    and `session check:` (a cheap "who am I" API request found in the signed-in app's requests and confirmed in the
    contract). It checks the first account only, on purpose.
 3. Run it, this app only: `npm run test:app -- <app> smoke`. No API base yet → the UI test first (`-g "web app"`),
    then §3.3 step 3, then the whole file. With roles, `npm run auth:sign-in -- <app> all` signs each one in the same
-   way. A public app (`ui: none` + `api: none`) has one test, "The web app opens": its address answers and its page
-   shows. **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's rows are
+   way (the stand smoke runs first). A public app (`ui: none` + `api: none`) has no account checks: its smoke is the
+   stand smoke alone. **Green = at least one test passed** — a run of skips only is not a smoke: the block or the app's rows are
    wrong.
 
 A failure is reported, not retried — the code never repeats a refused sign-in with the same login and password.
@@ -110,7 +112,7 @@ once more. A new password in `.env` gets one attempt on its own. Never loop.
 Turning a project back into the reusable kit — asked in words, no command of its own. Inventory and classify
 every file — **keep** (rules, skills, commands, reusable docs, package and config files such as `package.json`,
 `pyproject.toml`, the root `conftest.py`, `.gitignore` and a generic `.env.example`, generic scripts and workflow
-templates, the shared sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, the app conftests
+templates, the shared stand and sign-in smoke, `agents/mcp.json` with safe MCP only) · **remove** (tests, the app conftests
 under `tests/<layer>/<app>/`, plans, `src/<kind>/<app>/` folders, the product's map rows and blocks, known-bug rows,
 `src/**` code bound to the product even in a generic folder, sample tests not marked as templates, visual snapshot
 folders (`__screenshots__/`), product-only docs and URLs, committed credentials or sessions, app-specific CI) ·

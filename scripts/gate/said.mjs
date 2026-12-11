@@ -24,7 +24,7 @@ export const CORE_RULES_SAID = {
   ]),
   checkSpecPlacement: saidIn("spec", [
     ["a spec at another depth, in a folder not kebab-case, without its layer's suffix or not named after its feature folder", "tests/<layer>/<app>/<area>/<feature>/<feature><suffix> (or <feature>-<group><suffix>); a journey tests/e2e/<app>/<area>/<journey><suffix>"],
-    ["a smoke file besides the template's sign-in check", "a feature joins smoke with one of its own API or UI tests tagged @smoke"],
+    ["a smoke file besides the template's stand and sign-in checks", "a feature joins smoke with one of its own API or UI tests tagged @smoke"],
   ]),
   checkPlatformFolders: saidIn("spec", [["a spec or plan in an app folder the map does not list", "the app's rows in specs/project-map.md §Apps and services first — otherwise its tests run in no project"]]),
   checkSessionFiles: saidIn("home", [["a saved browser session outside state/", "sessions kept only in the git-ignored state/"]]),
