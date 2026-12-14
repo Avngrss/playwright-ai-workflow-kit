@@ -223,7 +223,8 @@ finding is fixed and the command run again, or answered with the check that hold
 **A big plan** — more than 8 ready scenarios — gets its own review before the confirm: `/review <plan path>`,
 the plan alone. The reviewer holds it to the plan rules and the cases (owners, routes, data, whole cases, nothing
 lost); each finding is fixed or answered, and the plan's header gets `- Review: independent <date> — …`. The gate
-fails such a plan without it, or changed after that date.
+fails such a plan without it, or changed after that date. A later change is re-reviewed by what changed only:
+`npm run plan:review -- <plan>` names it.
 
 ### Heal: `/heal`
 
