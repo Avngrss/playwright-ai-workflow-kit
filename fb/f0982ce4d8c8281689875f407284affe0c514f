@@ -1,0 +1,29 @@
+bin/test/python-home.mjs
+  s_3031ac2cbfea5d::t_9e78b665459693 23
+docs/backlog.md
+  s_3031ac2cbfea5d::t_43cc8874904719 20-33
+package-lock.json
+  s_3031ac2cbfea5d::t_269ef4f5b4899d 12-14,16-17,480-482,486-487,493,496-499,503,509,512-515,518-520,522,525,528-531,535,2574-2576,2580,2590-2592
+package.json
+  s_3031ac2cbfea5d::t_c0fdc69a99bcde 81-82
+packs/python/pyproject.toml
+  s_3031ac2cbfea5d::t_4164f71f7bd599 12
+packs/python/scripts/pack/python/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_dee2d055166f1b 74-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fbf0982ce4d8c8281689875f407284affe0c514f",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
