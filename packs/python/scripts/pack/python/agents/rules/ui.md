@@ -71,7 +71,8 @@ a read (the gate warns).
   the app's answer to an action and the test checks it.
 - `open()` waits for "content **or** empty state", never one only. A loaded or empty-state marker holds for
   every viewer and data state: check it live for each role the plan uses and both data states; match every
-  variant (`get_by_text(re.compile(r"(You have|This customer has) no orders yet"))`), naming them in a comment.
+  variant (`get_by_text(re.compile(r"(You have|This customer has) no orders yet"))`), naming them in a comment. A
+  regex handed to Playwright runs in the browser: JavaScript syntax only — no `(?P<name>…)`, `\A`, `\Z` (refused).
 - A move that opens a new tab (`target="_blank"`) returns the new tab's Page Object and the test continues
   there; not under test → open the target's address in its own tab instead:
 

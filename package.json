@@ -78,8 +78,8 @@
   "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
-    "@playwright/mcp": "^0.0.75",
-    "@playwright/test": "^1.64.1",
+    "@playwright/mcp": "^0.0.87",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.3",
     "allure": "^3.19.0",
     "allure-playwright": "^3.13.0",

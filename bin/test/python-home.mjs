@@ -20,7 +20,7 @@ const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
 const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
 // The plugin's and the support code's own (pytest-repeat: --repeat-each): Playwright (no browser needed but for the local sign-in app), pydantic,
 // Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown), datamodel-code-generator (api:types).
-const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", "playwright>=1.64,<1.65", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
+const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", "playwright>=1.66,<1.67", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
 
 const LOCK = `${VENV}.lock`;
 const LOCK_STALE_MS = 15 * 60_000;
