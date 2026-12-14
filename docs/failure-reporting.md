@@ -53,6 +53,11 @@ twice**. The smoke never runs again (a dead stand stops the run); `setting missi
 a run without npm gets none. Its traces and HTML report go to `test-results/second-pass/` and
 `playwright-report/second-pass/`.
 
+**Slow answers.** A test waits up to 20 s for a server answer it needs; none → `No answer within 20 s to
+<request>`. Answers over 5 s to a page's xhr or fetch go to one summary line, `🐢 Slow answers, over 5 s …`, by
+request with how often and the longest — `slowAnswers` in `reports/run-summary.json`. The stand is slow there,
+not the test.
+
 ## 2. The verdict comes first
 
 Every failure opens with two lines: the verdict, and `Cause: <cause>`. A cause gives its verdict; for a
@@ -101,7 +106,9 @@ trace. A failed test also gets Playwright's own artifacts:
 - a page snapshot in `test-results/**/error-context.md`.
 
 Open a trace with `npx playwright show-trace <trace.zip>` (Python: `.venv`'s python `-m playwright show-trace <trace.zip>`). The call log stays in the trace and in the
-Playwright HTML report (`playwright-report/`).
+Playwright HTML report (`playwright-report/`). `npm run trace:read -- test-results/<test folder>` prints a red
+test's trace as text — its steps, the page's requests and console errors on one clock, up to where it failed; the
+agent reads it before any heal (`--all` for the whole trace).
 
 ## 4. Colours, retries, known bugs
 
