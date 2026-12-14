@@ -1,0 +1,185 @@
+.claude/rules/00-project-map.md
+  s_3031ac2cbfea5d::t_bb4e50005f3c65 25,72-73
+.claude/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_642fa0da854398 25-26
+.claude/rules/api.md
+  s_3031ac2cbfea5d::t_1ea246953c6f42 89
+.claude/rules/claude-code.md
+  s_3031ac2cbfea5d::t_2d362c46a70223 10
+.claude/rules/code.md
+  s_3031ac2cbfea5d::t_3b52b9160aa7d1 61,249,260-261,296-297
+.claude/rules/plans.md
+  s_3031ac2cbfea5d::t_aa024666ce25ea 109-111,149-154,406-409,444-446,457-459,478-482,541-550
+.claude/rules/ui.md
+  s_3031ac2cbfea5d::t_f9dd9b11e13097 53-56,77-78
+.claude/skills/plan/SKILL.md
+  s_3031ac2cbfea5d::t_8878839b0e2cfa 294-296
+.claude/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_909d2fa8040a58 41,43-46,107-110,248-250,256-257,320-321,386,400
+.claude/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_912e948cf3512f 19,46,232-235,247,488-520
+.cursor/rules/00-project-map.mdc
+  s_3031ac2cbfea5d::t_3d02393c978f1f 29,76-77
+.cursor/rules/01-workflow.mdc
+  s_3031ac2cbfea5d::t_2c37b554351f98 29-30
+.cursor/rules/api.mdc
+  s_3031ac2cbfea5d::t_33b8f3539b2db6 88
+.cursor/rules/code.mdc
+  s_3031ac2cbfea5d::t_aa1210fdc9d304 61,249,260-261,296-297
+.cursor/rules/plans.mdc
+  s_3031ac2cbfea5d::t_08d1d980599580 110-112,150-155,407-410,445-447,458-460,479-483,542-551
+.cursor/rules/ui.mdc
+  s_3031ac2cbfea5d::t_1a6ed01a33d9fa 51-54,75-76
+.github/copilot-instructions.md
+  s_3031ac2cbfea5d::t_3b73a33774c004 10,46,93-94,126-127
+.github/instructions/api.instructions.md
+  s_3031ac2cbfea5d::t_7e2ef003f1b404 87
+.github/instructions/code.instructions.md
+  s_3031ac2cbfea5d::t_5efefc7fe5ea09 60,248,259-260,295-296
+.github/instructions/plans.instructions.md
+  s_3031ac2cbfea5d::t_e052287f4ef327 109-111,149-154,406-409,444-446,457-459,478-482,541-550
+.github/instructions/ui.instructions.md
+  s_3031ac2cbfea5d::t_1b2ff24395e29a 50-53,74-75
+.github/skills/plan/SKILL.md
+  s_3031ac2cbfea5d::t_d4179ee4631aaf 294-296
+.github/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_c43a60833ed7a6 41,43-46,107-110,248-250,256-257,320-321,386,400
+.github/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_b2dd644452a6be 19,46,232-235,247,488-520
+.github/workflows/playwright.yml
+  s_3031ac2cbfea5d::t_db80cc9e5d7656 80,100
+agents/notes/claude-code.md
+  s_3031ac2cbfea5d::t_ac458a13ba58e5 9
+agents/notes/copilot.md
+  s_3031ac2cbfea5d::t_7612858db18e66 8
+agents/rules/01-workflow.md
+  s_3031ac2cbfea5d::t_494d683a8f5a0b 28-29
+agents/rules/code.md
+  s_3031ac2cbfea5d::t_61ce81c070b687 115,126-127,143-144
+agents/rules/plans.md
+  s_3031ac2cbfea5d::t_f7b62d61160b24 109-111,148-153,405-408,443-445,456-458,477-481,540-549
+agents/skills/plan/SKILL.md
+  s_3031ac2cbfea5d::t_7ba99a73884ce0 293-295
+agents/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_5c1679895305b4 55-58,222-223,288
+agents/skills/verify/SKILL.md
+  s_3031ac2cbfea5d::t_b0301d8caf364a 18,45,224-227,239,457-489
+"docs/Layer Routing Algorithm.md"
+  s_3031ac2cbfea5d::t_a6e4ed33d3af89 346-347,437
+docs/auth-strategy.md
+  s_3031ac2cbfea5d::t_f6962f20dc3576 31-32,130,136-139
+docs/backlog.md
+  s_3031ac2cbfea5d::t_eeb35f40074ca8 20-28
+docs/failure-reporting.md
+  s_3031ac2cbfea5d::t_52fff4237b52b5 32-35,51,67,110-116
+docs/test-strategy.md
+  s_3031ac2cbfea5d::t_7ef03e88047b64 112-113,128,244
+docs/workflow.md
+  s_3031ac2cbfea5d::t_5661d2625ad7f6 40,85,318-326,462,595
+package-lock.json
+  s_3031ac2cbfea5d::t_9c63dcc50a1ac4 12,433-435,439-440,446,1867-1895
+package.json
+  s_3031ac2cbfea5d::t_703fe2500b834e 55-58,62,71-72
+pyproject.toml
+  s_3031ac2cbfea5d::t_5d89abc72b4617 12
+scripts/agent/help.mjs
+  s_3031ac2cbfea5d::t_ca33f0614e45ea 20,31,40,44
+scripts/agent/known-bugs.mjs
+  s_3031ac2cbfea5d::t_0d3b51aafeacfb 13-15,25,195-200
+scripts/agent/plan-confirm.mjs
+  s_3031ac2cbfea5d::t_793c25d3569cdb 106-113
+scripts/agent/plan-tools.mjs
+  s_3031ac2cbfea5d::t_65a80365c279c7 18-25,28,40,233-323
+scripts/agent/product-since.mjs
+  s_3031ac2cbfea5d::t_1d9b539df638a5 175-262
+scripts/agent/spoil-reading.mjs
+  s_3031ac2cbfea5d::t_19dd1b15d6f721 33-38,69
+scripts/agent/verify.mjs
+  s_3031ac2cbfea5d::t_a910cfb1f2f917 26,337,366,493
+scripts/auth.mjs
+  s_3031ac2cbfea5d::t_041dccc5a579d7 14,26,36-49,153-161,196-199,213-214,220-226
+scripts/gate/cases.mjs
+  s_3031ac2cbfea5d::t_7569cb5e4fce3d 7,151-189,331-341,357-360,642-735,737-739,745
+scripts/gate/layout.mjs
+  s_3031ac2cbfea5d::t_56294723f4d6f3 13-14,20,91-93
+scripts/gate/plans.mjs
+  s_3031ac2cbfea5d::t_8859982acb0395 52-53,94-101,240
+scripts/gate/said.mjs
+  s_3031ac2cbfea5d::t_2a105b9c42f81d 27,46-49,54-60
+scripts/pack/contracts.md
+  s_3031ac2cbfea5d::t_35524705280454 70-71,74,90-92,114,132,134-136,149,168
+scripts/pack/python.files
+  s_3031ac2cbfea5d::t_d337890e1592e5 4
+scripts/pack/python.mjs
+  s_3031ac2cbfea5d::t_ebbf0fc3cbb23b 36-37,46-47
+scripts/pack/python/agents/rules/00-project-map.md
+  s_3031ac2cbfea5d::t_48d9031fbddd6c 20,47-48
+scripts/pack/python/agents/rules/api.md
+  s_3031ac2cbfea5d::t_fcdfe50c0d08fa 106
+scripts/pack/python/agents/rules/code.md
+  s_3031ac2cbfea5d::t_248b4b3325e394 57,213
+scripts/pack/python/agents/rules/ui.md
+  s_3031ac2cbfea5d::t_514fa272ef1ea5 50-53,74-75
+scripts/pack/python/agents/skills/setup/SKILL.md
+  s_3031ac2cbfea5d::t_a48f798c7486e1 9,11-14,70-72,78-79,115
+scripts/pack/python/gate/repeats.mjs
+  s_3031ac2cbfea5d::t_bc3ebb8c4ae509 57-62,65
+scripts/pack/python/gate/said.mjs
+  s_3031ac2cbfea5d::t_d6d80620098264 21
+scripts/pack/python/run.mjs
+  s_3031ac2cbfea5d::t_3363b44b8878b3 9-12,35,37,156-157,266,270,292,387,421
+scripts/report/causes.json
+  s_3031ac2cbfea5d::t_9b8133f66b9a2d 3,6,16,18-24
+scripts/report/what-moved.mjs
+  s_3031ac2cbfea5d::t_60c76f4dc09ce2 11-14,25,64,70,73,114-127,131-132,134,136-139,161
+scripts/run-tests.mjs
+  s_3031ac2cbfea5d::t_12f541505b44f1 9,13-14,46,55-56,83,96,150,174-200,229-231,247-291,323-327
+specs/project-map.md
+  s_3031ac2cbfea5d::t_867971da204c51 93-99,110-111,126-129,137-146
+src/assertions/shared/http.py
+  s_3031ac2cbfea5d::t_09633c3aee27ee 100-101,106,146
+src/assertions/shared/sign_in.py
+  s_3031ac2cbfea5d::t_1960c5f0782b9e 12
+src/fixtures/api.py
+  s_3031ac2cbfea5d::t_613d2734565b6f 33-40
+src/fixtures/auth.py
+  s_3031ac2cbfea5d::t_68ef31a838adbb 15,20,22,44-56,79,92
+src/fixtures/pages.py
+  s_3031ac2cbfea5d::t_3b70ed83542e19 24,32,36,44-57,92-93,111-114,178-179
+src/reporting/failure_cause.py
+  s_3031ac2cbfea5d::t_78fd8bc53c2f79 167-173,179,285-295
+src/reporting/notes.py
+  s_3031ac2cbfea5d::t_4f8248d78a5965 7
+src/reporting/plugin.py
+  s_3031ac2cbfea5d::t_2514c965c349da 11,64,70,86,275-280,736,754,773,776,829,834-837,942
+src/reporting/projects.py
+  s_3031ac2cbfea5d::t_f24c3c203653f7 1-2,5,14,17-24,57,59,77-78,80,83-84,88-89,96-97
+src/reporting/report_tree.py
+  s_3031ac2cbfea5d::t_5e6365ef1f5a07 4,70-71
+src/reporting/run_summary.py
+  s_3031ac2cbfea5d::t_85eafedafe0b87 7-8,20,26-28,79,190-202,276-316,362-365,421-434,436-437,439-442,446-453,465-473,496,506-509,512-513,515-516,519-526,530,535-540,553-554,563-565,582,614-615
+src/setup/app_wide.py
+  s_3031ac2cbfea5d::t_4216db8294ce6a 15
+src/setup/auth/auth_config.py
+  s_3031ac2cbfea5d::t_2d7d81358af00b 225-227,309-320
+src/setup/request_capture.py
+  s_3031ac2cbfea5d::t_cc52ebb713ce8a 18-37,111-127,135-150
+tests/smoke/sign_in_smoke_test.py
+  s_3031ac2cbfea5d::t_49af16fe996885 1-2,4-6,18,21-22,25,77,80-81,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3dd2480bc614be05b31a9065f9cd6b10240d21f3",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
