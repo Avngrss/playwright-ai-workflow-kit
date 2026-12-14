@@ -251,7 +251,8 @@ template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in
 | Known bug — waiting for the fix | a known-bug test failing at its step | nothing |
 
 - Three colours only: green passed, red failed, grey a known bug still failing at its step; a pass on the
-  retry stays green, marked unstable. Allure's Categories tab lists the verdicts in that order, split by
+  retry (after the stand's error — the only one retried) stays green, and the summary lists it in one
+  "〰 Passed after the stand failed once" line, not in the table. Allure's Categories tab lists the verdicts in that order, split by
   cause, plus "Unstable — passed on a retry". A red test a second try can tell apart (the stand's, a check's) runs
   again alone after the run: failed again → "failed twice"; passed → the stand was slow, or unstable — not red.
 - **The run's summary** — in the terminal, `reports/run-summary.md` and `reports/run-summary.json`: a header (when ·
@@ -287,8 +288,8 @@ template's `src/assertions/shared/sort-filter.ts` — never a comparison loop in
 
 A flaky test passes and fails on the same code and stand — a defect of the test, its data or the stand,
 never of the assertion, and never hidden by waits, retries in the test body or a softened check.
-- `playwright.config.ts` retries once locally, twice on CI, the E2E project once, smoke never; a pass on the
-  retry is reported unstable. A test written or healed now passes without it (`npm run verify` runs once with
+- `playwright.config.ts` retries only the stand's errors (`causes.json` `retryOn`: no answer, 502–504, a dropped connection, a crashed browser) — once locally, twice on CI, the E2E project once, smoke never; any other failure is red at once; a pass on that
+  retry is the stand's hiccup (the 〰 line), never "unstable". `--retries N` typed for a run retries any failure. A test written or healed now passes without it (`npm run verify` runs once with
   `--retries=0`). `--repeat-each 3` only confirms, before its fix, a test that passed on a retry or fails now
   and then — never a plainly red one.
 - Classify, fix only that: **timing / locator** ("not found / not visible / detached", passes on rerun) → the

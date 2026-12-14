@@ -210,7 +210,7 @@ a TypeError, AttributeError or KeyError
 `safe_logger`
 
 <!-- pack:retries -->
-the kit's plugin retries once locally, twice on CI, the E2E project once, smoke never (pytest-rerunfailures)
+the kit's plugin retries only the stand's errors (`causes.json` `retryOn`: no answer, 502–504, a dropped connection, a crashed browser; pytest-rerunfailures `only_rerun`) — once locally, twice on CI, the E2E project once, smoke never; any other failure is red at once
 
 <!-- pack:fixed-wait -->
 `wait_for_timeout` / `time.sleep`

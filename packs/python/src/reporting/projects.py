@@ -11,7 +11,13 @@ import fnmatch
 import os
 from dataclasses import dataclass
 
+from src.reporting.failure_cause import vocabulary
 from src.setup.platforms import default_platform, is_registered, platforms
+
+# Default retries are for the stand's errors only (core's causes.json retryOn): how many, and the error patterns
+# pytest-rerunfailures matches (only_rerun) — the same ones playwright.config.ts gives its retries.
+_RETRY_ON = vocabulary()["retryOn"]
+STAND_ERRORS: list[str] = list(_RETRY_ON["patterns"])
 
 # The template's two smoke files: the stand (smoke:<app>, the app's other tests wait for it) and the accounts
 # (sign-in:<app>, after it; nothing waits for them).
@@ -68,13 +74,14 @@ def timing_of(project: str | None) -> Timing:
 
 
 def retries_of(project: str | None) -> int:
-    """Retries when the run names none: smoke never retries, e2e once, the rest twice in CI and once on a machine."""
+    """Retries when the run names none, of the stand's errors only (STAND_ERRORS): smoke never retries, e2e and the rest
+    as causes.json retryOn says (CI and a machine apart)."""
     kind = kind_of(project) if project else None
     if kind in ("smoke", "sign-in"):
         return 0
     if kind == "e2e":
-        return 1
-    return 2 if os.environ.get("CI") else 1
+        return int(_RETRY_ON["e2e"])
+    return int(_RETRY_ON["ci"] if os.environ.get("CI") else _RETRY_ON["machine"])
 
 
 def projects_of(file: str, tags: list[str]) -> list[str]:
