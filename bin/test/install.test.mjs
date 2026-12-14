@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ownerOf } from "../ownership.mjs";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -93,6 +93,16 @@ test("an install for GitHub Copilot: its instructions, rules by file, skills and
   assert.equal(JSON.parse(read(".github/hooks/playwright-ai-kit.json")).hooks.agentStop[0].command, "node scripts/agent/stop-check.mjs --agent copilot");
   assert.equal(JSON.parse(read(".mcp.json")).mcpServers.playwright.type, "stdio");
   for (const other of [".claude", ".cursor"]) assert.ok(!fs.existsSync(path.join(dir, other)), other);
+});
+
+test("a fresh Python test home passes its own gate — the pack's smokes and fixtures included", async (t) => {
+  const { pythonCommand } = await import(pathToFileURL(path.join(KIT, "packs", "python", "scripts", "pack", "python", "reader.mjs")).href);
+  if (!pythonCommand(KIT)) return t.skip("no Python 3.9+ on this machine (set AQA_PYTHON)");
+  const dir = tempFolder(t);
+  const result = install(dir, ".", "--agent", "claude", "--ci", "github", "--language", "python");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const gate = spawnSync(process.execPath, [path.join("scripts", "gate", "check.mjs")], { cwd: dir, encoding: "utf8", env: { ...process.env, AQA_BASE_BRANCH: "" } });
+  assert.equal(gate.status, 0, gate.stdout + gate.stderr);
 });
 
 test("--language python: the Python pack in place of the TypeScript one, the language recorded", (t) => {

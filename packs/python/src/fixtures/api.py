@@ -30,3 +30,11 @@ def api_request_context(playwright: Playwright, platform: str, request: pytest.F
     if pending is not None:
         pending()
     context.dispose()
+
+
+@pytest.fixture
+def bare_api(playwright: Playwright) -> Iterator[APIRequestContext]:
+    """No base address and no credentials, for full URLs (the template smokes; TS: Playwright's `request`)."""
+    context = playwright.request.new_context(ignore_https_errors=True)
+    yield context
+    context.dispose()
