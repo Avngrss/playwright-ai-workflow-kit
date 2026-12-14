@@ -1,0 +1,19 @@
+docs/backlog.md
+  s_2109be4dcd59a2::t_fd6d4d0672c605 23-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e8203acdaab0207581d12ecc359bac2761508a62",
+  "prompts": {},
+  "sessions": {
+    "s_2109be4dcd59a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_2109be4dcd59a2",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
