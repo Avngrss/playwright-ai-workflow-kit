@@ -1,0 +1,21 @@
+docs/failure-reporting.md
+  s_d51f6f7c842980::t_88ec762d9e5085 56-60,109-111
+docs/workflow.md
+  s_d51f6f7c842980::t_143768925dd649 226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90013959b1cc35329d58a5456e9ae6620668f7a3",
+  "prompts": {},
+  "sessions": {
+    "s_d51f6f7c842980": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d51f6f7c842980",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
