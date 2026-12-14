@@ -11,7 +11,7 @@ sign_in_smoke_test.py (`sign-in:<app>`), which nothing waits for.
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import Page, Playwright
+from playwright.sync_api import APIRequestContext, Page
 
 from src.fixtures.test import expect, step, test, use
 from src.setup.app_wide import app_ready
@@ -56,16 +56,14 @@ def test_stand_pages_open(platform: str, page: Page) -> None:
 @pytest.mark.aqa_apps.with_args(_has("api"))
 @use(role="none")
 @test("The stand answers: its API answers with no credentials", tag="@smoke")
-def test_stand_api_answers(platform: str, playwright: Playwright, request: pytest.FixtureRequest) -> None:
+def test_stand_api_answers(platform: str, bare_api: APIRequestContext) -> None:
     if not is_registered():
         pytest.skip(NOT_REGISTERED)
-    api = playwright.request.new_context(ignore_https_errors=True)
-    request.addfinalizer(api.dispose)
     for check in (each for each in alive_checks(platform) if each.kind == "api"):
         url = alive_url(platform, check)
         with step(f"Send {check.method} {check.path} with no credentials"):
             try:
-                status = api.fetch(url, method=check.method, fail_on_status_code=False, max_redirects=0).status
+                status = bare_api.fetch(url, method=check.method, fail_on_status_code=False, max_redirects=0).status
             except Exception as error:  # noqa: BLE001 — any failure to reach the stand reads as the stand's
                 pytest.fail(unreachable(url, error), pytrace=False)
         with step("Verify the stand answered"):
