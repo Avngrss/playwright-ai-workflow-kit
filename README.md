@@ -78,7 +78,7 @@ Objects and fixtures are written in the chosen language. The Python pack: [`pack
 | `.claude/`, `.cursor/`, `.github/`, `.mcp.json` | your AI's copies of `agents/` (`.github/workflows/` is the CI) | nobody — generated |
 | `specs/project-map.md` | apps, their `.env` names, sign-in, tags, locks — code and the gate read it | the agent (`/setup`) |
 | `specs/<app>/<area>/<feature>/<feature>.md` | a feature's plan; an E2E journey's: `specs/e2e/<app>/<area>/` | the agent (`/plan`), you confirm |
-| `tests/<api\|ui\|e2e>/<app>/…` | the tests; `tests/smoke/` holds the sign-in smoke | the agent (`/implement`) |
+| `tests/<api\|ui\|e2e>/<app>/…` | the tests; `tests/smoke/` holds the template's stand and sign-in smoke | the agent (`/implement`) |
 | `src/pages/<app>/`, `src/api/clients/<app>/`, `src/data/…/<app>/`, `src/fixtures/<app>/` | the app's Page Objects, API clients, test data, fixtures (Python: the app's folder in snake_case) | the agent |
 | `src/setup/`, `src/reporting/`, `src/fixtures/` (the shared files), `scripts/` | the kit's own machinery: sign-in, report, gate, verify | only on your request |
 | `.env` (`.env.example` lists the names) | addresses and test accounts — git-ignored | you, with `npm run env:prepare` |
@@ -130,6 +130,7 @@ to run it in four commands, no account needed.
 | `/triage` | three or more red tests, or a CI run |
 | `/coverage` | a TMS folder, case by case |
 | `/escaped-bugs` | a feature's tracker bugs since the last check — would the suite catch them? |
+| `/blocked` | every plan's Blocked cases at once — which can be planned again? |
 | `/review` | Cursor: an independent review of new tests, or of a big plan, in a new chat (Claude Code and Copilot run the `reviewer` agent themselves) |
 
 A run's summary ends with the command it needs next. Which command when: [Workflow](docs/workflow.md).

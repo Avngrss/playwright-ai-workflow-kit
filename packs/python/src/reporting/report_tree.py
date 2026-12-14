@@ -1,7 +1,7 @@
 """Report tree — the TypeScript pack's report-tree.ts: four levels, so a large suite stays navigable:
 
     <Platform> › <Area> › <Feature> › API | UI › <test>              (the plan spells the area and feature)
-    <Platform> › Smoke · is the stand alive › Sign-in › <test>       (the sign-in smoke)
+    <Platform> › Smoke · is the stand alive › Stand | Sign-in › <test>   (the template's stand and account checks)
     <Platform> › Smoke · is the stand alive › <Area> › <Feature> › <test>   (a feature's smoke test, in a smoke run)
     <Platform> › User journeys (E2E) › <Area> › <test>
 
@@ -67,8 +67,8 @@ def grouping_of(file: str, app: str | None = None, tags: list[str] | None = None
         return {}
     layer, platform, area, feature = (parts + [""] * 4)[:4]
     if layer == "smoke":
-        # The only smoke file: it runs once per app, under the app of its project.
-        place = {"feature": SMOKE, "story": "Sign-in"}
+        # stand_smoke_test.py and sign_in_smoke_test.py, the template's — each runs once per app, under the app of its project.
+        place = {"feature": SMOKE, "story": "Stand" if platform.startswith("stand_smoke") else "Sign-in"}
         return {"epic": epic_of(app), **place} if app and app != "default" else place
     epic = epic_of(platform)
     if layer == "e2e":

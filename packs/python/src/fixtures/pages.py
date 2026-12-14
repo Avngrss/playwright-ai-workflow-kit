@@ -21,6 +21,7 @@ import pytest
 from playwright.sync_api import Browser, Page, Playwright, Response
 
 from src.assertions.shared.answers import AnswersTo, AnswerTo
+from src.fixtures.auth import account_of
 from src.fixtures.base import prepared
 from src.reporting.notes import attach, failed, note
 from src.reporting.product_change import error_context
@@ -28,15 +29,30 @@ from src.reporting.readable_error import mask_secrets
 from src.reporting.steps import step
 from src.setup.app_messages import record_app_messages
 from src.setup.app_wide import install_app_wide_handlers, test_id_of
-from src.setup.auth.auth_config import Account, auth_config, require_role, who
+from src.setup.auth.auth_config import Account, auth_config, who
 from src.setup.auth.browser_session import browser_session, sign_in_here
 from src.setup.auth.form_login import login_form_shown
 from src.setup.platforms import missing_url
+from src.setup.request_capture import SLOW_ANSWER_MS
 
 SESSION_ENDED = (
     "The shared session ended during the run — this test was sent to the sign-in page. A test that signs out, changes "
     'the password or ends sessions needs a session of its own: @use(session="own").'
 )
+
+
+def _slow_answers_of(page: Page, found: list[str]) -> None:
+    """The server's answers later than SLOW_ANSWER_MS: listed under the run summary ("Slow answers"), so a test that
+    waited them out (request_capture's answer limit) does not hide a slow stand."""
+
+    def finished(request: Any) -> None:
+        if request.resource_type not in ("xhr", "fetch"):
+            return
+        took = (request.timing or {}).get("responseEnd", -1)
+        if took > SLOW_ANSWER_MS:
+            found.append(f"{request.method} {urlsplit(request.url).path} — {took / 1000:.1f} s")
+
+    page.on("requestfinished", finished)
 
 
 def _background_of(page: Page, found: list[str]) -> None:
@@ -73,6 +89,8 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     messages = record_app_messages(page.context)
     background: list[str] = []
     _background_of(page, background)
+    slow_answers: list[str] = []
+    _slow_answers_of(page, slow_answers)
     # A link with target="_blank" opens a tab of its own: it gets the app's overlay handling too, and when the test
     # fails while looking at the first tab, the failure names the new one (else it reads only as a timeout).
     tabs: list[Page] = []
@@ -90,6 +108,10 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     if found:
         attach("Background errors", found)
         note(request.node, "background-errors", found)
+    if slow_answers:
+        slow = "\n".join(slow_answers[:20])
+        attach("Slow answers", slow)
+        note(request.node, "slow-answers", slow)
     if not failed(request.node):
         return
     # A page still blank (the test failed before opening one) names nothing a person could open.
@@ -153,7 +175,8 @@ def page_as(
     opened = []
 
     def open_as(role: str) -> Page:
-        account = require_role(Account(platform, role))
+        # A role this machine's .env has no credentials for skips the test, as the test's own role does (auth.py).
+        account = account_of(platform, role)
         playwright.selectors.set_test_id_attribute(test_id_of(platform))
         context = prepared(browser.new_context(**{**browser_context_args, "storage_state": browser_session(browser, account)}), aqa_project)
         opened.append(context)

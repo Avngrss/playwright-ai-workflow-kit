@@ -1,7 +1,7 @@
 /**
  * The Python pack's runs (scripts/pack/contracts.md §Runs, §Run summary) — `npm run kit:test`. A selection reads as the
- * plugin's options the npm scripts always meant (packs/python/scripts/pack/python/run.mjs), the sign-in smoke runs
- * first in its own session, and the person's Playwright-style options are said in pytest's words. Then a small pytest
+ * plugin's options the npm scripts always meant (packs/python/scripts/pack/python/run.mjs), the stand smoke runs
+ * first in its own session (the account checks with the rest), and the person's Playwright-style options are said in pytest's words. Then a small pytest
  * session (a pass, a failed check, a skip with its reason, a pass on a retry, a test's own code error, a test out of
  * time, a spec that does not load) writes reports/run-summary.json with every field the contract names.
  * The session needs Python 3.11+ and a venv with pytest and pytest-rerunfailures (bin/test/python-home.mjs).
@@ -33,20 +33,24 @@ test("the person's Playwright options are said in pytest's words; the rest pass 
   assert.deepEqual(translateExtra(["--repeat-each=5"]).args, ["--count=5"]);
 });
 
-test("a run touching more than the smoke is two sessions: the apps' sign-in smoke, then the rest without it", () => {
+test("a run touching more than the smoke is two sessions: the apps' stand smoke, then the rest without it", () => {
   const [smoke, rest] = sessionsOf({ selection: { layers: ["smoke", "api", "ui", "e2e"], apps: ["shop"] }, extra: ["tests/ui/shop/a/b/b_ui_test.py:7", "--retries=0"] });
   assert.equal(smoke.smoke, true);
   assert.deepEqual(smoke.args.filter((arg) => !arg.startsWith("-n") && arg !== "auto" && arg !== "0" && arg !== "1" && !arg.startsWith("--dist")), ["--aqa-retries=0", "--aqa-project=smoke:shop", "tests/smoke"]);
   assert.ok(rest.args.includes("--aqa-project=ui:shop") && !rest.args.includes("--aqa-project=smoke:shop"));
   assert.ok(rest.args.includes("tests/ui/shop/a/b/b_ui_test.py") && rest.args.includes("--aqa-at=tests/ui/shop/a/b/b_ui_test.py:7"));
-  // The sign-in smoke alone (auth:sign-in), the second pass and --no-deps: one session.
-  assert.equal(sessionsOf({ selection: { layers: ["smoke"], apps: ["shop"] }, locations: ["tests/smoke/sign_in_smoke_test.py"] }).length, 1);
+  // The account checks (auth:sign-in): the stand smoke first, then the sign-in file in the app's sign-in project.
+  const [stand, accounts] = sessionsOf({ selection: { layers: ["sign-in"], apps: ["shop"] }, locations: ["tests/smoke/sign_in_smoke_test.py"] });
+  assert.ok(stand.smoke && stand.args.includes("--aqa-project=smoke:shop"));
+  assert.ok(accounts.args.includes("--aqa-project=sign-in:shop") && accounts.args.includes("tests/smoke/sign_in_smoke_test.py") && !accounts.args.includes("--aqa-project=smoke:shop"));
+  // The stand smoke alone, the second pass and --no-deps: one session.
+  assert.equal(sessionsOf({ selection: { layers: ["smoke"], apps: ["shop"] } }).length, 1);
   const [second] = sessionsOf({ projects: ["ui:shop"], locations: ["tests/ui/shop/a/b/b_ui_test.py:7"], workers: 1, retries: 0, secondPass: true });
   assert.deepEqual(second.args, ["-n", "0", "--aqa-retries=0", `--output=${path.join("test-results", "second-pass")}`, "--aqa-project=ui:shop", "tests/ui/shop/a/b/b_ui_test.py", "--aqa-at=tests/ui/shop/a/b/b_ui_test.py:7"]);
   assert.equal(sessionsOf({ selection: { layers: ["ui"], apps: ["shop"] }, extra: ["--no-deps"] }).length, 1);
   // test:failed: the smoke first, then pytest's last failures in every project past it.
   const [, failed] = sessionsOf({ selection: { lastFailed: true }, workers: 1 });
-  assert.ok(failed.args.includes("--aqa-last-failed") && failed.args.includes("--aqa-project=api*") && !failed.args.some((arg) => arg.startsWith("--aqa-project=smoke")));
+  assert.ok(failed.args.includes("--aqa-last-failed") && failed.args.includes("--aqa-project=api*") && failed.args.includes("--aqa-project=sign-in*") && !failed.args.some((arg) => arg.startsWith("--aqa-project=smoke")));
 });
 
 test("an option keeps its value; what chooses tests stays out of the smoke's session, the rest goes to both", () => {

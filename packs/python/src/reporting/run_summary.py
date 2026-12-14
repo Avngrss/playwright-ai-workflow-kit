@@ -4,7 +4,8 @@ so core, verify and the agents read a Python run as they read a TypeScript one.
 
 An entry is one test in one project, as the plugin keeps it: `id`, `title`, `file` (absolute, as the TypeScript
 summary keeps it), `line`, `project`, `plan`, `app`, `outcome` (`expected` · `unexpected` · `flaky` · `skipped`),
-`verdict`, `cause`, `check_by_hand`, `note`, `step`, `ticket`, `locator`, `dialog`, `changed`, `leftover`.
+`verdict`, `cause`, `check_by_hand`, `note`, `step`, `ticket`, `locator`, `dialog`, `changed`, `leftover`, and for a skipped
+test its reason (`skip`).
 """
 
 from __future__ import annotations
@@ -16,11 +17,15 @@ from pathlib import Path
 from typing import Any
 
 from src.reporting.failure_cause import verdicts, vocabulary
+from src.setup.request_capture import ANSWER_TIMEOUT_MS, SLOW_ANSWER_MS
 
 PRODUCT_CHANGED = "Not a bug — the product changed: refresh the plan"
 STAND = "Not a bug — the stand or its data"
 NOT_FOUND = "element not found"
 PASSED_AGAIN = "passed on its second pass"
+SIGN_IN = "sign-in or access"
+# The words a test skipped for missing credentials starts with (src/fixtures/auth.py) — the summary groups them by account.
+NO_CREDENTIALS = "No credentials on this machine:"
 NOT_RERUN = {
     "setting missing": "a rerun has the same settings",
     "stand data": "a rerun finds the same data",
@@ -71,7 +76,7 @@ def _first_pass_word(test: Data, home: Path, runner: bool) -> str | None:
     if cause not in rerun_causes():
         return None
     if from_home(home, test["file"]).startswith("tests/smoke/"):
-        return "no second pass — the sign-in smoke never runs again: a dead stand stops the run"
+        return "no second pass — the smoke never runs again: a dead stand stops the run"
     return "no second pass — the run stopped before it" if runner else "no second pass — run without npm run (scripts/run-tests.mjs gives one)"
 
 
@@ -182,6 +187,19 @@ def merges_line(merges: Data) -> str:
     return " · ".join(shown) if shown else "no changes"
 
 
+def stand_line(merges: Data, app: str | None = None) -> str | None:
+    """The stand's build when merges are missing from it (run-summary.ts standLine)."""
+    stand = merges.get("stand") or {}
+    built, after = stand.get("built"), stand.get("after") or []
+    if not built or not after:
+        return None
+    keys = list(dict.fromkeys(key for merge in after for key in merge.get("keys") or []))
+    shown = ", ".join(keys[:10] + [f"+{len(keys) - 10}"]) if len(keys) > 10 else ", ".join(keys)
+    if not shown:
+        shown = f"{len(after)} merge{'' if len(after) == 1 else 's'} without a ticket"
+    return f"Stand{f' {app}' if app else ''} built {built} — not on it: {shown}"
+
+
 def merges_since_words(merges: Data) -> str:
     return f"since the last green run ({merges['since']})" if merges.get("sinceGreen") else f"since {merges['since']} (no green run kept yet)"
 
@@ -255,6 +273,47 @@ def _completed(data: Data, total: int, skipped: int, home: Path, now: datetime |
     return out
 
 
+def slow_answer_rows(entries: list[Data]) -> list[Data]:
+    """The slow answers of the run's tests, by request, the slowest first (request_capture's SLOW_ANSWER_MS)."""
+    rows: dict[str, Data] = {}
+    for entry in entries:
+        for line in dict.fromkeys(entry.get("slowAnswers") or []):
+            found = re.match(r"^(.+) — ([\d.]+) s$", line.strip())
+            if not found:
+                continue
+            row = rows.setdefault(found.group(1), {"where": found.group(1), "times": 0, "longest": 0})
+            row["times"] += 1
+            row["longest"] = max(row["longest"], _number(found.group(2)))
+    return sorted(rows.values(), key=lambda row: -row["longest"])
+
+
+def _number(text: str) -> float | int:
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def _joined_rows(rows: list[Data]) -> list[Data]:
+    """Rows of two passes as one: a request's times added up, its longest kept."""
+    joined: dict[str, Data] = {}
+    for row in rows:
+        seen = joined.get(row["where"])
+        joined[row["where"]] = {"where": row["where"], "times": seen["times"] + row["times"], "longest": max(seen["longest"], row["longest"])} if seen else dict(row)
+    return sorted(joined.values(), key=lambda row: -row["longest"])
+
+
+def _times_of(row: Data) -> str:
+    return f"{row['times']}×, up to " if row["times"] > 1 else ""
+
+
+def slow_answers_line(rows: list[Data] | None) -> str | None:
+    """One line under the summary: the stand's slow answers — the tests waited them out, the stand's slowness stays in sight."""
+    if not rows:
+        return None
+    shown = [f"{row['where']} ({_times_of(row)}{row['longest']} s)" for row in rows[:5]]
+    more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
+    return f"🐢 Slow answers, over {SLOW_ANSWER_MS // 1000} s (a test waits up to {ANSWER_TIMEOUT_MS // 1000} s): {', '.join(shown)}{more}"
+
+
 def _cut(title: str, limit: int = 70) -> str:
     return f"{title[: limit - 1]}…" if len(title) > limit else title
 
@@ -300,6 +359,10 @@ def _verdict_reading(test: Data, data: Data, plan: str) -> tuple[str, str]:
     ticket = test.get("ticket")
     if verdict == "Known bug looks fixed — retest the ticket":
         return "known bug looks fixed" + (f": {ticket}" if ticket else ""), "run it once more — green twice: npm run known-bugs -- close"
+    if verdict == "The stand runs an older build — redeploy, then rerun":
+        older = changed.get("standOlder") or {}
+        tickets = ", ".join(older.get("tickets") or []) or "the change"
+        return f"the stand's build ({older.get('built') or 'older'}) lacks {tickets}", "redeploy the stand, then rerun"
     if verdict == "The test changed since it last passed — check the test first":
         change = changed.get("test") or {}
         how = "uncommitted here" if change.get("local") else change.get("commit") or "since the last green run"
@@ -355,12 +418,39 @@ def _order(test: Data) -> int:
     return every.index(verdict) if verdict in every else -1
 
 
+def _account_lines(entries: list[Data]) -> list[str]:
+    """The tests skipped for an account this machine has no credentials for, one line per account (src/fixtures/auth.py)."""
+    reasons: dict[str, int] = {}
+    for entry in entries:
+        reason = entry.get("skip") or ""
+        if entry["outcome"] == "skipped" and reason.startswith(NO_CREDENTIALS):
+            reasons[reason] = reasons.get(reason, 0) + 1
+    return [f"{reason[len(NO_CREDENTIALS):].strip()} — {count} test{'' if count == 1 else 's'} not run" for reason, count in reasons.items()]
+
+
+def _stopped_at_sign_in(test: Data) -> bool:
+    return test.get("cause") == SIGN_IN and test["outcome"] == "unexpected"
+
+
 def _rows_of(tests: list[Data]) -> list[Data]:
+    """The tests to list as rows: those that missed one locator as one row naming it; three or more red tests of one app
+    stopped at sign-in as one row (one account, one fix); the others one each."""
     missed_by = _by_locator(tests)
+    sign_in: dict[str, list[Data]] = {}
+    for test in tests:
+        if _stopped_at_sign_in(test):
+            sign_in.setdefault(test.get("app") or "", []).append(test)
     rows: list[Data] = []
     for test in tests:
         missed = missed_by.get(test.get("locator") or "", []) if test.get("locator") else []
-        if len(missed) < 2:
+        stopped = sign_in.get(test.get("app") or "", []) if _stopped_at_sign_in(test) else []
+        if len(stopped) >= 3:
+            if stopped[0] is test:
+                titles = ", ".join(_cut(t["title"], 40) for t in stopped[:3])
+                app = f" of {test['app']}" if test.get("app") else ""
+                more = ", …" if len(stopped) > 3 else ""
+                rows.append({**test, "title": f"{len(stopped)} tests{app} stopped at sign-in — {titles}{more}", "grouped": True})
+        elif len(missed) < 2:
             rows.append(test)
         elif missed[0] is test:
             rows.append({**test, "title": f"{len(missed)} tests miss the same locator {test['locator']}", "step": None, "members": missed})
@@ -370,6 +460,15 @@ def _rows_of(tests: list[Data]) -> list[Data]:
 def when_of(started_at: str) -> str:
     moment = datetime.fromisoformat(started_at.replace("Z", "+00:00")).astimezone()
     return f"{moment:%d/%m}, {moment:%H:%M}"
+
+
+def hiccups_line(tests: list[Data]) -> str | None:
+    """The tests that passed on a retry after the stand's error, in one line (run-summary.ts hiccupsLine)."""
+    if not tests:
+        return None
+    titles = ", ".join(_cut(t["title"]) for t in tests[:3])
+    more = f" +{len(tests) - 3}" if len(tests) > 3 else ""
+    return f"〰 Passed after the stand failed once (retried): {len(tests)} — {titles}{more}"
 
 
 def rendered(data: Data, home: Path) -> tuple[str, str]:
@@ -394,6 +493,7 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         return "\n".join(["", *(re.sub(r"^#+ ", "", line) for line in lines)]), "\n".join(lines) + "\n"
 
     failed = [t for t in data["tests"] if t["outcome"] != "flaky"]
+    # The stand down: its smoke failed for the stand (or the only account's sign-in) — nothing else ran.
     dead = next((t for t in failed if from_home(home, t["file"]).startswith("tests/smoke/") and t.get("cause") in ("stand unavailable", "sign-in or access")), None)
     if dead and counts["passed"] == 0:
         down = dead["cause"] == "stand unavailable"
@@ -403,21 +503,41 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         return done()
 
     waiting = [t for t in failed if t.get("cause") == "known bug"]
-    attention = [*sorted((t for t in failed if t.get("cause") != "known bug"), key=_order), *(t for t in data["tests"] if t["outcome"] == "flaky")]
+    # Passed on a retry after the stand's error (the only failures retried by default): the stand's hiccup, one line —
+    # never "unstable", nothing to heal.
+    hiccups = [t for t in data["tests"] if t["outcome"] == "flaky" and t.get("cause") == "stand unavailable" and t.get("secondPass") != PASSED_AGAIN]
+    attention = [*sorted((t for t in failed if t.get("cause") != "known bug"), key=_order), *(t for t in data["tests"] if t["outcome"] == "flaky" and t not in hiccups)]
     need_attention = len(attention) + len(data["leftovers"])
     slow = f" ({counts['slow']} only alone — the stand was slow)" if counts["slow"] else ""
+    shown_passed = counts["passed"] + counts["slow"] + len(hiccups)
+    hiccup_line = hiccups_line(hiccups)
     skipped = f" · {counts['skipped']} skipped" if counts["skipped"] else ""
+    # A role without credentials on this machine: its tests were skipped, never red — say whose and what to fill.
+    accounts = [f"🔑 {line}" for line in data.get("accounts") or []]
 
     if not need_attention and not waiting:
-        lines.append(f"# {head} — ✅ all {counts['passed'] + counts['slow']} passed{slow}{skipped}")
+        lines.append(f"# {head} — ✅ all {shown_passed} passed{slow}{skipped}")
+        if accounts:
+            lines.extend(["", *accounts])
+        if hiccup_line:
+            lines.extend(["", hiccup_line])
+        slow_line = slow_answers_line(data.get("slowAnswers"))
+        if slow_line:
+            lines.extend(["", slow_line])
         return done()
 
     lines.extend([f"# {head}", ""])
-    parts = [f"✅ {counts['passed'] + counts['slow']} passed{slow}", f"⏸ {len(waiting)} waiting on people" if waiting else "", f"❗ {need_attention} need attention" if need_attention else ""]
+    parts = [f"✅ {shown_passed} passed{slow}", f"⏸ {len(waiting)} waiting on people" if waiting else "", f"❗ {need_attention} need attention" if need_attention else ""]
     lines.append(" · ".join(part for part in parts if part) + skipped)
     for app, merges in product.items():
         which = f" {app}" if len(product) > 1 else ""
         lines.append(f"Product{which} {merges_since_words(merges)}: {merges_line(merges)}")
+        stand = stand_line(merges, app if len(product) > 1 else None)
+        if stand:
+            lines.append(stand)
+    lines.extend(accounts)
+    if hiccup_line:
+        lines.append(hiccup_line)
 
     if need_attention:
         lines.extend(["", "## ❗ Needs attention", "", "| Test | What happened | Likely why | What to do |", "|---|---|---|---|"])
@@ -430,7 +550,8 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
                 why, todo = _reading(test, data)
                 members = test.get("members")
                 what = NOT_FOUND + " — " + ", ".join(f"{from_home(home, m['file'])}:{m['line']}" for m in members) if members else _happened(test)
-            lines.append(f"| {_cell(_cut(test['title']))} | {_cell(what)} | {_cell(why)} | {_cell(todo)} |")
+            title = test["title"] if test.get("grouped") else _cut(test["title"])
+            lines.append(f"| {_cell(title)} | {_cell(what)} | {_cell(why)} | {_cell(todo)} |")
         for title in data["leftovers"]:
             lines.append(f"| {_cell(_cut(title))} | cleanup failed | data may be left on the stand | npm run data:sweep |")
 
@@ -439,6 +560,9 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         for test in waiting:
             lines.append(f"- {_cut(test['title'])} — {waiting_line(test.get('ticket'))}")
 
+    slow_line = slow_answers_line(data.get("slowAnswers"))
+    if slow_line:
+        lines.extend(["", slow_line])
     lines.append("")
     if data["stalePlans"]:
         lines.append("Plans to refresh: " + ", ".join(data["stalePlans"]))
@@ -455,7 +579,7 @@ def run_summary(entries: list[Data], started_at: str, home: Path, runner: bool, 
         word = _first_pass_word(test, home, runner)
         if word:
             test["secondPass"] = word
-    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps")}
+    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps"), "slowAnswers": slow_answer_rows(entries), "accounts": _account_lines(entries)}
     return _completed(data, len(entries), len([e for e in entries if e["outcome"] == "skipped"]), home, now)
 
 
@@ -487,7 +611,8 @@ def after_second_pass(first: Data, again: list[Data], home: Path, product: Data 
     tests = [{**t, "outcome": "flaky"} if t.get("secondPass") == PASSED_AGAIN else t for t in words if t not in slow]
     leftovers = list(dict.fromkeys([*first.get("leftovers", []), *(e["title"] for e in again if e.get("leftover"))]))
     looked = (product or {}).get("apps") or first.get("product")
-    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked}
+    slow_answers = _joined_rows([*(first.get("slowAnswers") or []), *slow_answer_rows(again)])
+    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked, "slowAnswers": slow_answers, "accounts": first.get("accounts")}
     counts = first.get("counts", {})
     return _completed(data, counts.get("total", 0), counts.get("skipped", 0), home, now)
 

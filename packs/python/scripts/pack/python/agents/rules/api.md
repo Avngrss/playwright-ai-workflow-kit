@@ -103,7 +103,7 @@ model rides on the case's own call.
   A model contradicting an assertion is Critical.
 
 <!-- pack:http-checks -->
-- HTTP checks in the step: `order = answer_of(orders.create(payload))` reads `Answer(status, body, says)`
+- HTTP checks in the step: `order = answer_of(orders.create(payload))` reads `Answer(status, body, says, text)`
   without judging, then `assert order.status == 201, order.says` and checks of `order.body` (`code.md`
   §Checks in the step). Never `assert response.status == …` + `response.json()` + checks; an `expect_*` check
   helper in a spec being written is warned by the gate.

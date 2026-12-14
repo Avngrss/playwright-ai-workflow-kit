@@ -2,7 +2,7 @@
  * How verify reads a spoiled check (scripts/agent/spoil-reading.mjs) — `npm run kit:test`: from the run summary's
  * rows (results[]) against the test list's spans taken before the spoil — red at its line (the frame on it or in the
  * same check), red elsewhere (another line, a stand cause, a spoiled `check:` whose answer failed its status first),
- * blind (a pass), not run (the spec does not load, the sign-in smoke failed, a row that did not run).
+ * blind (a pass), not run (the spec does not load, the stand smoke failed, a row that did not run).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -51,11 +51,14 @@ test("a stand cause or a missing screenshot baseline is never the check; a pass 
   assert.deepEqual(readSpoil(spoil(4), run(row({ status: "passed", cause: null, failedSteps: [], frameLine: null, message: null }))), { result: "green — blind", why: "it passes with the spoiled line" });
 });
 
-test("not run: the spoiled spec does not load (errors[] names it), the sign-in smoke failed, a row that never ran", () => {
+test("not run: the spoiled spec does not load (errors[] names it), the stand smoke failed, a row that never ran", () => {
   const syntax = { tests: [], errors: [{ file: FILE, line: 4, message: "SyntaxError: Unexpected token ','" }], out: "" };
   assert.deepEqual(readSpoil(spoil(4), syntax), { result: "not run", why: "the spoiled spec does not load (a syntax error) — give the whole line as written, its brackets and indentation kept" });
-  const smoke = row({ id: "s1", file: "tests/smoke/sign-in.smoke.spec.ts", title: "shop signs in", layer: "smoke", project: "smoke:shop" });
-  assert.equal(readSpoil(spoil(4), run(smoke, row({ status: "skipped", ran: false, cause: null, message: null }))).why, "the app's sign-in smoke failed");
+  const smoke = row({ id: "s1", file: "tests/smoke/stand.smoke.spec.ts", title: "The stand answers: page /", layer: "smoke", project: "smoke:shop" });
+  assert.equal(readSpoil(spoil(4), run(smoke, row({ status: "skipped", ran: false, cause: null, message: null }))).why, "the app's stand smoke failed — the stand did not answer");
+  // A refused sign-in (the account checks, sign-in:<app>) stops nothing: the row that did not run has its own reason.
+  const signIn = row({ id: "s2", file: "tests/smoke/sign-in.smoke.spec.ts", title: "The user is signed in to the web app", layer: "smoke", project: "sign-in:shop" });
+  assert.equal(readSpoil(spoil(4), run(signIn, row({ status: "skipped", ran: false, cause: null, message: null }))).why, "it did not run — test-results/verify.log says why");
   assert.equal(readSpoil(spoil(4), run(row({ status: "skipped", ran: false, cause: null, message: null }))).why, "it did not run — test-results/verify.log says why");
 });
 

@@ -74,7 +74,7 @@ gitleaks:
     API_BASE_URL: $API_BASE_URL
   before_script:
     - npm ci
-    # Chromium always: every project waits for the app's sign-in smoke, which runs in Chromium.
+    # Chromium always: every project waits for the app's stand smoke, which runs in Chromium.
     - npx playwright install --with-deps chromium "$PLAYWRIGHT_BROWSER"
   after_script:
     - |

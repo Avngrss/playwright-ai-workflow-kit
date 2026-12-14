@@ -114,3 +114,52 @@ def test_an_answer_read_without_judging_names_who_answered_what():
     answer = answer_of(FakeCall(401, "https://api.shop.test/api/orders", {"error": "expired"}, {"www-authenticate": 'Bearer error="invalid_token"'}))
     assert answer.status == 401 and answer.body == {"error": "expired"}
     assert answer.says.startswith('/api/orders answered 401 — the API did not accept the session (Bearer error="invalid_token")')
+
+
+class _Wait:
+    """page.expect_response as a context manager whose answer never comes: its exit times out, unless the action failed."""
+
+    def __init__(self, timeout: float) -> None:
+        self.timeout = timeout
+
+    def __enter__(self) -> "_Wait":
+        return self
+
+    def __exit__(self, _type: Any, error: Any, _trace: Any) -> None:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+        # As Playwright's own: an error in flight cancels the wait, which then raises nothing of its own.
+        if error:
+            return
+        raise PlaywrightTimeout(f"Timeout {self.timeout}ms exceeded while waiting for event \"response\"")
+
+    def is_done(self) -> bool:
+        return False
+
+
+class _SilentPage:
+    def __init__(self) -> None:
+        self.timeouts: list[float] = []
+
+    def expect_response(self, _predicate: Any, timeout: float) -> _Wait:
+        self.timeouts.append(timeout)
+        return _Wait(timeout)
+
+
+def test_an_answer_waits_20_s_and_a_missing_one_names_its_request_a_clicks_own_time_out_stays_its_own():
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    from src.setup.request_capture import ANSWER_TIMEOUT_MS, AwaitedRequest, answers_of, when_answered
+
+    page = _SilentPage()
+    with pytest.raises(TimeoutError, match=r"No answer within 20 s to GET …/api/orders — the stand did not answer"):
+        answers_of(page, [AwaitedRequest("/api/orders", "get")], lambda: None)
+    with pytest.raises(TimeoutError, match=r"No answer within 20 s to a request to …/api/report"):
+        when_answered(page, ["api/report"], lambda: None)
+    assert page.timeouts == [ANSWER_TIMEOUT_MS, ANSWER_TIMEOUT_MS] == [20_000, 20_000]
+
+    def click_times_out() -> None:
+        raise PlaywrightTimeout("Timeout 10000ms exceeded. waiting for locator('Save')")
+
+    with pytest.raises(PlaywrightTimeout, match="waiting for locator"):
+        answers_of(_SilentPage(), [AwaitedRequest("/api/orders")], click_times_out)

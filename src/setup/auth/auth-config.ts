@@ -96,9 +96,9 @@ const cache = new Map<string, AuthConfig>(); // memo: each app's ```auth block
 export const SINGLE_ACCOUNT = "user";
 
 /**
- * The accounts the sign-in smoke checks. The smoke asks "is the stand alive?", and every other test
- * of the app waits for it — so it checks the first account only: a further role's broken password
- * must not stop the whole app. `npm run auth:sign-in -- <app> <role|all>` checks the others (it
+ * The accounts the sign-in smoke checks (its own project, sign-in:<app> — nothing waits for it; "is the stand
+ * alive?" is the stand smoke's) — the first account only, so a run spends one sign-in on it.
+ * `npm run auth:sign-in -- <app> <role|all>` checks the others (it
  * sets AQA_SIGN_IN=<app>:<role|all>) — when login is set up, a role is added, or a role's session
  * is needed to explore with.
  */
@@ -253,6 +253,19 @@ export function resolveAll(templates: string[], account?: Account): string[] {
 }
 
 export const resolve = (template: string, account?: Account): string => resolveAll([template], account)[0];
+
+/**
+ * The `.env` names an account signs in with — its login, password and key, and the token request's and sign-in
+ * request's fields — that this machine's .env leaves empty. Addresses are not among them: a missing address is the
+ * stand smoke's to name.
+ */
+export function missingCredentials(account: Account): string[] {
+  const { ui, api } = authConfig(account.platform);
+  const templates = [ui.login, ui.password, api.key, ...[...api.tokenFields, ...api.loginBody].map(([, value]) => value)]
+    .filter((template): template is string => !!template)
+    .map((template) => forAccount(template, account));
+  return [...new Set(templates.flatMap((template) => envNames(template, account.role)))].filter((name) => !process.env[name]?.trim());
+}
 
 /**
  * A template as a role with an account of its own reads it: the first account's login, password or

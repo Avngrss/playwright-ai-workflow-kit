@@ -35,6 +35,7 @@ export type Cause =
 /** The verdicts, in the order the report and the summary list them — who acts first (core's scripts/report/causes.json). */
 export const VERDICTS = vocabulary.verdicts as unknown as readonly [
   "Known bug looks fixed — retest the ticket",
+  "The stand runs an older build — redeploy, then rerun",
   "The test changed since it last passed — check the test first",
   "The product changed here — its ticket decides: a bug or intended",
   "No change found where it failed — a bug, or the stand's data or deploy",
@@ -50,7 +51,7 @@ export type Verdict = (typeof VERDICTS)[number];
 const VERDICT_OF = Object.fromEntries(vocabulary.causes.map(({ label, verdict }) => [label, verdict])) as Record<Cause, Verdict>;
 /** What moved under the test may override a cause's verdict (causes.json `moved`): a check, a wait, a product-side cause. */
 const MOVED_OF = Object.fromEntries(vocabulary.causes.map((cause) => [cause.label, "moved" in cause ? cause.moved : undefined])) as Record<Cause, "check" | "wait" | "product" | undefined>;
-const MOVED = vocabulary.movedVerdicts as { test: Verdict; product: Verdict; nothingFound: Verdict };
+const MOVED = vocabulary.movedVerdicts as { standOlder: Verdict; test: Verdict; product: Verdict; nothingFound: Verdict };
 
 /** A known bug a test is marked with (specs/known-bugs.md): its ticket and the step it fails at. */
 export interface KnownBugMark {
@@ -160,12 +161,20 @@ const RULES: Rule[] = [
     checkByHand: () =>
       "Find on the stand what the message names (the plan's Data line says where it comes from). Gone or changed → restore it or change the lookup; still there → the lookup is wrong.",
   },
+  // Two navigations at once — a page opened while the app still moved elsewhere (a sign-out, a sign-in, a save that
+  // opens a page): the test's timing, before any sign-in or stand reading of the same message.
+  {
+    cause: "test code",
+    matches: ({ message }) => /is interrupted by another navigation/i.test(message),
+    checkByHand: () =>
+      "Not the stand: two navigations raced — the test went to a page while the app was still moving to another (a sign-out, a sign-in, a save that opens a page). Make the step wait for where the first one lands (its page or a sign of it), then go on.",
+  },
   {
     cause: "sign-in or access",
     matches: ({ message, sessionEnded }) =>
       sessionEnded ||
       // The browser's sign-in, the API's own (a login request, a token endpoint), a paused account, a map line to fix.
-      /did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b/.test(headlineOf(message)),
+      /did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|not tried again with the same login and password|login or password is wrong|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b/.test(headlineOf(message)),
     checkByHand: () =>
       "Sign in once by hand as this test's account in a fresh browser — never retry a failing password: each wrong one counts toward a lock. Signed in but refused (403) → compare the account's rights with the case's role.",
   },
@@ -308,6 +317,12 @@ function movedUnder(cause: Cause, facts: FailureFacts, note?: string): Explained
   const kind = MOVED_OF[cause];
   if (!moved || !kind) return undefined;
   const at = (verdict: Verdict, checkByHand: string): Explained => ({ verdict, cause, checkByHand, note });
+  // First: the change that explains it is not on the stand yet (merged after the build it serves) → a deploy, never a heal.
+  if (moved.standOlder) {
+    const { built, tickets, by } = moved.standOlder;
+    const what = by === "test" ? `The test changed for ${tickets.join(", ")}` : `The product changed what ${stepOf(facts)} checks in ${tickets.join(", ")}`;
+    return at(MOVED.standOlder, `${what}, merged after the build the stand serves (built ${built}). The stand has not got it: do not heal the test to what the stand shows now — redeploy the stand, then rerun.`);
+  }
   if (moved.test) {
     const how = moved.test.local ? `is changed on this machine, not committed (${moved.test.files.join(", ")})` : `changed in ${moved.test.commit} (${moved.test.files.join(", ")})`;
     return at(MOVED.test, `The test, its plan or what it uses ${how} after the last green run (${moved.since}). Read that change against the case first; the test right → the product is next (npm run product:changes).`);

@@ -15,6 +15,26 @@ from urllib.parse import urlsplit
 if TYPE_CHECKING:
     from playwright.sync_api import Page, Request, Response
 
+# How long a test waits for the server's answer to its action: apart from a click's limit, a test stand may answer a
+# report in seconds. An answer later than SLOW_ANSWER_MS is listed under the run summary ("Slow answers", the page
+# fixture) — the limit lets the test pass, the list keeps the stand's slowness in sight.
+ANSWER_TIMEOUT_MS = 20_000
+SLOW_ANSWER_MS = 5_000
+
+
+def _no_answer(what: list[str]) -> TimeoutError:
+    """A wait that ran out names the requests it waited for, not only the milliseconds."""
+    return TimeoutError(f"No answer within {ANSWER_TIMEOUT_MS // 1000} s to {', '.join(what)} — the stand did not answer, or the action sent no such request")
+
+
+def _pending(waiting: list[Any], named: list[str]) -> list[str]:
+    """The requests still unanswered — every one when the waits cannot say."""
+    try:
+        left = [name for name, each in zip(named, waiting) if not each.is_done()]
+    except Exception:  # noqa: BLE001
+        left = []
+    return left or named
+
 
 def capture_requests(page: Page, method: str, path_pattern: re.Pattern[str] | str) -> list[str]:
     """The URLs of matching requests the page sends from now on; the spec checks the returned list."""
@@ -88,12 +108,23 @@ def answers_of(page: Page, requests: list[AwaitedRequest], action: Callable[[], 
     """Runs `action`, then the page's answers to `requests`, in their order — each matched by its method and the end of
     its path (a GET and a PUT to one address are told apart); one request named twice takes its first and its second
     answer. The `answer_to` fixture's listener: the answers it checks as the case's truth."""
-    with ExitStack() as stack:
-        waiting = []
-        for index, request in enumerate(requests):
-            nth = sum(1 for earlier in requests[:index] if _key(earlier) == _key(request))
-            waiting.append(stack.enter_context(page.expect_response(_nth(_answering(request), nth))))
-        action()
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    named = [f"{request.method.upper() if request.method else 'a request to'} …/{request.path.lstrip('/')}" for request in requests]
+    waiting: list[Any] = []
+    acted = False
+    try:
+        with ExitStack() as stack:
+            for index, request in enumerate(requests):
+                nth = sum(1 for earlier in requests[:index] if _key(earlier) == _key(request))
+                waiting.append(stack.enter_context(page.expect_response(_nth(_answering(request), nth), timeout=ANSWER_TIMEOUT_MS)))
+            action()
+            acted = True
+    except PlaywrightTimeout as error:
+        # The action's own time-out (a click) is its own failure; only a wait that ran out names the requests.
+        if not acted:
+            raise
+        raise _no_answer(_pending(waiting, named)) from error
     return [HeldResponse(each.value) for each in waiting]
 
 
@@ -101,7 +132,20 @@ def when_answered(page: Page, paths: list[str], action: Callable[[], Any]) -> li
     """Runs `action`, then waits for the server's answers to the requests whose path ends with each of `paths` — a Page
     Object's one network wait, when its screen gives no sign that new data arrived (figures change in place). It only
     waits: what the case takes as truth from an answer the spec takes through `answer_to`."""
-    with ExitStack() as stack:
-        waiting = [stack.enter_context(page.expect_response(lambda response, path=path: urlsplit(response.url).path.endswith(path))) for path in paths]
-        action()
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    named = [f"a request to …{'' if path.startswith('/') else '/'}{path}" for path in paths]
+    waiting: list[Any] = []
+    acted = False
+    try:
+        with ExitStack() as stack:
+            for path in paths:
+                waiting.append(stack.enter_context(page.expect_response(lambda response, path=path: urlsplit(response.url).path.endswith(path), timeout=ANSWER_TIMEOUT_MS)))
+            action()
+            acted = True
+    except PlaywrightTimeout as error:
+        # The action's own time-out (a click) is its own failure; only a wait that ran out names the requests.
+        if not acted:
+            raise
+        raise _no_answer(_pending(waiting, named)) from error
     return [HeldResponse(each.value) for each in waiting]

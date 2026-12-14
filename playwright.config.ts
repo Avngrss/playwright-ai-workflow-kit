@@ -1,6 +1,7 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
 import dotenv from "dotenv";
+import vocabulary from "./scripts/report/causes.json";
 import path from "node:path";
 import { testIdOf, zoneAndLocaleOf } from "./src/setup/app-wide";
 import { preferOsCacheOverSandbox } from "./src/setup/browsers-path";
@@ -15,17 +16,25 @@ skipIpv6LookupWhenAsked();
 if (process.env.TEST_WORKER_INDEX !== undefined) process.env.TZ = "UTC";
 
 type Options = { platform: string };
+
+/**
+ * Retries only for the stand's errors (scripts/report/causes.json `retryOn`): no answer, a 502–504, a dropped
+ * connection, a crashed browser. A failed check, a missing element or the test's own code is red on its first run —
+ * never "passed on a retry". `--retries N` on the command line retries any failure.
+ */
+const STAND_ERROR = new RegExp(vocabulary.retryOn.patterns.join("|"));
+const retriesOnStandErrors = (count: number) => [{ count, condition: STAND_ERROR }];
 type Projects = NonNullable<PlaywrightTestConfig<Options>["projects"]>;
 const SEP = "[\\\\/]";
 
 /**
- * One set of projects per app of specs/project-map.md §Apps and services — `smoke:<app>`,
+ * One set of projects per app of specs/project-map.md §Apps and services — `smoke:<app>`, `sign-in:<app>`,
  * `api:<app>`, `ui:<app>`, `e2e:<app>` from the first app on, so a second app adds projects and
  * renames none. Each takes only its app's folders (tests/<layer>/<app>/…), opens and signs in to its
  * own app (its addresses and ```auth block), and waits only for its own smoke — a dead stand of one
- * app stops only that app's tests. The sign-in smoke runs once per app. Run one app:
+ * app stops only that app's tests. The smoke and the account checks run once per app. Run one app:
  * --project="*:<app>"; one layer of every app: --project="ui*". The app is each test's `platform`
- * option and its report label and tag. Before the first app is set up: plain smoke, api, ui, e2e.
+ * option and its report label and tag. Before the first app is set up: plain smoke, sign-in, api, ui, e2e.
  */
 function projectsOf(app: Platform, all: Platform[]): Projects {
   const perApp = isRegistered();
@@ -38,18 +47,31 @@ function projectsOf(app: Platform, all: Platform[]): Projects {
   const browser = { ...devices["Desktop Chrome"], ...web };
   const common = { metadata: { platform: app.slug }, dependencies: [name("smoke")] };
   return [
-    // Smoke: "is the stand alive?" — the template's sign-in check, the first account only, seconds.
-    // The app's other projects depend on it, so a dead stand stops the run instead of failing
-    // hundreds of tests. Each feature joins `npm run test:smoke` with one test of its own tagged @smoke
+    // Smoke: "is the stand alive?" — the template's stand check (the map's `alive:` lines), no account, seconds.
+    // The app's other projects depend on it, so a dead stand stops the run instead of failing hundreds of tests.
+    // It needs no credentials: a machine without them, an app without a login or with its own one is checked the
+    // same way. Each feature joins `npm run test:smoke` with one test of its own tagged @smoke
     // (specs/project-map.md §Smoke) — it runs in its layer and never stops the others. Run only
     // regression with --no-deps when the stand is known to be up.
     {
       name: name("smoke"),
       testDir: "./tests/smoke",
-      testMatch: /sign-in\.smoke\.spec\.ts$/,
-      // The sign-in smoke declares every app's checks, each tagged with its app; this app runs its own.
+      testMatch: /stand\.smoke\.spec\.ts$/,
+      // The smoke files declare every app's checks, each tagged with its app; this app runs its own.
       grepInvert: others.length ? new RegExp(`@(${others.join("|")})(\\s|$)`) : undefined,
       retries: 0,
+      metadata: common.metadata,
+      use: browser,
+    },
+    // Accounts: each role's sign-in (the first account; `npm run auth:sign-in` the others). Nothing waits for it —
+    // a refused sign-in fails only its role's tests, and a role without credentials on this machine is skipped.
+    {
+      name: name("sign-in"),
+      testDir: "./tests/smoke",
+      testMatch: /sign-in\.smoke\.spec\.ts$/,
+      grepInvert: others.length ? new RegExp(`@(${others.join("|")})(\\s|$)`) : undefined,
+      retries: 0,
+      dependencies: [name("smoke")],
       metadata: common.metadata,
       use: browser,
     },
@@ -59,7 +81,7 @@ function projectsOf(app: Platform, all: Platform[]): Projects {
       name: name("e2e"),
       testMatch: specs("e2e"),
       ...common,
-      retries: 1,
+      retries: retriesOnStandErrors(vocabulary.retryOn.e2e),
       timeout: 60_000,
       use: { ...browser, navigationTimeout: 30_000, actionTimeout: 15_000 },
     },
@@ -80,8 +102,9 @@ export default defineConfig<Options>({
   timeout: 30000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // A test that fails once and passes on the retry is reported unstable (flaky), not red; smoke never retries.
-  retries: process.env.CI ? 2 : 1,
+  // Retried only on the stand's errors (above); a pass on that retry is listed as the stand's hiccup, not unstable.
+  // Smoke never retries.
+  retries: retriesOnStandErrors(process.env.CI ? vocabulary.retryOn.ci : vocabulary.retryOn.machine),
   workers: process.env.CI ? 1 : undefined,
   reporter: [
     // First: takes .env's secrets out of traces and attachments before any report copies them.

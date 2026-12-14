@@ -22,7 +22,8 @@ Four skills, eight commands:
    (`/review`, `02-guardrails.md` §Never fitted to the product) — the summary. Its Heal section (`/heal`,
    `/heal explain`) starts from the run summary and the failure's verdict (`code.md`) — a technical fix only;
    its Triage (`/triage`) sorts a red run; its Coverage section (`/coverage`) shows a TMS suite case by case; its
-   Escaped bugs (`/escaped-bugs`) sorts a feature's tracker bugs by whether the suite would catch them.
+   Escaped bugs (`/escaped-bugs`) sorts a feature's tracker bugs by whether the suite would catch them; its Blocked
+   cases (`/blocked`) rechecks every plan's Blocked lines at once.
 
 A refactor of passing tests is done only on request (`ui.md` §Ownership decisions and refactoring).
 

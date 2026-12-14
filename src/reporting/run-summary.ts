@@ -4,6 +4,7 @@ import type { TestCase, TestResult, TestStep } from "@playwright/test/reporter";
 import vocabulary from "../../scripts/report/causes.json";
 import { VERDICTS, type Explained, type Verdict } from "./failure-cause";
 import type { WhatChanged } from "./what-changed";
+import { ANSWER_TIMEOUT_MS, SLOW_ANSWER_MS } from "../setup/request-capture";
 
 /** One test of the run as the summary reads it: how it ended and, when it failed, what that means. */
 export interface RunEntry {
@@ -48,6 +49,8 @@ export interface ProductSince {
       sources: Array<{ name: string; repo: string; folder: string | null; ref: string; sha: string }>;
       keyed: ProductMerge[];
       unkeyed: Array<{ date: string; subject: string; paths: string[] }>;
+      /** The build the stand serves, read from its address (scripts/pack/contracts.md §Product since). */
+      stand?: { built?: string; from?: string; error?: string; repo?: string; after?: Array<{ keys: string[] }> };
     }
   >;
 }
@@ -101,6 +104,13 @@ export interface SameLocator {
   tests: string[];
 }
 
+/** A request the server answered later than SLOW_ANSWER_MS in the run: how often, the longest in seconds. */
+export interface SlowAnswer {
+  where: string;
+  times: number;
+  longest: number;
+}
+
 /** The run as data — reports/run-summary.json. */
 export interface SummaryData {
   startedAt: string;
@@ -110,6 +120,10 @@ export interface SummaryData {
   tests: SummaryTest[];
   /** Failed for the stand alone and passed alone on the second pass (scripts/run-tests.mjs): the stand was slow. */
   slow: SummaryTest[];
+  /** The server's answers later than SLOW_ANSWER_MS (the page fixture's "slow-answers"), by request: how often, the longest in seconds. */
+  slowAnswers?: SlowAnswer[];
+  /** Accounts this machine has no credentials for: "<who> needs <names> in .env … — <n> tests not run", one line each. */
+  accounts?: string[];
   /** The plans of the tests the product changed under — a refresh each: /plan <plan> — <what changed>. */
   stalePlans: string[];
   leftovers: string[];
@@ -130,7 +144,7 @@ const STAND: Verdict = "Not a bug — the stand or its data";
 const NOT_FOUND = "element not found";
 
 // The second pass (scripts/run-tests.mjs — core's causes.json `secondPass`, read here too): a red test a second try can
-// tell apart runs again at the end, alone — never the sign-in smoke, at most `secondPassMax` tests. Passed alone: the
+// tell apart runs again at the end, alone — never the smoke, at most `secondPassMax` tests. Passed alone: the
 // stand's causes → "the stand was slow"; a check's → unstable. The other causes get none, each for its reason.
 type Vocabulary = { causes: Array<{ label: string; verdict: string; secondPass?: boolean }>; secondPassMax?: number };
 const CAUSES = (vocabulary as Vocabulary).causes;
@@ -145,6 +159,10 @@ const NOT_RERUN: Record<string, string> = {
   cleanup: "its checks ran, only its cleanup failed",
 };
 const PASSED_AGAIN = "passed on its second pass";
+const SIGN_IN = "sign-in or access";
+
+/** The words a test skipped for missing credentials starts with (the auth fixture's skip) — the summary groups them by account. */
+export const NO_CREDENTIALS = "No credentials on this machine:";
 
 const fromHome = (home: string, file: string): string => path.relative(home, path.resolve(home, file)).split(path.sep).join("/");
 
@@ -153,7 +171,7 @@ function firstPassWord(test: SummaryTest, home: string, runner: boolean): string
   if (test.outcome !== "unexpected" || !test.cause) return undefined;
   if (NOT_RERUN[test.cause]) return `no second pass — ${NOT_RERUN[test.cause]}`;
   if (!RERUN_CAUSES.has(test.cause)) return undefined;
-  if (fromHome(home, test.file).startsWith("tests/smoke/")) return "no second pass — the sign-in smoke never runs again: a dead stand stops the run";
+  if (fromHome(home, test.file).startsWith("tests/smoke/")) return "no second pass — the smoke never runs again: a dead stand stops the run";
   return runner ? "no second pass — the run stopped before it" : "no second pass — run without npm run (scripts/run-tests.mjs gives one)";
 }
 
@@ -277,6 +295,15 @@ export function mergesLine(merges: ProductSince["apps"][string]): string {
 export const mergesSinceWords = (merges: ProductSince["apps"][string]): string =>
   merges.sinceGreen ? `since the last green run (${merges.since})` : `since ${merges.since} (no green run kept yet)`;
 
+/** The stand's build when merges are missing from it: "Stand built <time> — not on it: SHOP-12, SHOP-14"; else nothing. */
+export function standLine(merges: ProductSince["apps"][string], app?: string): string | undefined {
+  const { built, after = [] } = merges.stand ?? {};
+  if (!built || !after.length) return undefined;
+  const keys = [...new Set(after.flatMap(({ keys }) => keys))];
+  const shown = keys.length > 10 ? [...keys.slice(0, 10), `+${keys.length - 10}`].join(", ") : keys.join(", ");
+  return `Stand${app ? ` ${app}` : ""} built ${built} — not on it: ${shown || `${after.length} merge${after.length === 1 ? "" : "s"} without a ticket`}`;
+}
+
 /** The product's ref an app was read at: "main a1b2c3d", several sources each with its name. */
 export function productRef(merges: ProductSince["apps"][string]): string {
   const sources = merges.sources ?? [];
@@ -307,7 +334,7 @@ const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, loc
 });
 
 /** The counts, the product's hints, the plans to refresh, the locators several tests missed and the next line. */
-function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
+function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product" | "slowAnswers" | "accounts">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
   const tests = data.tests.map((test) => ({ ...test, productChange: undefined, mergedNearby: undefined, productQuiet: undefined, ...holdToProduct(test, data.product, home) }));
   const failed = tests.filter(({ outcome }) => outcome !== "flaky");
   const knownBugs = failed.filter(({ cause }) => cause === "known bug").length;
@@ -326,6 +353,41 @@ function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "lef
     sameLocator: sameLocatorOf(failed, home),
     ...nextStep(look, home),
   };
+}
+
+/** The slow answers of the run's tests, by request, the slowest first (request-capture's SLOW_ANSWER_MS). */
+export function slowAnswerRows(entries: RunEntry[]): SlowAnswer[] {
+  const rows = new Map<string, SlowAnswer>();
+  for (const { test } of entries) {
+    const notes = [...test.annotations, ...test.results.flatMap((result) => result.annotations ?? [])].filter(({ type }) => type === "slow-answers");
+    for (const line of new Set(notes.flatMap(({ description }) => (description ?? "").split("\n")))) {
+      const found = /^(.+) — ([\d.]+) s$/.exec(line.trim());
+      if (!found) continue;
+      const row = rows.get(found[1]) ?? { where: found[1], times: 0, longest: 0 };
+      row.times += 1;
+      row.longest = Math.max(row.longest, Number(found[2]));
+      rows.set(found[1], row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.longest - a.longest);
+}
+
+/** Rows of two passes as one: a request's times added up, its longest kept. */
+const joinedRows = (rows: SlowAnswer[]): SlowAnswer[] =>
+  [
+    ...rows
+      .reduce((all, row) => {
+        const seen = all.get(row.where);
+        return all.set(row.where, seen ? { where: row.where, times: seen.times + row.times, longest: Math.max(seen.longest, row.longest) } : row);
+      }, new Map<string, SlowAnswer>())
+      .values(),
+  ].sort((a, b) => b.longest - a.longest);
+
+/** One line under the summary: the stand's slow answers — the tests waited them out, the stand's slowness stays in sight. */
+export function slowAnswersLine(rows: SummaryData["slowAnswers"]): string | undefined {
+  if (!rows?.length) return undefined;
+  const shown = rows.slice(0, 5).map(({ where, times, longest }) => `${where} (${times > 1 ? `${times}×, up to ` : ""}${longest} s)`);
+  return `🐢 Slow answers, over ${SLOW_ANSWER_MS / 1000} s (a test waits up to ${ANSWER_TIMEOUT_MS / 1000} s): ${shown.join(", ")}${rows.length > 5 ? ` and ${rows.length - 5} more` : ""}`;
 }
 
 const cut = (title: string, max = 70): string => (title.length > max ? `${title.slice(0, max - 1)}…` : title);
@@ -357,6 +419,10 @@ function verdictReading(test: SummaryTest, data: SummaryData, plan: string): [st
   switch (test.verdict) {
     case "Known bug looks fixed — retest the ticket":
       return [`known bug looks fixed${test.ticket ? `: ${test.ticket}` : ""}`, "run it once more — green twice: npm run known-bugs -- close"];
+    case "The stand runs an older build — redeploy, then rerun": {
+      const older = test.changed?.standOlder;
+      return [`the stand's build (${older?.built ?? "older"}) lacks ${older?.tickets?.join(", ") ?? "the change"}`, "redeploy the stand, then rerun"];
+    }
     case "The test changed since it last passed — check the test first": {
       const change = test.changed?.test;
       return [`the test changed: ${change?.local ? "uncommitted here" : (change?.commit ?? "since the last green run")}`, "check that change first (the agent: heal)"];
@@ -387,13 +453,34 @@ function verdictReading(test: SummaryTest, data: SummaryData, plan: string): [st
 
 const ORDER = (test: SummaryTest): number => (test.productChange ? VERDICTS.indexOf(PRODUCT_CHANGED) : VERDICTS.indexOf((test.verdict ?? "") as Verdict));
 
-/** The tests to list as rows: those that missed one locator as one row naming it, the others one each. */
-function rowsOf(tests: SummaryTest[]): Array<SummaryTest & { members?: SummaryTest[] }> {
+/** The tests skipped for an account this machine has no credentials for, one line per account (the auth fixture's skip). */
+function accountLines(entries: RunEntry[]): string[] {
+  const reasons = new Map<string, number>();
+  for (const { test, outcome } of entries) {
+    if (outcome !== "skipped") continue;
+    const annotations = [...test.annotations, ...(test.results.at(-1)?.annotations ?? [])];
+    const reason = annotations.find(({ type, description }) => type === "skip" && description?.startsWith(NO_CREDENTIALS))?.description;
+    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  }
+  return [...reasons].map(([reason, count]) => `${reason.slice(NO_CREDENTIALS.length).trim()} — ${count} test${count === 1 ? "" : "s"} not run`);
+}
+
+/**
+ * The tests to list as rows: those that missed one locator as one row naming it; three or more red tests of one app
+ * stopped at sign-in as one row (one account, one fix); the others one each.
+ */
+function rowsOf(tests: SummaryTest[]): Array<SummaryTest & { members?: SummaryTest[]; grouped?: boolean }> {
   const missedBy = byLocator(tests);
-  const rows: Array<SummaryTest & { members?: SummaryTest[] }> = [];
+  const signIn = new Map<string, SummaryTest[]>();
+  for (const test of tests) if (test.cause === SIGN_IN && test.outcome === "unexpected") signIn.set(test.app ?? "", [...(signIn.get(test.app ?? "") ?? []), test]);
+  const rows: Array<SummaryTest & { members?: SummaryTest[]; grouped?: boolean }> = [];
   for (const test of tests) {
     const missed = test.locator ? (missedBy.get(test.locator) ?? []) : [];
-    if (missed.length < 2) rows.push(test);
+    const stopped = test.cause === SIGN_IN && test.outcome === "unexpected" ? (signIn.get(test.app ?? "") ?? []) : [];
+    if (stopped.length >= 3) {
+      const titles = stopped.slice(0, 3).map(({ title }) => cut(title, 40)).join(", ");
+      if (stopped[0] === test) rows.push({ ...test, title: `${stopped.length} tests${test.app ? ` of ${test.app}` : ""} stopped at sign-in — ${titles}${stopped.length > 3 ? ", …" : ""}`, grouped: true });
+    } else if (missed.length < 2) rows.push(test);
     else if (missed[0] === test) rows.push({ ...test, title: `${missed.length} tests miss the same locator ${test.locator}`, step: undefined, members: missed });
   }
   return rows;
@@ -424,6 +511,13 @@ export const whenOf = (startedAt: string): string => new Date(startedAt).toLocal
  * one table row per test (what happened, likely why, what to do); "⏸ Waiting on people": one line per known bug.
  * All green → one line; the stand down → one line.
  */
+/** The tests that passed on a retry after the stand's error, in one line: "〰 Passed after the stand failed once: 2 — A, B". */
+export function hiccupsLine(tests: SummaryTest[]): string | undefined {
+  if (!tests.length) return undefined;
+  const titles = tests.slice(0, 3).map(({ title }) => cut(title));
+  return `〰 Passed after the stand failed once (retried): ${tests.length} — ${titles.join(", ")}${tests.length > 3 ? ` +${tests.length - 3}` : ""}`;
+}
+
 export function rendered(data: SummaryData, home: string): { text: string; markdown: string } {
   const { counts } = data;
   const minutes = data.finishedAt ? Math.max(1, Math.round((Date.parse(data.finishedAt) - Date.parse(data.startedAt)) / 60_000)) : undefined;
@@ -437,7 +531,7 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
   const done = () => ({ text: ["", ...lines.map((line) => line.replace(/^#+ /, ""))].join("\n"), markdown: `${lines.join("\n")}\n` });
 
   const failed = data.tests.filter(({ outcome }) => outcome !== "flaky");
-  // The stand down: the sign-in smoke failed for the stand — nothing else ran.
+  // The stand down: its smoke failed for the stand (or the only account's sign-in) — nothing else ran.
   const deadSmoke = failed.find((test) => fromHome(home, test.file).startsWith("tests/smoke/") && (test.cause === "stand unavailable" || test.cause === "sign-in or access"));
   if (deadSmoke && counts.passed === 0) {
     const down = deadSmoke.cause === "stand unavailable";
@@ -446,19 +540,37 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
   }
 
   const waiting = failed.filter(({ cause }) => cause === "known bug");
-  const attention = [...failed.filter(({ cause }) => cause !== "known bug").sort((a, b) => ORDER(a) - ORDER(b)), ...data.tests.filter(({ outcome }) => outcome === "flaky")];
+  // Passed on a retry after the stand's error (the only failures retried by default): the stand's hiccup, one line —
+  // never "unstable", nothing to heal.
+  const hiccups = data.tests.filter((test) => test.outcome === "flaky" && test.cause === "stand unavailable" && test.secondPass !== PASSED_AGAIN);
+  const attention = [...failed.filter(({ cause }) => cause !== "known bug").sort((a, b) => ORDER(a) - ORDER(b)), ...data.tests.filter((test) => test.outcome === "flaky" && !hiccups.includes(test))];
   const needAttention = attention.length + data.leftovers.length;
   const slow = counts.slow ? ` (${counts.slow} only alone — the stand was slow)` : "";
+  const shownPassed = counts.passed + counts.slow + hiccups.length;
+  const hiccupLine = hiccupsLine(hiccups);
   const skipped = counts.skipped ? ` · ${counts.skipped} skipped` : "";
+  // A role without credentials on this machine: its tests were skipped, never red — say whose and what to fill.
+  const accounts = (data.accounts ?? []).map((line) => `🔑 ${line}`);
 
   if (!needAttention && !waiting.length) {
-    lines.push(`# ${head} — ✅ all ${counts.passed + counts.slow} passed${slow}${skipped}`);
+    lines.push(`# ${head} — ✅ all ${shownPassed} passed${slow}${skipped}`);
+    if (accounts.length) lines.push("", ...accounts);
+    if (hiccupLine) lines.push("", hiccupLine);
+    const slowLine = slowAnswersLine(data.slowAnswers);
+    if (slowLine) lines.push("", slowLine);
     return done();
   }
 
   lines.push(`# ${head}`, "");
-  lines.push([`✅ ${counts.passed + counts.slow} passed${slow}`, waiting.length && `⏸ ${waiting.length} waiting on people`, needAttention && `❗ ${needAttention} need attention`].filter(Boolean).join(" · ") + skipped);
-  for (const [app, merges] of Object.entries(product)) lines.push(`Product${Object.keys(product).length > 1 ? ` ${app}` : ""} ${mergesSinceWords(merges)}: ${mergesLine(merges)}`);
+  lines.push([`✅ ${shownPassed} passed${slow}`, waiting.length && `⏸ ${waiting.length} waiting on people`, needAttention && `❗ ${needAttention} need attention`].filter(Boolean).join(" · ") + skipped);
+  for (const [app, merges] of Object.entries(product)) {
+    const which = Object.keys(product).length > 1 ? app : undefined;
+    lines.push(`Product${which ? ` ${which}` : ""} ${mergesSinceWords(merges)}: ${mergesLine(merges)}`);
+    const stand = standLine(merges, which);
+    if (stand) lines.push(stand);
+  }
+  lines.push(...accounts);
+  if (hiccupLine) lines.push(hiccupLine);
 
   if (needAttention) {
     lines.push("", "## ❗ Needs attention", "", "| Test | What happened | Likely why | What to do |", "|---|---|---|---|");
@@ -466,7 +578,7 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
       const flaky = test.outcome === "flaky";
       const [why, todo] = flaky ? [`unstable — passed ${test.secondPass === PASSED_AGAIN ? "alone on a second try" : "on a retry"}`, "heal it if it repeats"] : reading(test, data);
       const what = flaky ? `first try: ${happened(test) || "failed"}` : test.members ? `${NOT_FOUND} — ${test.members.map(({ file, line }) => `${fromHome(home, file)}:${line}`).join(", ")}` : happened(test);
-      lines.push(`| ${cell(cut(test.title))} | ${cell(what)} | ${cell(why)} | ${cell(todo)} |`);
+      lines.push(`| ${cell(test.grouped ? test.title : cut(test.title))} | ${cell(what)} | ${cell(why)} | ${cell(todo)} |`);
     }
     for (const title of data.leftovers) lines.push(`| ${cell(cut(title))} | cleanup failed | data may be left on the stand | npm run data:sweep |`);
   }
@@ -476,6 +588,8 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
     for (const test of waiting) lines.push(`- ${cut(test.title)} — ${waitingLine(test.ticket)}`);
   }
 
+  const slowLine = slowAnswersLine(data.slowAnswers);
+  if (slowLine) lines.push("", slowLine);
   lines.push("");
   if (data.stalePlans.length) lines.push(`Plans to refresh: ${data.stalePlans.join(", ")}`);
   lines.push("Details and what to check by hand: npm run allure:open");
@@ -499,6 +613,8 @@ export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner,
       slow: [],
       leftovers: entries.filter(({ leftover }) => leftover).map(({ test }) => test.title),
       product: product?.apps,
+      slowAnswers: slowAnswerRows(entries),
+      accounts: accountLines(entries),
     },
     entries.length,
     entries.filter(({ outcome }) => outcome === "skipped").length,
@@ -540,6 +656,8 @@ export function afterSecondPass(first: SummaryData, again: RunEntry[], home: str
       slow: [...first.slow, ...slow],
       leftovers: [...new Set([...first.leftovers, ...again.filter(({ leftover }) => leftover).map(({ test }) => test.title)])],
       product: product?.apps ?? first.product,
+      slowAnswers: joinedRows([...(first.slowAnswers ?? []), ...slowAnswerRows(again)]),
+      accounts: first.accounts,
     },
     first.counts.total,
     first.counts.skipped,
@@ -567,7 +685,7 @@ export interface SummaryResult {
   browser: string | null;
   /** As the report shows it: a known bug still failing at its step is skipped (grey), a pass on a retry passed. */
   status: "passed" | "failed" | "skipped";
-  /** False for a test the runner did not run: skipped with no reason (its app's sign-in smoke failed, the run was cut off). */
+  /** False for a test the runner did not run: skipped with no reason (its app's stand smoke failed, the run was cut off). */
   ran: boolean;
   /** True when the test passed only on a retry: an earlier try failed (not as a known bug); `cause` is that try's. */
   passedOnRetry: boolean;

@@ -168,6 +168,7 @@ def test_the_tree_and_the_severity_come_from_the_folders_and_the_plans(plans):
     assert report_tree.severity_from_plan(journey, "Customer pays an order") == "normal", "a journey's own plan"
     assert report_tree.grouping_of(journey, "shop") == {"epic": "Shop", "feature": "User journeys (E2E)", "story": "Orders"}
     assert report_tree.grouping_of("tests/smoke/sign_in_smoke_test.py", "crm") == {"epic": "CRM", "feature": "Smoke · is the stand alive", "story": "Sign-in"}
+    assert report_tree.grouping_of("tests/smoke/stand_smoke_test.py", "crm") == {"epic": "CRM", "feature": "Smoke · is the stand alive", "story": "Stand"}
     assert report_tree.grouping_of(spec, "shop", ["@smoke"], smoke_run=True)["feature"] == "Smoke · is the stand alive"
     assert plan_of(spec, ROOT) == "specs/shop/orders/cart/cart.md" and plan_of(journey, ROOT) == "specs/e2e/shop/orders/order-paid.md"
     assert plan_of("tests/ui/shop/orders/wishlist/wishlist_ui_test.py", ROOT) is None, "no plan, none named"

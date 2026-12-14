@@ -30,9 +30,12 @@ export function oneCheck(checks, a, b) {
   return a === b || (checks ?? []).some(({ line, endLine }) => line <= Math.min(a, b) && Math.max(a, b) <= endLine);
 }
 
-/** Whether an app's sign-in smoke failed in the run: its other tests then did not run. */
-export const smokeFailed = ({ tests }) => tests.some(({ layer, status }) => layer === "smoke" && status === "failed");
-/** A test the runner did not run (its app's sign-in smoke failed, the run was cut off) has a row with `ran: false`. */
+/**
+ * Whether an app's stand smoke failed in the run (its smoke:<app> project): its other tests then did not run. The account
+ * checks (sign-in:<app>) stop nothing.
+ */
+export const smokeFailed = ({ tests }) => tests.some(({ layer, project, status }) => layer === "smoke" && String(project ?? "smoke").split(":")[0] === "smoke" && status === "failed");
+/** A test the runner did not run (its app's stand smoke failed, the run was cut off) has a row with `ran: false`. */
 export const ran = (result) => result.ran !== false;
 
 /**
@@ -63,7 +66,7 @@ export function readSpoil(item, run) {
     const result = resultOf(run, item.file, test);
     if (!result) {
       const why = smokeFailed(run)
-        ? "the app's sign-in smoke failed"
+        ? "the app's stand smoke failed — the stand did not answer"
         : (run.errors ?? []).some(({ file }) => file === item.file)
           ? "the spoiled spec does not load (a syntax error) — give the whole line as written, its brackets and indentation kept"
           : "it did not run — test-results/verify.log says why";

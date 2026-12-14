@@ -3,6 +3,7 @@
 # language (bin/upgrade.mjs). One path per line, a folder ends in /; `devDependency:` and `override:` lines name
 # package.json entries. Core's files are never listed here.
 src/
+tests/smoke/stand.smoke.spec.ts
 tests/smoke/sign-in.smoke.spec.ts
 playwright.config.ts
 tsconfig.json

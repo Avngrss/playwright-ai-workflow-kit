@@ -16,6 +16,20 @@ export function captureRequests(page: Page, method: string, pathPattern: RegExp)
   return urls;
 }
 
+/**
+ * How long a test waits for the server's answer to its action: apart from a click's limit (actionTimeout), a
+ * test stand may answer a report in seconds. An answer later than SLOW_ANSWER_MS is listed under the run summary
+ * ("Slow answers", the page fixture) — the limit lets the test pass, the list keeps the stand's slowness in sight.
+ */
+export const ANSWER_TIMEOUT_MS = 20_000;
+export const SLOW_ANSWER_MS = 5_000;
+
+/** A wait that ran out names the request it waited for, not only the milliseconds. */
+const named = (what: string) => (error: unknown): never => {
+  if (error instanceof Error && error.name === "TimeoutError") throw new Error(`No answer within ${ANSWER_TIMEOUT_MS / 1000} s to ${what} — the stand did not answer, or the action sent no such request`, { cause: error });
+  throw error;
+};
+
 /** A request a test waits for: its method (any when unsaid) and the end of its path, whatever its letter case. */
 export interface AwaitedRequest {
   readonly method?: string;
@@ -56,7 +70,10 @@ export async function answersOf(page: Page, requests: readonly AwaitedRequest[],
       const nth = requests.slice(0, index).filter((earlier) => same(earlier, request)).length;
       const matches = answering(request);
       let seen = 0;
-      return page.waitForResponse((response) => matches(response) && seen++ === nth).then(held);
+      return page
+        .waitForResponse((response) => matches(response) && seen++ === nth, { timeout: ANSWER_TIMEOUT_MS })
+        .catch(named(`${request.method?.toUpperCase() ?? "a request to"} …/${request.path.replace(/^\/+/, "")}`))
+        .then(held);
     }),
   );
   // The action may fail first; the answers' own failure then has nobody waiting for it.
@@ -73,7 +90,11 @@ export async function answersOf(page: Page, requests: readonly AwaitedRequest[],
  * checked against the case's data and never fetched again by a second request.
  */
 export async function whenAnswered(page: Page, paths: readonly string[], action: () => Promise<unknown>): Promise<Response[]> {
-  const answers = Promise.all(paths.map((path) => page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(path))));
+  const answers = Promise.all(
+    paths.map((path) =>
+      page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(path), { timeout: ANSWER_TIMEOUT_MS }).catch(named(`a request to …${path.startsWith("/") ? "" : "/"}${path}`)),
+    ),
+  );
   // The action may fail first; the answers' own failure then has nobody waiting for it.
   answers.catch(() => {});
   await action();

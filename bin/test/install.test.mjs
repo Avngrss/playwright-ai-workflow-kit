@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ownerOf } from "../ownership.mjs";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -95,6 +95,16 @@ test("an install for GitHub Copilot: its instructions, rules by file, skills and
   for (const other of [".claude", ".cursor"]) assert.ok(!fs.existsSync(path.join(dir, other)), other);
 });
 
+test("a fresh Python test home passes its own gate — the pack's smokes and fixtures included", async (t) => {
+  const { pythonCommand } = await import(pathToFileURL(path.join(KIT, "packs", "python", "scripts", "pack", "python", "reader.mjs")).href);
+  if (!pythonCommand(KIT)) return t.skip("no Python 3.9+ on this machine (set AQA_PYTHON)");
+  const dir = tempFolder(t);
+  const result = install(dir, ".", "--agent", "claude", "--ci", "github", "--language", "python");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const gate = spawnSync(process.execPath, [path.join("scripts", "gate", "check.mjs")], { cwd: dir, encoding: "utf8", env: { ...process.env, AQA_BASE_BRANCH: "" } });
+  assert.equal(gate.status, 0, gate.stdout + gate.stderr);
+});
+
 test("--language python: the Python pack in place of the TypeScript one, the language recorded", (t) => {
   const dir = tempFolder(t);
   const result = install(dir, ".", "--agent", "claude", "--ci", "github", "--language", "python");
@@ -112,10 +122,10 @@ test("--language python: the Python pack in place of the TypeScript one, the lan
   assert.ok(["conftest.py", "pyproject.toml", "src/fixtures/test.py", "scripts/pack/python/read_source.py"].every((file) => fs.existsSync(path.join(dir, file))), "the Python pack's own files");
   assert.equal(pkg.devDependencies.pyright, "1.1.414", "the Python pack's own package (its type check)");
   assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\.venv\/$[\s\S]*^__pycache__\/$/m, "the venv and Python's caches stay out of git");
-  // The pack lists its own sign-in smoke; the type check without node_modules (no npm install here) says what to do.
+  // The pack lists its own smoke (the stand's, the accounts'); the type check without node_modules (no npm install here) says what to do.
   const list = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "list", "--json"], { cwd: dir, encoding: "utf8" });
   assert.equal(list.status, 0, list.stderr);
-  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file), ["tests/smoke/sign_in_smoke_test.py"]);
+  assert.deepEqual(JSON.parse(list.stdout).files.map(({ file }) => file).sort(), ["tests/smoke/sign_in_smoke_test.py", "tests/smoke/stand_smoke_test.py"]);
   const typecheck = spawnSync(process.execPath, [path.join("scripts", "pack", "cli.mjs"), "typecheck"], { cwd: dir, encoding: "utf8" });
   assert.match(typecheck.stderr, /pyright is not installed — npm install/);
 });

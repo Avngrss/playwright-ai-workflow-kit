@@ -8,7 +8,7 @@ import { authConfig, who } from "../setup/auth/auth-config";
 import { signInHere } from "../setup/auth/auth";
 import { loginFormShown } from "../setup/auth/form-login";
 import { missingUrl } from "../setup/platforms";
-import { answersOf, type AwaitedRequest } from "../setup/request-capture";
+import { answersOf, SLOW_ANSWER_MS, type AwaitedRequest } from "../setup/request-capture";
 
 /** The words a failed check of an action's answer opens with — the report reads its cause from them. */
 export const ANSWER_CHECK = "The server's answer to the action —";
@@ -155,6 +155,14 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
       const mocked = !response.fromServiceWorker() && (await response.serverAddr().catch(() => null)) === null;
       background.push(mocked ? `Mocked ${response.status()} (the test's own route): ${where}` : `Server ${response.status()}: ${where}`);
     });
+    // The server's answers later than SLOW_ANSWER_MS: listed under the run summary ("Slow answers"), so a test that
+    // waited them out (request-capture's answer limit) does not hide a slow stand.
+    const slowAnswers: string[] = [];
+    page.on("requestfinished", (request) => {
+      if (!["xhr", "fetch"].includes(request.resourceType())) return;
+      const took = request.timing().responseEnd;
+      if (took > SLOW_ANSWER_MS) slowAnswers.push(`${request.method()} ${new URL(request.url()).pathname} — ${(took / 1000).toFixed(1)} s`);
+    });
     page.on("pageerror", (error) => background.push(`Page error: ${error.message.split("\n")[0]}`));
     page.on("console", (message) => {
       // A failed resource load is already a response (5xx above) or noise (a missing favicon).
@@ -173,6 +181,11 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
     if (found) {
       await testInfo.attach("Background errors", { body: found, contentType: "text/plain" });
       testInfo.annotations.push({ type: "background-errors", description: found });
+    }
+    if (slowAnswers.length) {
+      const slow = slowAnswers.slice(0, 20).join("\n");
+      await testInfo.attach("Slow answers", { body: slow, contentType: "text/plain" });
+      testInfo.annotations.push({ type: "slow-answers", description: slow });
     }
     if (testInfo.status !== testInfo.expectedStatus) {
       // A page still blank (the test failed before opening one) names nothing a person could open.

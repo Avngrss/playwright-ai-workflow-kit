@@ -17,7 +17,7 @@ the kebab slugs (`tests/ui/order-desk/…`); under `src/` the app's folder is it
 | plan / E2E journey plan | `specs/<app>/<area>/<feature>/<feature>.md` / `specs/e2e/<app>/<area>/<journey>.md` |
 | API / UI spec | `tests/<api\|ui>/<app>/<area>/<feature>/<feature_snake>_<api\|ui>_test.py` |
 | E2E spec | `tests/e2e/<app>/<area>/<journey_snake>_e2e_test.py`, named after its outcome |
-| smoke | only the template's `tests/smoke/sign_in_smoke_test.py` |
+| smoke | only the template's `tests/smoke/stand_smoke_test.py` and `tests/smoke/sign_in_smoke_test.py` |
 | Page Objects / components | `src/pages/<app>/*_page.py` / `src/components/<app>/*_component.py` (a design system several apps share: `src/components/<library>/`) |
 | API clients | `src/api/clients/<app>/<area>_client.py`, the generated `contract.py` beside them |
 | data | `src/data/builders/<app>/*_builder.py`, `src/data/generators\|datasets/<app\|shared>/*_generator\|_dataset.py`, `src/data/sweeps.py` |
@@ -44,8 +44,8 @@ the kebab slugs (`tests/ui/order-desk/…`); under `src/` the app's folder is it
 ## Test projects and CI
 
 The kit's pytest plugin (`src/reporting/plugin.py`, `src/reporting/projects.py`) builds them per app from the map:
-`smoke:<app>` (sign-in smoke; it runs first, and a failed one skips the app's other tests, so a dead stand stops
-only that app), `api:<app>`, `ui:<app>` (desktop Chrome 1280×720), `e2e:<app>`, and for tagged UI tests only
+`smoke:<app>` (the stand smoke, no account; it runs first, and a failed one skips the app's other tests, so a dead
+stand stops only that app), `sign-in:<app>` (the account checks, after it; nothing waits for them), `api:<app>`, `ui:<app>` (desktop Chrome 1280×720), `e2e:<app>`, and for tagged UI tests only
 `firefox:<app>`, `webkit:<app>` (`@cross-browser`), `mobile:<app>` (Pixel 5, `@responsive`); no `:<app>` before
 the first app. Each test runs once per project it belongs to (`test_x[ui:shop]` in pytest's id); pytest's own
 settings sit in `pyproject.toml` `[tool.pytest.ini_options]`. Any other project is a plugin change the user

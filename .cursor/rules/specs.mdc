@@ -211,7 +211,7 @@ An answer's check takes `answer.says` as its name — it names the endpoint (`co
 
 The gate fails a spec that signs out, changes the password or ends sessions without `"own"` or
 `"signed-out"`. With the app's first sign-out test, check once whether signing out ends every session of the
-account: run it, then `npx playwright test --project=smoke:<app> -g "data requests"`. Refused → sign-out
+account: run it, then `npx playwright test --project=sign-in:<app> -g "data requests"`. Refused → sign-out
 tests get their own account (`roles: user, sign-out-user` + `session: "own"`); record the answer as a comment
 in the app's ```auth block.
 

@@ -106,8 +106,9 @@ one test in that owner's folder, decided by where a failure would point:
 - **The answer itself** — a step reading it (DevTools, a response, a payload) is an *answer step*; the block
   says who proves it: `- Answer steps: <n> — API: …` (the answer's own fields — an API scenario of the case) or
   `— UI check: …` (the answer held to the screen — the block listens to it); a step only worded like one (a
-  "payload limit" message on screen) is `— none: <why>`. `plan:block --case` writes the line from the case;
-  `qa:gate` fails it empty, or naming an owner the plan does not have.
+  "payload limit" message on screen) is `— none: <why>`. Every step that reads the answer is listed.
+  `plan:block --case` writes the line from the case; `qa:gate` fails it empty, naming an owner the plan does not
+  have, or leaving out a step that reads the answer.
 - **Owner check** — never a test for the sake of an owner, from evidence only: no API when nothing falls outside
   the screens · no UI without a screen · no E2E when no journey crosses pages, roles or services. A run limited
   to one owner that finds none → ask: drop the limit · stop; E2E asked, nothing crossing → ask: write it as UI
@@ -144,7 +145,12 @@ never changes it.
 - A later step that shows more of an earlier answer — a reopen from the front end's cache, a value the browser
   works out of it (a masked card, a client-side total) — is `no-request · screen …`, its fields or `check:` on the
   route of the step the answer came in; `screen-only` holds only what no answer does (a message, a label) —
-  `qa:gate` fails a `=value` token on a `screen-only` step after an `intercept` in a block being written.
+  `qa:gate` fails a `=value` token on a `screen-only` step after an `intercept` in a block being written. A step
+  whose action is a label the plan's `## API brief` ties to a call ("Choose delivery" — `GET /api/delivery-options`)
+  sends it: the gate fails it routed `no-request` / `screen-only`, and warns of an `intercept` on a step that only
+  looks ("Check the total"). A `Route (step n)` names a step the block has.
+- A field is its name in the answer (`error.code`, `items.sku`), never an index (`[0].code`), a value or words;
+  the status stands right after `→`. `qa:gate` refuses either in a line being written.
 - The path is evidence, like a locator: moved with the same fields → updated with the test, never a new
   scenario. A route the stand does not hold goes back to the plan, never into a changed check.
 
@@ -396,7 +402,10 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 Status words, exact: `ready to implement now` · `blocked` · `postponed` · `cannot be automated`; E2E cases are
 only `ready to implement now` or `blocked`. A *Not now* line keeps its TMS id and its first `since` date while
 the reason stays. "Covered by #N" (another case here proves the step) and "Covered by <spec path>" (another
-feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole. A block
+feature or a journey automates it) keep a case written; every other *Not now* reason keeps it out whole. The gate
+refuses a new one whose `#N` is no ready block here, whose path is not in the test home, or whose `— the same as
+<id>` no test of that spec links. A plan is committed: no person's e-mail, id or personnel number in it — "the run
+account", `<customer>`; the value stays in `.env` or on the stand. A block
 leaves for *Not now* by `npm run plan:not-now` (the blocks after it and every `#N` renumbered, the change log
 kept as written); a `## Change log` line is added by `npm run plan:log -- <plan> "<what changed>" [--cases <ids>]`.
 
@@ -431,8 +440,9 @@ whose new ready scenarios outnumber 8 per part its change log names.
   is reworked only in a refresh the user asks for, then **whole**: every ready case routed, every test checked
   against its routes, a pair merged into the owner's one test and the twin deleted (its spec too when emptied).
 - Re-checks the `Blocked` lines first against what their reason names (a role now in the map, a block now on
-  the page, a status now in the contract): lifted → back into the cases with a change-log line; still there
-  → keeps its date. Say the outcome in one line.
+  the page, a status now in the contract; a known bug's row closed or its test looking fixed, §Known bugs): lifted →
+  back into the cases with a change-log line; still there → keeps its date. Say the outcome in one line. Every
+  plan at once: `/blocked` (the verify skill §12).
 - Nothing left → stop: no plan change, no code; give the one useful next step (heal a failed run, the run
   command, a refresh naming what changed).
 
@@ -443,7 +453,9 @@ its test — owner and why, its route in plain words, its proof, suite, priority
 Smoke and Browsers lines, Already automated, **Not now**, and "Write these <n> now?" with the options that apply.
 Show it in chat as it is — the user decides from this message alone — with its `<…>` filled: **Test data** in
 plain words (the setups tried, exceptions by number — a faked answer, a setup proven in part, a kept object to
-approve, an illustration tested by its criterion), a smoke left out with its reason. A row it shows wrong is the
+approve, an illustration tested by its criterion), **UI setup** (printed when a case makes its data on the screen) —
+per case the endpoint or access it lacks, or why the screen is the honest path; a case of this plan already
+checking that screen means `API setup` — and a smoke left out with its reason. A row it shows wrong is the
 plan's: fix the plan, print it again — never edit the table. Added by hand:
 - **Will be changed or removed (<c>)** — when the pass edits or deletes tests (a refresh, a rework): `Test | Spec
   | Change | Why`, `edited: <what>` or `removed — folded into #N | the twin of #N | the case dropped the step`,
@@ -462,9 +474,11 @@ cases entering — the line "<n> cases enter — <why each risk is in the scope>
 **A plan of more than 8 ready scenarios is reviewed first** — the writer of a big plan does not see its own gaps:
 `/review <plan>` in a new chat (Claude Code: the reviewer subagent), each finding checked against the plan, the
 cases and the stand — a review is not a source — then fixed, or answered in one line; a choice only the user makes
-goes into one question. Then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or
-answered`; a change after that date → the review again, of the changed blocks only (the brief lists them and their
-cases; the rest stands reviewed). The reviewer runs on a lighter tier of the same model family where the host lets
+goes into one question. Then `npm run plan:review -- <plan> --done "<n> findings, each fixed or answered"` writes
+the header line `- Review: independent <YYYY-MM-DD> — …` and keeps the plan as reviewed in `state/reviews/`. A change
+after that date → the review again, of what changed only: `npm run plan:review -- <plan>` names it (blocks new or
+changed, the header, a brief, Not now lines) and gives the brief's "The plan:" line — the reviewer gets those blocks
+and their cases, the rest stands reviewed; "nothing changed" → no re-review. The reviewer runs on a lighter tier of the same model family where the host lets
 the caller choose: it only reads and judges. A plan in parts needs none for a part of 8 or fewer (§A big source in
 parts). `qa:gate` fails such a plan, new on the branch or gaining blocks, without the line or changed after its date.
 
@@ -523,3 +537,13 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
   known-bugs -- close <test> --how <fixed | fixed before it was filed | answered as intended | the product changed>`
   — a filed ticket only once the tracker says it is closed (still open → the row stays, the last message says it
   can be closed). The row moves to `## Closed` — the history, never removed — and the change log says so.
+- **A bug no test watches is lost** — nothing tells when it is fixed. **A case the bug stops is written** and waits
+  grey (its row above), not Blocked for the bug: its test fails at the bug's step until the fix, then the run says
+  "Known bug looks fixed" by itself. **Blocked only when the bug hides what its later steps need** (the screen they
+  act on never shows) — and then its *Not now* line names the row that watches the bug: the row's case id or its
+  ticket ("unblocks: TC-101's bug fixed (known-bugs)"); `qa:gate` fails a Blocked-as-bug line added without one.
+  A test leaving the suite takes its row with it: the bug goes to the tracker only — `specs/known-bugs.md` keeps
+  its two tables, never a list of bugs without a test (`qa:gate` fails another section).
+- **The cases waiting on it** — `known-bugs close` prints them, and a run whose known bug looks fixed lists them
+  under its summary ("Waiting on a known bug that looks fixed"): the last message offers them, one line each, to
+  plan again (§A later pass). The user decides; nothing is planned on their behalf.

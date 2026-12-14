@@ -107,12 +107,14 @@ function signInHint(res: Answered, expected?: number): string {
 
 /**
  * What a request answered, read without judging it: the status, the parsed body (undefined when the body
- * is empty or not JSON — a file, a plain text) and `says` — which endpoint answered what, with the body and,
+ * is empty or not JSON — a file, a plain text), `text` — the body as it came (`""` only for an empty one:
+ * `expect(answer.text, "Answer").toBe("")` tells "no body" from a refusal with a text or an HTML page) and `says` — which endpoint answered what, with the body and,
  * for a 401/403, whether the session or the rights are the problem: the message of the test's own check.
  */
 export interface Answer<T> {
   readonly status: number;
   readonly body: T;
+  readonly text: string;
   readonly says: string;
 }
 
@@ -145,7 +147,7 @@ export async function answerOf<T = unknown>(response: JsonResponse<T> | Promise<
   const status = res.status();
   if (status < 300 && body !== undefined) checkFields(body, page ? answerSchemaOf(res) : responseSchemas.get(res as APIResponse), page ? `${who}${res.request().method()} ${endpoint}` : endpoint);
   const shown = text.length > 300 ? `${text.slice(0, 300)} …` : text || "(empty)";
-  return { status, body: body as T, says: `${who}${endpoint} answered ${status}${signInHint(res)}\nResponse: ${shown}` };
+  return { status, body: body as T, text, says: `${who}${endpoint} answered ${status}${signInHint(res)}\nResponse: ${shown}` };
 }
 
 /**

@@ -166,6 +166,72 @@
     },
     {
       "rule": "checkCopiedLines",
+      "name": "a generated contract is not checked for repeats: its models share fields, the clients' models are typed as it types them",
+      "expect": [
+        {
+          "level": "fail",
+          "file": "src/api/clients/shop/orders_client.py",
+          "message": "lines 6–7 are the same as {others} — \"createdAt: str | None = None…\": one thing in its home, never copied (agents/rules/code.md \"No repeats\")",
+          "vars": { "others": "src/api/clients/shop/invoices_client.py:6" }
+        }
+      ],
+      "bad": {
+        "python": {
+          "src/api/clients/shop/orders_client.py": [
+            "from pydantic import BaseModel",
+            "",
+            "",
+            "class Order(BaseModel):",
+            "    id: str | None = None",
+            "    createdAt: str | None = None",
+            "    updatedAt: str | None = None"
+          ],
+          "src/api/clients/shop/invoices_client.py": [
+            "from pydantic import BaseModel",
+            "",
+            "",
+            "class Invoice(BaseModel):",
+            "    id: str | None = None",
+            "    createdAt: str | None = None",
+            "    updatedAt: str | None = None"
+          ]
+        }
+      },
+      "good": {
+        "python": {
+          "src/api/clients/shop/orders_client.py": [
+            "from pydantic import BaseModel",
+            "",
+            "",
+            "class Order(BaseModel):",
+            "    id: str | None = None",
+            "    createdAt: str | None = None",
+            "    updatedAt: str | None = None"
+          ],
+          "src/api/clients/shop/contract.py": [
+            "# Written by npm run api:types from {API_BASE_URL}/openapi.json — never edited by hand: run it again when the API changes.",
+            "from __future__ import annotations",
+            "",
+            "from pydantic import BaseModel",
+            "",
+            "",
+            "class Order(BaseModel):",
+            "    id: str | None = None",
+            "    createdAt: str | None = None",
+            "    updatedAt: str | None = None",
+            "    total: float | None = None",
+            "",
+            "",
+            "class Invoice(BaseModel):",
+            "    id: str | None = None",
+            "    createdAt: str | None = None",
+            "    updatedAt: str | None = None"
+          ]
+        }
+      }
+    },
+    {
+      "rule": "checkCopiedLines",
       "name": "the same two lines twice in one spec",
       "expect": [
         {

@@ -25,9 +25,11 @@ export interface WhatChanged {
   /** The test, its plan or what its spec imports changed since then. */
   test: { commit: string | null; local: boolean; files: string[] } | null;
   /** A commit in the product added or removed what the failure names. */
-  product: { ticket: string | null; commit: string; subject: string; date: string; repo: string; files: string[]; needle: string } | null;
+  product: { ticket: string | null; commit: string; subject: string; date: string; at?: string; repo: string; files: string[]; needle: string } | null;
   /** The failure named something to look for in the product. */
   searched: boolean;
+  /** The change that explains it is not on the stand: merged after the build the stand serves (its tickets). */
+  standOlder?: { built: string; tickets: string[]; by: "test" | "product" };
 }
 
 const ROLES = new Set(["alert", "alertdialog", "button", "cell", "checkbox", "columnheader", "combobox", "dialog", "grid", "heading", "img", "link", "list", "listitem", "main", "menu", "menuitem", "navigation", "option", "radio", "region", "row", "rowheader", "tab", "table", "tablist", "tabpanel", "textbox", "tooltip", "true", "false", "visible", "hidden", "attached"]);

@@ -4,7 +4,7 @@ import path from "node:path";
 /**
  * Report tree — four levels, so a large suite stays navigable:
  *   <Platform> › <Area> › <Feature> › API | UI › <test>      (the plan spells the area and feature)
- *   <Platform> › Smoke · is the stand alive › Sign-in › <test>   (the template's sign-in check)
+ *   <Platform> › Smoke · is the stand alive › Stand | Sign-in › <test>   (the template's stand and account checks)
  *   <Platform> › Smoke · is the stand alive › <Area> › <Feature> › <test>   (a feature's smoke test, in a
  *                                                              smoke run; in a regression run it stays in its feature)
  *   <Platform> › User journeys (E2E) › <Area> › <test>
@@ -64,8 +64,8 @@ function groupingOf(file: string, app?: string, tags: readonly string[] = []): R
 
   const [layer, platform, area, feature] = segments.slice(testsIndex + 1);
   const smoke = "Smoke · is the stand alive";
-  // tests/smoke/sign-in.smoke.spec.ts, the only smoke file — it runs once per app, under the app of its project
-  if (layer === "smoke") return { epic: app && app !== "default" ? epicOf(app) : undefined, feature: smoke, story: "Sign-in" };
+  // tests/smoke/stand.smoke.spec.ts and sign-in.smoke.spec.ts, the template's — each runs once per app, under the app of its project
+  if (layer === "smoke") return { epic: app && app !== "default" ? epicOf(app) : undefined, feature: smoke, story: /^stand\.smoke/.test(platform ?? "") ? "Stand" : "Sign-in" };
 
   const epic = epicOf(platform);
   if (layer === "e2e") {
