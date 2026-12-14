@@ -49,6 +49,8 @@ export function layersOf(needs) {
 }
 
 const SCREEN_KINDS = new Set(["value", "text", "state", "visible"]);
+/** A field of an answer as a route names it: `total`, `error.code`, `items.sku`, `items[].sku`. */
+const FIELD = /^[A-Za-z_$][\w$]*(?:\[\])?(?:\.[A-Za-z_$][\w$]*(?:\[\])?)*$/;
 const listOf = (text) => text.split(",").map((item) => item.trim()).filter(Boolean);
 
 /**
@@ -89,7 +91,14 @@ export function parseRoute(line) {
         const [name, kind] = token.split("=").map((value) => value?.trim());
         return { token: name, kind: kind ?? null };
       });
-    } else route.fields.push(...listOf(part));
+    } else if (/^\d{3}$/.test(part)) route.problems.push(`the status ${part} goes right after "→" ("→ ${part} · …"), never after another part`);
+    else if (part === "screen") route.problems.push('"screen" names what to look at — "screen <token>=<kind>, …"');
+    else {
+      for (const field of listOf(part)) {
+        if (FIELD.test(field)) route.fields.push(field);
+        else route.problems.push(`"${field}" is no part of the formula — a field is its name in the answer ("error.code" = code inside error, "items.sku" = sku of each item), never an index, a value or words`);
+      }
+    }
   }
   const bodyFields = [...route.fields, ...(route.read?.fields ?? []), ...(route.until?.fields ?? [])];
   const listens = route.kind === "api" || route.kind === "intercept";
@@ -228,7 +237,7 @@ export function casesOf(planText) {
     const routes = [...block.matchAll(/^- Route(?:\s*\(step\s*(\d+)\))?:\s*(.+)$/gm)].map(([, step, line]) => ({ step: step ? Number(step) : null, line: line.trim(), ...parseRoute(line.trim()) }));
     const title = block.split("\n")[0].replace(/^\d+\.\s*/, "").trim();
     const value = field(block, "Value") ?? "";
-    const steps = [...block.matchAll(/^ {2}(\d+)\.\s+(.+)(?:\n|$)((?: {5}.*(?:\n|$))*)/gm)].map(([, n, action, rest]) => ({ n: Number(n), text: `${action} ${rest.replace(/\s+/g, " ")}`.trim() }));
+    const steps = [...block.matchAll(/^ {2}(\d+)\.\s+(.+)(?:\n|$)((?: {5}.*(?:\n|$))*)/gm)].map(([, n, action, rest]) => ({ n: Number(n), action: action.trim(), text: `${action} ${rest.replace(/\s+/g, " ")}`.trim() }));
     return [
       {
         number: /^(\d+)\./.exec(block)?.[1] ?? null,

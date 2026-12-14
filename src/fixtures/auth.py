@@ -12,12 +12,14 @@ How a test's browser is signed in (`@use(session=…)`):
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import pytest
 
+from src.reporting.run_summary import NO_CREDENTIALS
 from src.setup.auth.api_credentials import api_headers
-from src.setup.auth.auth_config import Account, auth_config, require_role
+from src.setup.auth.auth_config import Account, auth_config, missing_credentials, require_role, who
 from src.setup.auth.browser_session import browser_session, own_session
 
 SESSIONS = ("shared", "own", "signed-out")
@@ -37,6 +39,19 @@ def asked_role(role: str, platform: str) -> str:
     none to fall back on."""
     config = auth_config(platform)
     return role or (config.default_role if config.configured else "")
+
+
+def account_of(platform: str, role: str) -> Account:
+    """The account a test runs as — a role asked for before login is set up, or not listed, fails here, never signed out
+    silently. Credentials differ from machine to machine: a role this .env has none for is skipped with the names to
+    fill, never a sign-in that fails every test of it. Failed with the names instead: on CI (the secrets are the job's)
+    and when `npm run auth:sign-in` asked for the account (AQA_SIGN_IN)."""
+    account = require_role(Account(platform, role))
+    skips = not os.environ.get("CI") and not os.environ.get("AQA_SIGN_IN")
+    missing = missing_credentials(account) if skips else []
+    if missing:
+        pytest.skip(f"{NO_CREDENTIALS} {who(account)} needs {', '.join(missing)} in .env (npm run auth:check)")
+    return account
 
 
 @pytest.fixture
@@ -61,7 +76,7 @@ def storage_state(role: str, session: str, platform: str, request: pytest.Fixtur
     asked = asked_role(role, platform)
     if asked in ("", "none") or session == "signed-out" or "/tests/api/" in str(request.node.path).replace("\\", "/"):
         return None
-    account = require_role(Account(platform, asked))
+    account = account_of(platform, asked)
     if auth_config(platform).ui.mode == "none":
         return None  # no UI login (an API-only app): the browser simply has no session
     browser = request.getfixturevalue("browser")
@@ -74,4 +89,4 @@ def auth_headers(role: str, platform: str, request: pytest.FixtureRequest) -> di
     asked = asked_role(role, platform)
     if asked in ("", "none"):
         return {}
-    return api_headers(lambda: request.getfixturevalue("browser"), require_role(Account(platform, asked)))
+    return api_headers(lambda: request.getfixturevalue("browser"), account_of(platform, asked))

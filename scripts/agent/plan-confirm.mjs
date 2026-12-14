@@ -103,6 +103,14 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
     kinds.set(kind, [...(kinds.get(kind) ?? []), block]);
   }
   out.push(`Test data: ${[...kinds].map(([kind, list]) => `${numbers(list)} ${kind}`).join(" · ")} — <in plain words: what the tests make and remove, the setups tried today; a faked answer, a setup proven in part, a kept object to approve, by number>.`);
+  // A UI setup makes its data on the screen — often a sibling case's own check, or what an endpoint makes faster
+  // (agents/rules/data-and-fixtures.md: API setup when an endpoint exists, the UI create flow its own case).
+  const onScreen = toWrite.filter(({ data }) => /^UI setup\b/i.test(data));
+  if (onScreen.length) {
+    const brief = /^## API brief[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1].trim() ?? "";
+    const requests = /\b(GET|POST|PUT|PATCH|DELETE)\s+\//.test(brief) ? "the plan's API brief has requests — " : "";
+    out.push(`UI setup: ${numbers(onScreen)} make their data on the screen — ${requests}<per case: the endpoint or access it lacks, or why the screen is the honest path; a case of this plan that already checks that screen → API setup>.`);
+  }
   // Stand figures checked only by adding up: the user chooses whether a baseline period checks them exactly.
   const summed = toWrite.filter(({ proof, data }) => /^stand\b/.test(data) && ["consistency", "structure"].includes(proof));
   if (summed.length) out.push(`Proof: ${numbers(summed)} check stand figures by adding up or by shape only — <when people decide on them: a baseline period would check them exactly (the period, what to compare it with)>.`);

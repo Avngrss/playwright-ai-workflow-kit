@@ -85,7 +85,7 @@ def addresses(api_request_context, customer_id, auth_headers) -> AddressesClient
   the data". Its route names the fields to check; a `check: <rule>` route calls that rule on the answer.
 - One primary API action per test; setup and cleanup calls are fine and stay visibly setup. Several business
   actions in one test only when the workflow itself is the case, named so.
-- HTTP checks in the step: `order = answer_of(orders.create(payload))` reads `Answer(status, body, says)`
+- HTTP checks in the step: `order = answer_of(orders.create(payload))` reads `Answer(status, body, says, text)`
   without judging, then `assert order.status == 201, order.says` and checks of `order.body` (`code.md`
   §Checks in the step). Never `assert response.status == …` + `response.json()` + checks; an `expect_*` check
   helper in a spec being written is warned by the gate.

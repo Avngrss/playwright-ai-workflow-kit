@@ -54,7 +54,7 @@ every check, and a later change cannot weaken one the step does not show. Helper
 
 | What is checked | The reader | The step |
 |---|---|---|
-| an HTTP answer (a client's call or the page's, `when_answered`) | `answer_of(…)` → `Answer(status, body, says)` (`says`: the endpoint, status, body; for a 401/403 session or rights) | `assert order.status == 201, order.says`, then checks of `order.body` |
+| an HTTP answer (a client's call or the page's, `when_answered`) | `answer_of(…)` → `Answer(status, body, says, text)` (`text`: the body as it came, `""` only when empty; `says`: the endpoint, status, body; for a 401/403 session or rights) | `assert order.status == 201, order.says`, then checks of `order.body` |
 | signed in / sent to sign-in | `signed_in(page, app)` / `sees_sign_in_form(page, app)` | `poll(lambda: signed_in(page, app), "…").to_be(True)` |
 | a message after an action | `toast_with(page, "<exact text>")` | `expect(toast_with(page, text), 'Message "…"').to_be_visible()` |
 | order, filters | `out_of_order(values, "asc")` / `items_not_matching(items, rule)` | `== "none"` / `== []` (§Sorting and filtering) |
@@ -210,7 +210,7 @@ a TypeError, AttributeError or KeyError
 `safe_logger`
 
 <!-- pack:retries -->
-the kit's plugin retries once locally, twice on CI, the E2E project once, smoke never (pytest-rerunfailures)
+the kit's plugin retries only the stand's errors (`causes.json` `retryOn`: no answer, 502–504, a dropped connection, a crashed browser; pytest-rerunfailures `only_rerun`) — once locally, twice on CI, the E2E project once, smoke never; any other failure is red at once
 
 <!-- pack:fixed-wait -->
 `wait_for_timeout` / `time.sleep`

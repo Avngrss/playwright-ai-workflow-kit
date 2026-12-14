@@ -54,10 +54,15 @@ const isKitIdiom = (statements, helpers) => {
 
 const isSpec = (file) => /_test\.py$/.test(file);
 
-/** The suite's own code — what authors write: specs, an app's code, components, data no app owns — not the kit's shared mechanism nor the sweep list. */
+/**
+ * The suite's own code — what authors write: specs, an app's code, components, data no app owns — not the kit's shared
+ * mechanism, the sweep list, nor an app's generated contract (npm run api:types): its models share fields by nature,
+ * and the clients' models are typed as it types them (agents/rules/api.md).
+ */
+const GENERATED = /[\\/]src[\\/]api[\\/]clients[\\/][^\\/]+[\\/]contract\.py$/;
 function ownCode(files, apps) {
   const written = (file) => isSpec(file) || Boolean(appOfPath(file, apps)) || /[\\/]src[\\/](components|data[\\/](generators|datasets)[\\/]shared)[\\/]/.test(file);
-  return [...files.specs, ...files.support].filter((file) => rel(file) !== "src/data/sweeps.py" && written(file));
+  return [...files.specs, ...files.support].filter((file) => rel(file) !== "src/data/sweeps.py" && !GENERATED.test(file) && written(file));
 }
 
 /** Where the repeat goes instead, by the kind of file it was found in. */

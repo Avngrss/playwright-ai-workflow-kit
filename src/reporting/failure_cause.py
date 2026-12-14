@@ -164,12 +164,19 @@ RULES: list[Rule] = [
         lambda f: bool(re.search(r"^Stand data:|stand data, see the plan", f.message, re.M)),
         lambda f: "Find on the stand what the message names (the plan's Data line says where it comes from). Gone or changed → restore it or change the lookup; still there → the lookup is wrong.",
     ),
+    # Two navigations at once — a page opened while the app still moved elsewhere (a sign-out, a sign-in, a save that
+    # opens a page): the test's timing, before any sign-in or stand reading of the same message.
+    Rule(
+        "test code",
+        lambda f: bool(re.search(r"is interrupted by another navigation", f.message, re.I)),
+        lambda f: "Not the stand: two navigations raced — the test went to a page while the app was still moving to another (a sign-out, a sign-in, a save that opens a page). Make the step wait for where the first one lands (its page or a sign of it), then go on.",
+    ),
     Rule(
         "sign-in or access",
         lambda f: f.session_ended
         or bool(
             re.search(
-                r'did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b',
+                r'did not get signed in|was not signed in by|got no token from the token endpoint|not tried again — repeated wrong passwords|not tried again with the same login and password|login or password is wrong|left the sign-in form|"signed in when:" does not match|did not accept the session|Login step .* found nothing|has no rights for it|answered 40[13]\b',
                 _headline_of(f.message),
             )
         ),
@@ -275,6 +282,17 @@ def _moved_under(cause: str, facts: FailureFacts, note: str | None) -> Explained
     if not moved or not kind:
         return None
     verdicts = vocabulary()["movedVerdicts"]
+    # First: the change that explains it is not on the stand yet (merged after the build it serves) → a deploy, never a heal.
+    older = moved.get("standOlder")
+    if older:
+        tickets = ", ".join(older.get("tickets") or [])
+        what = f"The test changed for {tickets}" if older.get("by") == "test" else f"The product changed what {_step_of(facts)} checks in {tickets}"
+        return Explained(
+            verdicts["standOlder"],
+            cause,
+            f"{what}, merged after the build the stand serves (built {older.get('built')}). The stand has not got it: do not heal the test to what the stand shows now — redeploy the stand, then rerun.",
+            note,
+        )
     test = moved.get("test")
     if test:
         files = ", ".join(test.get("files") or [])

@@ -37,6 +37,7 @@ with what to do; a question it must ask you still gets through.
 | `/triage` | verify, §10 Triage the run | Three or more red tests, or a CI run: every failure sorted by its verdict, every changed expectation traced to a source | the run (default: `reports/run-summary.json`) · later, your answers: `1 yes, 2 no` |
 | `/coverage` | verify, §9 Coverage | A TMS suite case by case: automated, to rework, not automated or inconsistent, and how strongly each is proven. Read-only | the TMS folder link |
 | `/escaped-bugs` | verify, §11 Escaped bugs | A feature's bugs from the tracker since the last check, each sorted by whether the suite would catch it, the changes grouped. Writes only the plan's `- Escaped bugs:` line | the feature (a plan path or name) |
+| `/blocked` | verify, §12 Recheck the blocked cases | Every plan's Blocked lines at once, the ones with a sign their reason changed first (`npm run blocked`); each read against what its reason names. Writes nothing until you choose | the app (default: every app) |
 | `/review` | — (in a new chat; Claude Code: the `reviewer` subagent) | An independent review of new tests against their cases, or of a plan of more than 8 ready scenarios before its confirm | the plan and its blocks, the spec paths — the verify summary gives the whole line; a plan's review: the plan alone |
 
 Without a command of its own — ask in words, or name the skill (`.claude/skills/<name>/SKILL.md`):
@@ -81,7 +82,7 @@ One feature:
 ```text
 /plan → "Yes, write them" → implement (each test from spec:draft) → verify (one npm run verify, one automatic heal on red)
      → /review in a new chat (new tests)
-later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder) · /escaped-bugs (a feature's bugs the suite misses)
+later: /implement (the rest of a plan) · /verify (a rerun) · /heal (one or two red) · /triage (three or more, or CI) · /coverage (a TMS folder) · /escaped-bugs (a feature's bugs the suite misses) · /blocked (the Blocked cases that may lift)
 ```
 
 ### Which command after a run
@@ -314,6 +315,15 @@ tests — nothing runs. You get the table and the changes grouped (new case draf
 checks, flags); the only file written is that header line, whose counts show over time how many product bugs the
 suite would catch.
 
+### Blocked cases: `/blocked`
+
+A Blocked case is re-checked when its plan is next touched; a plan nobody touches keeps it Blocked for good.
+`/blocked` takes every plan's Blocked lines at once: `npm run blocked` lists them, first those with a sign their
+reason changed (the case it waits on is Blocked no more, its known bug's row is closed, the map's `## Auth` changed).
+The agent reads each against what its reason names and answers: can be planned again (with the evidence), still
+blocked, only you can give. Nothing is written until you choose. A regression run says when to run it: its summary
+ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed".
+
 ### Before a commit
 
 Commit when `npm run qa:gate` passes and the last `npm run verify` of the touched tests is green: every
@@ -449,7 +459,7 @@ The first app stays as it is: nothing is renamed or moved. The new app gets:
 - its own rows in the map, with `.env` names `<APP>_UI_URL` and `<APP>_API_URL`;
 - its own fixtures (`src/fixtures/<app>/`);
 - its own folders, created as its tests are written;
-- its own Playwright projects (`smoke:<app>`, `api:<app>`, `ui:<app>` …);
+- its own Playwright projects (`smoke:<app>` — the stand, `sign-in:<app>` — the accounts, `api:<app>`, `ui:<app>` …);
 - its own ```auth block.
 
 If the new app uses the very same sign-in service (the same sign-in page host), its block says
@@ -582,7 +592,7 @@ What `npm run verify` prints and keeps in `test-results/verify.json`; the summar
 **Passed** — 4 of 4 tests green, no retry; qa:gate passed.
 - Can fail: 4 of 4 red on purpose · TC-401 · Customer adds a delivery address (tests/ui/shop/account/addresses/addresses.ui.spec.ts:24): red at its line · …
 - Put back: tests/ui/shop/account/addresses/addresses.ui.spec.ts, tests/api/shop/account/addresses/addresses.api.spec.ts — each file's hash as before (sha256)
-- Run: 5 tests: 5 passed — reports/run-summary.json (the sign-in smoke included: 1)
+- Run: 5 tests: 5 passed — reports/run-summary.json (the smoke included: 1)
   `npm run test:app -- shop tests/ui/shop/account/addresses/addresses.ui.spec.ts tests/api/shop/account/addresses/addresses.api.spec.ts --retries=0`
   - TC-401 · Customer adds a delivery address — passed
   - …

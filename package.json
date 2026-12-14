@@ -52,11 +52,14 @@
     "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",
     "qa:rules": "node scripts/gate/check.mjs --rules",
     "allure:report": "allure generate reports/allure/results --output reports/allure/html",
-    "allure:open": "allure open reports/allure/results"
+    "allure:open": "allure open reports/allure/results",
+    "plan:review": "node scripts/agent/plan-tools.mjs review",
+    "blocked": "node scripts/agent/blocked.mjs",
+    "trace:read": "node scripts/agent/trace-read.mjs"
   },
   "type": "commonjs",
   "devDependencies": {
-    "@playwright/mcp": "^0.0.75",
+    "@playwright/mcp": "^0.0.87",
     "allure": "^3.19.0",
     "dotenv": "^18.0.4",
     "pyright": "1.1.414"
@@ -65,7 +68,7 @@
     "dompurify": "3.4.17"
   },
   "playwrightAiKit": {
-    "version": "2.1.0",
-    "commit": "61d97873b47371d2010c66c6d565fd88e5f117bb"
+    "version": "2.2.0",
+    "commit": "e10069456c081032b4c2eaa01088d2442aa3e2b3"
   }
 }

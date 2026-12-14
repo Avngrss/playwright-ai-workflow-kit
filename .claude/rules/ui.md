@@ -50,7 +50,10 @@ a read (the gate warns).
 
 - **The one network wait allowed**: when the screen gives no sign that new data arrived (figures change in
   place), the action waits for the answers that bring it — `when_answered(self.page, paths, lambda: …)`, never a
-  hand-written `expect_response`, and only for an action that surely asks the server. **Never for an answer
+  hand-written `expect_response`, and only for an action that surely asks the server. It waits up to 20 s
+  (`ANSWER_TIMEOUT_MS`, apart from a click's limit); a later answer fails as "No answer within 20 s to …" (the
+  stand), and every answer over 5 s is listed under the run summary ("Slow answers") — never a test's own timeout
+  for it. **Never for an answer
   the case takes as truth**: the spec takes that one through `answer_to` (`specs.md` §A UI test reads as its
   case) — the method acts, may wait for its own screen, and never returns or checks that answer.
 - **No state**: every field set once, in `__init__`; no stored answer, counter or flag.
@@ -71,7 +74,8 @@ a read (the gate warns).
   the app's answer to an action and the test checks it.
 - `open()` waits for "content **or** empty state", never one only. A loaded or empty-state marker holds for
   every viewer and data state: check it live for each role the plan uses and both data states; match every
-  variant (`get_by_text(re.compile(r"(You have|This customer has) no orders yet"))`), naming them in a comment.
+  variant (`get_by_text(re.compile(r"(You have|This customer has) no orders yet"))`), naming them in a comment. A
+  regex handed to Playwright runs in the browser: JavaScript syntax only — no `(?P<name>…)`, `\A`, `\Z` (refused).
 - A move that opens a new tab (`target="_blank"`) returns the new tab's Page Object and the test continues
   there; not under test → open the target's address in its own tab instead:
 

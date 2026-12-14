@@ -8,7 +8,7 @@ locks and the test's deadline, and the run summary every run writes (scripts/pac
     pytest --aqa-at=tests/ui/…/cart_ui_test.py:12     the test written at that line
     pytest --aqa-feature=wishlist                     the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)
     pytest --aqa-retries=0                            every test's retries (else: smoke 0, e2e 1, the rest 2 in CI, 1 here)
-    pytest --aqa-dead-apps=shop                       the apps whose sign-in smoke failed: their tests are not run
+    pytest --aqa-dead-apps=shop                       the apps whose stand smoke failed: their tests are not run
     pytest --aqa-last-failed                          the last run's failures (pytest's cache) that are tests here now; none: nothing
     pytest --update-snapshots[=changed|all|missing|none]  what a screenshot checkpoint writes (src/reporting/visual.py)
 
@@ -61,13 +61,13 @@ MARKERS = {
     "aqa_test": "aqa_test(title, tags, cases, locks, declared): the kit's @test",
     "aqa_describe": "aqa_describe(title, tags, locks, mode): the kit's @describe / describe_tags",
     "aqa_use": "aqa_use(role, session): the kit's @use",
-    "aqa_apps": "aqa_apps(predicate): the apps a check of the sign-in smoke is declared for",
+    "aqa_apps": "aqa_apps(predicate): the apps a check of the smoke is declared for",
     "allure_label": "allure_label(value, label_type): an Allure label (allure-pytest's own when installed)",
     "xdist_group": "xdist_group(name): the tests sharing a lock run in one worker (pytest-xdist's own when installed)",
 }
 HOME = Path(__file__).resolve().parents[2]
 PLUGIN = Path(__file__).resolve()
-DEAD = "not run: its app's sign-in smoke failed"
+DEAD = "not run: its app's stand smoke failed"
 SERIAL = "not run: an earlier test of its serial describe failed"
 NODE_LABEL = "aqa-node"
 CASE_ID = re.compile(r"^((?:[A-Z][A-Z0-9]*-[A-Z]*|(?!S\d)[A-Z]+)\d+) · ")
@@ -83,7 +83,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--aqa-project", action="append", default=[], help="run only these projects (globs: ui*, ui:shop, *:shop)")
     group.addoption("--aqa-at", action="append", default=[], help="run only the test written at <file>:<line>")
     group.addoption("--aqa-feature", default=None, help="run only the feature folder's tests (tests/<api|ui>/<app>/<area>/<feature>/)")
-    group.addoption("--aqa-dead-apps", default="", help="apps whose sign-in smoke failed (comma-separated): their tests are not run")
+    group.addoption("--aqa-dead-apps", default="", help="apps whose stand smoke failed (comma-separated): their tests are not run")
     group.addoption("--aqa-last-failed", action="store_true", default=False, help="run only the last run's failures that are tests here now (none: nothing)")
     group.addoption("--aqa-retries", type=int, default=None, help="every test's retries (default: per project)")
     group.addoption(
@@ -272,7 +272,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if dead and project and projects.kind_of(project) != "smoke" and projects.app_of(project) in dead:
             item.add_marker(pytest.mark.skip(reason=DEAD))
         if reruns:
-            item.add_marker(pytest.mark.flaky(reruns=retries if retries is not None else projects.retries_of(project)), append=False)
+            # Retries the run names (--retries N) take any failure; the default ones only the stand's errors
+            # (causes.json retryOn, as playwright.config.ts has them).
+            if retries is not None:
+                item.add_marker(pytest.mark.flaky(reruns=retries), append=False)
+            else:
+                item.add_marker(pytest.mark.flaky(reruns=projects.retries_of(project), only_rerun=projects.STAND_ERRORS), append=False)
     _group_by_locks(items)
 
 
@@ -728,6 +733,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         if pending and not facts.get("knownBug"):
             facts["final"] = _failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"], pending["trace"])
         facts["leftover"] = bool(notes_of(item).get("cleanup-failed"))
+        facts["slowAnswers"] = [line for each in notes_of(item).get("slow-answers", []) for line in str(each).splitlines()]
         if RAW_FAILURE in item.stash:
             del item.stash[RAW_FAILURE]
     report.user_properties.append(("aqa", facts))
@@ -745,7 +751,7 @@ def _facts_of(report: pytest.TestReport) -> dict[str, Any] | None:
 class RunSummary:
     """Collects every test's reports and writes reports/run-summary.json|md at the session's end.
 
-    Two pytest runs of one `npm run` (the sign-in smoke first, then the rest — scripts/pack/python/run.mjs) share
+    Two pytest runs of one `npm run` (the stand smoke first, then the rest — scripts/pack/python/run.mjs) share
     one summary: AQA_RUN_ID names the run, and test-results/.aqa-run.json keeps what its earlier runs saw.
     AQA_SECOND_PASS names core's copy of the first pass's summary: this run is its second pass.
     """
@@ -764,9 +770,10 @@ class RunSummary:
         facts = _facts_of(report)
         if facts is None:
             return
-        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False})
+        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False, "slowAnswers": []})
         # An undo that failed on any try leaves its data behind, though a retry's phases replace the try's.
         test["leftover"] = test["leftover"] or bool(facts.get("leftover"))
+        test.setdefault("slowAnswers", []).extend(facts.get("slowAnswers") or [])
         if report.failed:
             self.failed_reports.setdefault(report.nodeid, []).append(report)
         if report.outcome == "rerun":
@@ -819,12 +826,15 @@ class RunSummary:
                 status, outcome, shown = "skipped", "skipped", None
             else:
                 status, outcome, shown = "passed", "flaky" if earlier else "expected", earlier
-            # Not run: skipped with no reason, because its app's sign-in smoke failed (Playwright's dependency) or an
+            # Not run: skipped with no reason, because its app's stand smoke failed (Playwright's dependency) or an
             # earlier test of its serial describe failed (Playwright's serial mode).
             ran = bool(known) or not (skipped and not failed and (skipped.get("notRun") or not skipped.get("skip")))
             last = phases.get("teardown") or phases.get("call") or base
             leftover = test["leftover"]
-            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover}
+            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover, "slowAnswers": list(dict.fromkeys(test.get("slowAnswers") or []))}
+            if skipped and not failed and not known and skipped.get("skip"):
+                # Why it was skipped — the summary names the accounts this machine has no credentials for.
+                entry["skip"] = skipped["skip"]
             if shown:
                 entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator", "app", "dialog", "changed")})
             if known:
@@ -929,7 +939,7 @@ class RunSummary:
 
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
         data = self.data
-        # A green session another of the same run follows (the sign-in smoke first): the last one sums the run up.
+        # A green session another of the same run follows (the stand smoke first): the last one sums the run up.
         quiet = bool(os.environ.get("AQA_MORE_SESSIONS")) and data is not None and not (data["tests"] or data["slow"] or data["leftovers"])
         # A first pass the runner's second pass follows (a red test it runs again): the second pass sums the run up, once.
         second_follows = (

@@ -10,7 +10,9 @@
  *         "<case id> · " — takes the layer from its folder unless --layer names it, and checks that --step is one of
  *         that test's step titles (else refuses, listing them). Adds the row above `## Closed` with Since = today.
  *         A row for the same test and layer is refused.
- * close   moves the row to the `## Closed` table with Closed = today and How (the section is added when missing).
+ * close   moves the row to the `## Closed` table with Closed = today and How (the section is added when missing), then
+ *         names the plans' Blocked cases waiting on it — their *Not now* line names the row's case id or ticket
+ *         (blocked-on.mjs): the user's to plan again.
  * list    the rows above `## Closed`: what each waits for and for how many days.
  *
  * The test home is the folder the command runs in; it writes only specs/known-bugs.md, keeping its line endings.
@@ -20,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPack } from "../pack/index.mjs";
+import { blockedOn, shownBlocked } from "./blocked-on.mjs";
 
 export const HOWS = ["fixed", "fixed before it was filed", "answered as intended", "the product changed"];
 const LAYERS = ["api", "ui", "e2e"];
@@ -189,6 +192,12 @@ async function main(argv, root = process.cwd()) {
   const done = call.command === "add" ? addRow(lines, testsOf((await loadPack(root)).listTests()), call) : closeRow(lines, call);
   fs.writeFileSync(file, done.lines.join("\n").replace(/\n/g, eol));
   console.log(`${call.command === "add" ? "added" : "closed"}: ${done.row}`);
+  if (call.command !== "close") return;
+  const [test, , ticket] = cellsOf(done.row);
+  const waiting = shownBlocked(blockedOn(root, { test, ticket }));
+  if (!waiting.length) return;
+  console.log(`waiting on it: ${waiting.length} Blocked case(s) — plan them again on the user's word (plans.md §Known bugs):`);
+  for (const each of waiting) console.log(`  ${each}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

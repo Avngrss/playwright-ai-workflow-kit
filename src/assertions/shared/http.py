@@ -97,11 +97,13 @@ def read_fields(body: Any, schema: Any, who: str) -> Any:
 class Answer(Generic[T]):
     """`status`; `body` — the parsed answer (by its model when the call has one; None when empty or not JSON);
     `says` — which endpoint answered what, with the body and, for a 401/403, whether the session or the rights are the
-    problem: the message of the test's own check."""
+    problem: the message of the test's own check; `text` — the body as it came ("" only for an empty one:
+    `assert answer.text == "", answer.says` tells "no body" from a refusal with a text or an HTML page)."""
 
     status: int
     body: T
     says: str
+    text: str = ""
 
 
 def sign_in_hint(status: int, headers: dict[str, str], expected: int | None = None) -> str:
@@ -141,7 +143,7 @@ def answer_of(response: JsonResponse[T] | Any) -> Answer[T]:
     if status < 300 and body is not None:
         model = _answer_schema_of(res) if page else schema
         body = read_fields(body, model, f"{who}{res.request.method} {endpoint}" if page else endpoint)
-    return Answer(status, cast(T, body), f"{who}{endpoint} answered {status}{sign_in_hint(status, dict(res.headers))}\nResponse: {_shown(text)}")
+    return Answer(status, cast(T, body), f"{who}{endpoint} answered {status}{sign_in_hint(status, dict(res.headers))}\nResponse: {_shown(text)}", text)
 
 
 def expect_answer(response: Any, status: int = 200) -> tuple[Any, Any]:

@@ -6,11 +6,12 @@
  *
  *   npm test                                          api, ui and e2e of every app (each app's smoke first)
  *   npm run test:api | test:ui | test:e2e             one layer of every app
- *   npm run test:smoke                                every app's smoke: the sign-in check and each feature's @smoke test
+ *   npm run test:smoke                                every app's smoke: the stand check, the account checks and each feature's @smoke test
  *   npm run test:regression | test:flaky              the @regression or the @flaky tests of every app. test:regression first looks
  *                                                     at each app's product (lookAtProduct): its merges since the last green run,
  *                                                     kept in reports/product-since.json; a full one, green, becomes the apps'
- *                                                     last green run (state/last-green.json)
+ *                                                     last green run (state/last-green.json); after it, the Blocked cases
+ *                                                     with a sign their reason changed (blockedMayLift)
  *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
@@ -42,7 +43,7 @@ const RUNS = {
   api: { selection: { layers: ["api"] }, browser: false },
   ui: { selection: { layers: ["ui"] }, browser: true },
   e2e: { selection: { layers: ["e2e"] }, browser: true },
-  smoke: { selection: { layers: ["smoke", ...EVERY_LAYER], tags: ["@smoke"], exclude: ACTIVE_ONLY }, browser: true },
+  smoke: { selection: { layers: ["smoke", "sign-in", ...EVERY_LAYER], tags: ["@smoke"], exclude: ACTIVE_ONLY }, browser: true },
   regression: { selection: { layers: EVERY_LAYER, tags: ["@regression"], exclude: ACTIVE_ONLY }, browser: true },
   flaky: { selection: { layers: EVERY_LAYER, tags: ["@flaky"] }, browser: true },
   visual: { selection: { layers: ["ui"], tags: ["@visual"], exclude: ACTIVE_ONLY }, browser: true },
@@ -51,6 +52,8 @@ const RUNS = {
   failed: { selection: { lastFailed: true }, browser: true },
 };
 const APP_LAYERS = ["smoke", "api", "ui", "e2e"];
+// An app's every project: its layers and its account checks (sign-in:<app>, after its stand smoke; nothing waits for them).
+const APP_PROJECTS = ["smoke", "sign-in", "api", "ui", "e2e"];
 
 /** The apps of specs/project-map.md §Apps and services — the template's `default` row aside. */
 export function appsOfMap() {
@@ -77,7 +80,7 @@ function clearAllureResults() {
 // and the checks' (an element, a check, an answer, a request) — runs again at the end, alone (one worker, no retry,
 // its own output folders, so the first pass's traces and report stay), in the project it failed in only. Passed now →
 // not red: "the stand was slow" for the stand's causes, "unstable — passed alone" for the others, and it leaves the
-// list of the last run's failures; failed again → red, "failed twice". Never the sign-in smoke (a dead stand stops the
+// list of the last run's failures; failed again → red, "failed twice". Never the smoke (a dead stand stops the
 // run on purpose), never a cause a second try only repeats. The causes are core's (scripts/report/causes.json
 // `secondPass`), at most `secondPassMax` tests — the first ones; past that many a second pass tells little, and the
 // pack's summary says so of the rest. AQA_RUNNER tells the first pass a second one follows, AQA_SECOND_PASS that this is it.
@@ -90,7 +93,7 @@ export function slowCauses(root = ROOT) {
   return new Set(vocabularyOf(root).causes.filter((cause) => cause.secondPass).map(({ label }) => label));
 }
 
-/** The red tests a second pass runs again: a `secondPass` cause, not the sign-in smoke — the first `secondPassMax`. */
+/** The red tests a second pass runs again: a `secondPass` cause, not the smoke — the first `secondPassMax`. */
 export function secondPassOf(summary, root = ROOT) {
   const slow = slowCauses(root);
   const fromHome = (file) => path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
@@ -144,7 +147,7 @@ function appRun([app, second, ...rest]) {
   // runs only its tagged tests (@cross-browser, @responsive): one command, so one set of results.
   const otherBrowsers = given.includes("--with-browsers");
   const extra = given.filter((value) => value !== "--with-browsers");
-  const scope = layer === "smoke" ? { layers: APP_LAYERS, tags: ["@smoke"], exclude: ACTIVE_ONLY } : { layers: layer ? [layer] : APP_LAYERS };
+  const scope = layer === "smoke" ? { layers: APP_PROJECTS, tags: ["@smoke"], exclude: ACTIVE_ONLY } : { layers: layer ? [layer] : APP_PROJECTS };
   const browsers = otherBrowsers ? ["firefox", "webkit", "mobile"] : [];
   return { selection: { ...scope, browsers, apps: asked }, extra, browser: layer !== "api" || otherBrowsers, otherBrowsers };
 }
@@ -167,6 +170,33 @@ export function featureRun([feature, ...rest]) {
 // file AQA_PRODUCT_SINCE names (reports/product-since.json) is what the run's reporters hold each red test to
 // (scripts/report/what-moved.mjs, scripts/pack/contracts.md §Product since).
 const NO_GREEN_YET_DAYS = 7;
+
+/**
+ * What the stand runs: a red test the product explains is held to the build the stand serves, not to the product's
+ * ref — a ticket merged after that build is not on the stand, and a test healed to it fails there until a deploy. Read
+ * from the web app's address in .env and the app's first `product source:` (its web app's repo).
+ */
+export async function standOf(root, app, source, keyPattern) {
+  const { mergedAfter, standAddressOf, standBuild } = await import(here("agent/product-since.mjs"));
+  const address = standAddressOf(root, app);
+  if (!address) return undefined;
+  const build = await standBuild(address);
+  if (!build.built) {
+    console.log(`Stand ${app}: build not read — ${build.error}`);
+    return build;
+  }
+  let after = [];
+  try {
+    after = mergedAfter(source, build.built, { keyPattern });
+  } catch (error) {
+    console.log(`Stand ${app}: built ${build.built}; ${source.name} not read — ${String(error.stderr ?? error.message).trim().split("\n")[0]}`);
+    return build;
+  }
+  const keys = [...new Set(after.flatMap(({ keys }) => keys))];
+  const shown = keys.length > 8 ? `${keys.slice(0, 8).join(", ")} +${keys.length - 8}` : keys.join(", ");
+  console.log(`Stand ${app}: built ${build.built} (${build.from})${after.length ? ` — ${after.length} merge${after.length === 1 ? "" : "s"} of ${source.name} since, not on it: ${shown || "no ticket key"}` : ` — has every merge of ${source.name}`}`);
+  return { ...build, repo: source.name, after };
+}
 
 /** Looks at every app's product before a regression run; writes reports/product-since.json when any source was read. */
 export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
@@ -196,7 +226,9 @@ export async function lookAtProduct(root = ROOT, apps = appsOfMap()) {
     const what = commits ? `${shown || "no ticket key"} (${commits} commit${commits === 1 ? "" : "s"})` : "no changes";
     const at = read.map(({ name, ref, sha, fetched }) => `${name} ${ref} ${sha}${fetched ? "" : " (not fetched)"}`).join(", ");
     console.log(`Product ${app} since ${since} (${from}): ${read.length ? `${what} — ${at}` : "not looked at"}${failed.length ? `; ${failed.join("; ")}` : ""}`);
-    if (read.length) looked[app] = { since, sinceAt, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed };
+    if (!read.length) continue;
+    const stand = await standOf(root, app, read[0], keyPattern);
+    looked[app] = { since, sinceAt, sinceGreen: Boolean(green[app]), sources: read.map(({ name, repo, folder, ref, sha }) => ({ name, repo, folder: folder ?? null, ref, sha })), keyed: merges.keyed, unkeyed: merges.unkeyed, ...(stand ? { stand } : {}) };
   }
   if (!Object.keys(looked).length) return undefined;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -210,6 +242,51 @@ export async function afterRegression(root, { rest, status, apps, startedAt = ne
   const { markGreen, momentOf } = await import(here("agent/product-since.mjs"));
   markGreen(root, apps, momentOf(startedAt));
   return true;
+}
+
+// After a run: the plans' cases Blocked on a known bug whose test passed in it ("Known bug looks fixed") — their *Not
+// now* line names the bug's case id or ticket (agent/blocked-on.mjs); after a regression run, also every Blocked line
+// with a sign its reason changed (`npm run blocked`), so a case nobody re-checked does not stay Blocked for good. Both
+// go under the run summary and to the console; planning the cases again is the user's call — nothing is changed here.
+const LOOKS_FIXED = "Known bug looks fixed — retest the ticket";
+
+function underSummary(root, heading, lines) {
+  console.log(["", `${heading}:`, ...lines.map((line) => `  ${line}`)].join("\n"));
+  const summary = path.join(root, "reports", "run-summary.md");
+  if (fs.existsSync(summary)) fs.appendFileSync(summary, ["", `## ${heading}`, "", ...lines.map((line) => `- ${line}`), ""].join("\n"));
+}
+
+/** The Blocked cases waiting on a known bug that looks fixed in this run (reports/run-summary.json of this run only). */
+export async function blockedOnFixedBugs(root = ROOT, since = STARTED) {
+  const file = path.join(root, "reports", "run-summary.json");
+  let data;
+  try {
+    data = fs.statSync(file).mtimeMs >= since ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined;
+  } catch {
+    return [];
+  }
+  const fixed = (data?.tests ?? []).filter(({ verdict }) => verdict === LOOKS_FIXED);
+  if (!fixed.length) return [];
+  const { blockedOn, caseIdOf, shownBlocked } = await import(here("agent/blocked-on.mjs"));
+  const lines = fixed.flatMap(({ title, ticket }) => shownBlocked(blockedOn(root, { test: title, ticket })).map((each) => `${each} — waited on ${caseIdOf(title) ?? title}${ticket ? ` (${ticket})` : ""}`));
+  if (lines.length) underSummary(root, "Waiting on a known bug that looks fixed — plan them again on the user's word", lines);
+  return lines;
+}
+
+/** After a regression run: the Blocked lines with a sign their reason changed — one line naming them. */
+export async function blockedMayLift(root = ROOT, pack = undefined) {
+  let lines;
+  try {
+    const { blockedLines, testedIdsOf } = await import(here("agent/blocked.mjs"));
+    lines = blockedLines(root, { tested: testedIdsOf(pack?.listTests()) }).filter(({ signs }) => signs.length);
+  } catch {
+    return [];
+  }
+  if (!lines.length) return [];
+  const { caseIdOf } = await import(here("agent/blocked-on.mjs"));
+  const line = `${lines.length} (${lines.map(({ title }) => caseIdOf(title) ?? title).join(", ")}) — npm run blocked, then /blocked`;
+  underSummary(root, "Blocked cases that may lift", [line]);
+  return [line];
 }
 
 async function main([what, ...rest]) {
@@ -243,7 +320,11 @@ async function main([what, ...rest]) {
     if (looked) process.env.AQA_PRODUCT_SINCE = looked;
   }
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
-  if (what === "regression") await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
+  await blockedOnFixedBugs();
+  if (what === "regression") {
+    await blockedMayLift(ROOT, pack);
+    await afterRegression(ROOT, { rest, status, apps: appsOfMap(), startedAt: new Date(STARTED) });
+  }
   // Each test's last result joins reports/last-results.json, from the run summary (a spoiled run adds none).
   keepLastResults(ROOT, { since: STARTED });
   process.exit(status);

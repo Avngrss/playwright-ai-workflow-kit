@@ -9,7 +9,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = [
   # The same minor as the kit's Node Playwright: both use one browser build from the ms-playwright cache.
-  "playwright>=1.64,<1.65",
+  "playwright>=1.66,<1.67",
   "pytest>=8.3",
   "pytest-playwright>=0.7",
   # One minor: the report is rewritten from its result files (src/reporting/allure_post.py), whose shape a minor may change.

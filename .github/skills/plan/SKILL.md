@@ -291,7 +291,9 @@ implement skill §5 and the verify skill §2, §3 per further role, §6.2 **Full
 
 **More than 8 ready scenarios → the plan's independent review first** (`plans.md` §Confirm before any code):
 `/review <plan>` in a new chat, each finding checked against the plan, the cases and the stand, then fixed or
-answered; then the header line `- Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered`. A part
+answered; then `npm run plan:review -- <plan> --done "<n> findings, each fixed or answered"` writes the header line
+`- Review: independent <YYYY-MM-DD> — …`; a later change is re-reviewed by what changed only (`npm run plan:review --
+<plan>` names it). A part
 of 8 ready scenarios or fewer (§1 step 9) needs none.
 
 `npm run case:texts` first (`plans.md` §Confirm before any code, "case outdated"); then `npm run plan:confirm --

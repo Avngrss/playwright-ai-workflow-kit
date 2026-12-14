@@ -16,6 +16,7 @@ Rules: each step names the sections it follows — of `02-guardrails.md`, `code.
 - three or more, a CI run (`/triage`, "triage the run <link>") → §10;
 - `/coverage`, "coverage of <TMS link>" → §9 only, read-only;
 - `/escaped-bugs`, "escaped bugs of <feature>" → §11 only, read-only but its plan's header line;
+- `/blocked`, "recheck the blocked cases", a run summary's "Blocked cases that may lift" → §12 only, read-only until the user chooses;
 - after the implement skill, `/verify`, "verify the … tests" → §1–§7; red after a fresh implement → §8 once.
 
 ## 1. Must tests run?
@@ -42,7 +43,7 @@ npm run verify -- <app> <spec[:line]…> [--also <spec[:line]…>] [--can-fail <
   phone, same run (Firefox and WebKit downloaded once when missing: say so).
 
 It runs the gate (`qa:gate`, `pyright` included), can-fail, then **one run** with `--retries=0` (a pass on a retry is
-unstable, not green; the stand's second pass and a failed sign-in smoke's rerun included), stops at the first that
+unstable, not green; the stand's second pass and a failed stand smoke's rerun included), stops at the first that
 fails, its last line saying why; the block is in `test-results/verify.json`, the summary in `reports/test-result.md`
 (§7). Then:
 - gate findings → fixed as they say (`02-guardrails.md` §Quality gate), the command again: no run spent;
@@ -228,7 +229,10 @@ nearby" is where to start looking, never the verdict. Only explaining → stop t
 ### 8.2 Evidence and verdict
 
 The command, the error excerpt (no secrets), the spec path — by default the failures in `reports/run-summary.md`;
-missing → ask once. A verdict says where to look first, never what it is (its causes and first look: `code.md`
+missing → ask once. **Read its trace before any change**: `npm run trace:read -- test-results/<its folder>` — its
+steps, the page's requests and console errors on one clock, up to where it failed. A test that never failed keeps no
+trace: run it repeated with tracing on until it fails once. Name the cause from what the trace shows (the request that
+answered late, the navigation that raced, the element another step covered), never from the error line alone. A verdict says where to look first, never what it is (its causes and first look: `code.md`
 §Failures explain themselves):
 
 | Verdict | Heal |
@@ -240,6 +244,7 @@ missing → ask once. A verdict says where to look first, never what it is (its 
 | The product changed here — its ticket decides: a bug or intended | read the ticket and its comments (`changed.product`): intended → §8.4; not → §8.3 step 2 |
 | No change found where it failed — a bug, or the stand's data or deploy | the step by hand on the stand, in a clean context: as the case expects → the stand's data; as the run saw → §8.3 |
 | Not explained by the run — the agent decides | the step by hand on the stand: the behaviour differs → §8.3; a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
+| The stand runs an older build — redeploy, then rerun | no heal: the change it needs (`changed.standOlder`) is not on the stand yet — redeploy, then rerun |
 | Known bug looks fixed — retest the ticket | run it once more, alone; green twice → closed (`plans.md` §Known bugs) |
 | Known bug — waiting for the fix | nothing |
 | Unstable — passed on a retry or alone | §8.6 |
@@ -480,3 +485,36 @@ so. Best once a release.
    under the plan's title, added or replaced; its date starts the next check:
    `- Escaped bugs: <today> — <n> product bug(s) since <from>: caught <c> · weakly <w> · no case <m> · blocked <b> · out of reach <o>`.
    No change-log entry (no case changed).
+
+## 12. Recheck the blocked cases
+
+A `Blocked` line is re-checked when its plan is next touched (`plans.md` §A later pass); a plan nobody touches keeps
+its cases Blocked for good, after the account was added, the rule written down or the bug fixed. This takes every
+plan's Blocked lines at once (or one app's), reads each against what its reason names and says which can be planned
+again. **Writes nothing** until the user chooses; runs no test. When: `/blocked`, "recheck the blocked cases", the run
+summary's "Blocked cases that may lift" or "Waiting on a known bug that looks fixed".
+
+1. **The list** — `npm run blocked` (`-- --app <app>` for one app): every Blocked line, first those with a sign their
+   reason changed — the case it waits on is Blocked no more, its known bug's row is closed, it waits on an account
+   and the map's `## Auth` changed since its date. A sign is a reason to read the line first, never a verdict.
+2. **Each line against what its reason names** — signed lines first, then the rest, oldest first; lines sharing one
+   reason read once. Cheapest check first, no test run:
+
+   | The reason names | Read |
+   |---|---|
+   | another case ("the same as TC-101") | that case's line or test now |
+   | a known bug | its row in `specs/known-bugs.md`, its test's last verdict (`plans.md` §Known bugs) |
+   | an account or a role | the map's `## Auth`, `npm run auth:check` |
+   | a rule not written down | the documents the line names and the product docs, on their default branch |
+   | stand data | the same `npm run stand:find` its `searched:` tail names, once per reason |
+   | what the tests cannot do (a job, a removal, a product limit) | the product's changes since the line's date (`npm run product:changes`) |
+
+   A line whose `searched:` says `none (<why>)` and whose reason names nothing that changes is "still blocked"
+   without a check, said so.
+3. **One message** — **Can be planned again (<n>)**: case, plan, what changed, the evidence (a file and line, an
+   answer, a commit) · **Still blocked (<n>)**: per plan the count and the oldest date; a reason found out of date is
+   named here · **Only you can give (<n>)**: an account, an answer, data — cheapest first, one per reason. Then one
+   question: which to plan again.
+4. **On the user's word** — each chosen case goes back into its plan as a later pass does (`plans.md` §A later pass):
+   a block, a `## Change log` line, then `/implement`. A still-blocked line keeps its `since`; one whose reason was
+   out of date gets it corrected (`npm run plan:log` names the change). Nothing else in the plans changes.

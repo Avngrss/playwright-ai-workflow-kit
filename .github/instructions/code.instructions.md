@@ -57,7 +57,7 @@ every check, and a later change cannot weaken one the step does not show. Helper
 
 | What is checked | The reader | The step |
 |---|---|---|
-| an HTTP answer (a client's call or the page's, `when_answered`) | `answer_of(…)` → `Answer(status, body, says)` (`says`: the endpoint, status, body; for a 401/403 session or rights) | `assert order.status == 201, order.says`, then checks of `order.body` |
+| an HTTP answer (a client's call or the page's, `when_answered`) | `answer_of(…)` → `Answer(status, body, says, text)` (`text`: the body as it came, `""` only when empty; `says`: the endpoint, status, body; for a 401/403 session or rights) | `assert order.status == 201, order.says`, then checks of `order.body` |
 | signed in / sent to sign-in | `signed_in(page, app)` / `sees_sign_in_form(page, app)` | `poll(lambda: signed_in(page, app), "…").to_be(True)` |
 | a message after an action | `toast_with(page, "<exact text>")` | `expect(toast_with(page, text), 'Message "…"').to_be_visible()` |
 | order, filters | `out_of_order(values, "asc")` / `items_not_matching(items, rule)` | `== "none"` / `== []` (§Sorting and filtering) |
@@ -245,6 +245,7 @@ template's `src/assertions/shared/sort_filter.py` — never a comparison loop in
 | Verdict | Causes | First look |
 |---|---|---|
 | Known bug looks fixed — retest the ticket | a test of `specs/known-bugs.md` passed | the ticket, by hand |
+| The stand runs an older build — redeploy, then rerun | the change that explains it was merged after the stand's build | a redeploy, then a rerun — no test change |
 | The test changed since it last passed — check the test first | a check, a wait or a product finding, and the spec, its plan or an import changed (committed, or here) | that change against the case |
 | The product changed here — its ticket decides: a bug or intended | a check or a wait, and a product commit added or removed what the failure names | the ticket: intended → refresh the plan; not → a bug |
 | No change found where it failed — a bug, or the stand's data or deploy | a check whose texts, test ids or paths no commit touched | the step by hand: as the run saw → a bug or another build; as the case expects → the stand's data |
@@ -255,7 +256,8 @@ template's `src/assertions/shared/sort_filter.py` — never a comparison loop in
 | Known bug — waiting for the fix | a known-bug test failing at its step | nothing |
 
 - Three colours only: green passed, red failed, grey a known bug still failing at its step; a pass on the
-  retry stays green, marked unstable. Allure's Categories tab lists the verdicts in that order, split by
+  retry (after the stand's error — the only one retried) stays green, and the summary lists it in one
+  "〰 Passed after the stand failed once" line, not in the table. Allure's Categories tab lists the verdicts in that order, split by
   cause, plus "Unstable — passed on a retry". A red test a second try can tell apart (the stand's, a check's) runs
   again alone after the run: failed again → "failed twice"; passed → the stand was slow, or unstable — not red.
 - **The run's summary** — in the terminal, `reports/run-summary.md` and `reports/run-summary.json`: a header (when ·
@@ -290,8 +292,8 @@ template's `src/assertions/shared/sort_filter.py` — never a comparison loop in
 
 A flaky test passes and fails on the same code and stand — a defect of the test, its data or the stand,
 never of the assertion, and never hidden by waits, retries in the test body or a softened check.
-- the kit's plugin retries once locally, twice on CI, the E2E project once, smoke never (pytest-rerunfailures); a pass on the
-  retry is reported unstable. A test written or healed now passes without it (`npm run verify` runs once with
+- the kit's plugin retries only the stand's errors (`causes.json` `retryOn`: no answer, 502–504, a dropped connection, a crashed browser; pytest-rerunfailures `only_rerun`) — once locally, twice on CI, the E2E project once, smoke never; any other failure is red at once; a pass on that
+  retry is the stand's hiccup (the 〰 line), never "unstable". `--retries N` typed for a run retries any failure. A test written or healed now passes without it (`npm run verify` runs once with
   `--retries=0`). `--repeat-each 3` only confirms, before its fix, a test that passed on a retry or fails now
   and then — never a plainly red one.
 - Classify, fix only that: **timing / locator** ("not found / not visible / detached", passes on rerun) → the
