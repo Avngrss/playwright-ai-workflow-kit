@@ -1,6 +1,7 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
 import dotenv from "dotenv";
+import vocabulary from "./scripts/report/causes.json";
 import path from "node:path";
 import { testIdOf, zoneAndLocaleOf } from "./src/setup/app-wide";
 import { preferOsCacheOverSandbox } from "./src/setup/browsers-path";
@@ -15,6 +16,14 @@ skipIpv6LookupWhenAsked();
 if (process.env.TEST_WORKER_INDEX !== undefined) process.env.TZ = "UTC";
 
 type Options = { platform: string };
+
+/**
+ * Retries only for the stand's errors (scripts/report/causes.json `retryOn`): no answer, a 502–504, a dropped
+ * connection, a crashed browser. A failed check, a missing element or the test's own code is red on its first run —
+ * never "passed on a retry". `--retries N` on the command line retries any failure.
+ */
+const STAND_ERROR = new RegExp(vocabulary.retryOn.patterns.join("|"));
+const retriesOnStandErrors = (count: number) => [{ count, condition: STAND_ERROR }];
 type Projects = NonNullable<PlaywrightTestConfig<Options>["projects"]>;
 const SEP = "[\\\\/]";
 
@@ -72,7 +81,7 @@ function projectsOf(app: Platform, all: Platform[]): Projects {
       name: name("e2e"),
       testMatch: specs("e2e"),
       ...common,
-      retries: 1,
+      retries: retriesOnStandErrors(vocabulary.retryOn.e2e),
       timeout: 60_000,
       use: { ...browser, navigationTimeout: 30_000, actionTimeout: 15_000 },
     },
@@ -93,8 +102,9 @@ export default defineConfig<Options>({
   timeout: 30000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // A test that fails once and passes on the retry is reported unstable (flaky), not red; smoke never retries.
-  retries: process.env.CI ? 2 : 1,
+  // Retried only on the stand's errors (above); a pass on that retry is listed as the stand's hiccup, not unstable.
+  // Smoke never retries.
+  retries: retriesOnStandErrors(process.env.CI ? vocabulary.retryOn.ci : vocabulary.retryOn.machine),
   workers: process.env.CI ? 1 : undefined,
   reporter: [
     // First: takes .env's secrets out of traces and attachments before any report copies them.

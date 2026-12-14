@@ -241,7 +241,7 @@ the stand — never hidden with waits, retries in the test body or a softened as
 
 | Stage | Rule |
 |---|---|
-| **Detect** | A failed test is retried once locally, twice on CI (smoke never); one that passed on the retry shows as unstable (flaky) in the report and the run's summary, not red. A new or healed test passes without a retry (`npm run verify` runs once with `--retries=0`); `--repeat-each 3` confirms a suspected flaky test before its fix. |
+| **Detect** | Only the stand's errors are retried (no answer, 502–504, a dropped connection: once locally, twice on CI, smoke never); a pass on that retry is one "〰" line of the run's summary, not red. Any other failure is red at once. A new or healed test passes without a retry (`npm run verify` runs once with `--retries=0`); `--repeat-each 3` confirms a suspected flaky test before its fix. |
 | **Heal** | Classify the cause first — timing / locator, data collision, the stand — and fix only that cause, keeping the assertion. |
 | **Quarantine** | A cause that cannot be fixed now (it needs data, the stand or a team decision) → `@flaky` instead of `@regression`, with a reason comment (`// flaky: <cause> — <ticket or plan note>`; Python `# flaky: …`); it leaves regression (and smoke) and runs in its own nightly job. |
 | **Exit** | 5 consecutive green runs in that job (or `--repeat-each 5` after the fix) → back to `@regression`, the fix noted in the plan. |

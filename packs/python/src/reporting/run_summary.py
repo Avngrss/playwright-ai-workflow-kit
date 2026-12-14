@@ -462,6 +462,15 @@ def when_of(started_at: str) -> str:
     return f"{moment:%d/%m}, {moment:%H:%M}"
 
 
+def hiccups_line(tests: list[Data]) -> str | None:
+    """The tests that passed on a retry after the stand's error, in one line (run-summary.ts hiccupsLine)."""
+    if not tests:
+        return None
+    titles = ", ".join(_cut(t["title"]) for t in tests[:3])
+    more = f" +{len(tests) - 3}" if len(tests) > 3 else ""
+    return f"〰 Passed after the stand failed once (retried): {len(tests)} — {titles}{more}"
+
+
 def rendered(data: Data, home: Path) -> tuple[str, str]:
     """The run in a few lines, the same in the terminal and reports/run-summary.md (run-summary.ts rendered): a header
     (when · apps with the product's ref · how long), one line of counts — ✅ passed · ⏸ waiting on people · ❗ need
@@ -494,24 +503,31 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         return done()
 
     waiting = [t for t in failed if t.get("cause") == "known bug"]
-    attention = [*sorted((t for t in failed if t.get("cause") != "known bug"), key=_order), *(t for t in data["tests"] if t["outcome"] == "flaky")]
+    # Passed on a retry after the stand's error (the only failures retried by default): the stand's hiccup, one line —
+    # never "unstable", nothing to heal.
+    hiccups = [t for t in data["tests"] if t["outcome"] == "flaky" and t.get("cause") == "stand unavailable" and t.get("secondPass") != PASSED_AGAIN]
+    attention = [*sorted((t for t in failed if t.get("cause") != "known bug"), key=_order), *(t for t in data["tests"] if t["outcome"] == "flaky" and t not in hiccups)]
     need_attention = len(attention) + len(data["leftovers"])
     slow = f" ({counts['slow']} only alone — the stand was slow)" if counts["slow"] else ""
+    shown_passed = counts["passed"] + counts["slow"] + len(hiccups)
+    hiccup_line = hiccups_line(hiccups)
     skipped = f" · {counts['skipped']} skipped" if counts["skipped"] else ""
     # A role without credentials on this machine: its tests were skipped, never red — say whose and what to fill.
     accounts = [f"🔑 {line}" for line in data.get("accounts") or []]
 
     if not need_attention and not waiting:
-        lines.append(f"# {head} — ✅ all {counts['passed'] + counts['slow']} passed{slow}{skipped}")
+        lines.append(f"# {head} — ✅ all {shown_passed} passed{slow}{skipped}")
         if accounts:
             lines.extend(["", *accounts])
+        if hiccup_line:
+            lines.extend(["", hiccup_line])
         slow_line = slow_answers_line(data.get("slowAnswers"))
         if slow_line:
             lines.extend(["", slow_line])
         return done()
 
     lines.extend([f"# {head}", ""])
-    parts = [f"✅ {counts['passed'] + counts['slow']} passed{slow}", f"⏸ {len(waiting)} waiting on people" if waiting else "", f"❗ {need_attention} need attention" if need_attention else ""]
+    parts = [f"✅ {shown_passed} passed{slow}", f"⏸ {len(waiting)} waiting on people" if waiting else "", f"❗ {need_attention} need attention" if need_attention else ""]
     lines.append(" · ".join(part for part in parts if part) + skipped)
     for app, merges in product.items():
         which = f" {app}" if len(product) > 1 else ""
@@ -520,6 +536,8 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         if stand:
             lines.append(stand)
     lines.extend(accounts)
+    if hiccup_line:
+        lines.append(hiccup_line)
 
     if need_attention:
         lines.extend(["", "## ❗ Needs attention", "", "| Test | What happened | Likely why | What to do |", "|---|---|---|---|"])

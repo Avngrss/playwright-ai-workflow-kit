@@ -511,6 +511,13 @@ export const whenOf = (startedAt: string): string => new Date(startedAt).toLocal
  * one table row per test (what happened, likely why, what to do); "⏸ Waiting on people": one line per known bug.
  * All green → one line; the stand down → one line.
  */
+/** The tests that passed on a retry after the stand's error, in one line: "〰 Passed after the stand failed once: 2 — A, B". */
+export function hiccupsLine(tests: SummaryTest[]): string | undefined {
+  if (!tests.length) return undefined;
+  const titles = tests.slice(0, 3).map(({ title }) => cut(title));
+  return `〰 Passed after the stand failed once (retried): ${tests.length} — ${titles.join(", ")}${tests.length > 3 ? ` +${tests.length - 3}` : ""}`;
+}
+
 export function rendered(data: SummaryData, home: string): { text: string; markdown: string } {
   const { counts } = data;
   const minutes = data.finishedAt ? Math.max(1, Math.round((Date.parse(data.finishedAt) - Date.parse(data.startedAt)) / 60_000)) : undefined;
@@ -533,23 +540,29 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
   }
 
   const waiting = failed.filter(({ cause }) => cause === "known bug");
-  const attention = [...failed.filter(({ cause }) => cause !== "known bug").sort((a, b) => ORDER(a) - ORDER(b)), ...data.tests.filter(({ outcome }) => outcome === "flaky")];
+  // Passed on a retry after the stand's error (the only failures retried by default): the stand's hiccup, one line —
+  // never "unstable", nothing to heal.
+  const hiccups = data.tests.filter((test) => test.outcome === "flaky" && test.cause === "stand unavailable" && test.secondPass !== PASSED_AGAIN);
+  const attention = [...failed.filter(({ cause }) => cause !== "known bug").sort((a, b) => ORDER(a) - ORDER(b)), ...data.tests.filter((test) => test.outcome === "flaky" && !hiccups.includes(test))];
   const needAttention = attention.length + data.leftovers.length;
   const slow = counts.slow ? ` (${counts.slow} only alone — the stand was slow)` : "";
+  const shownPassed = counts.passed + counts.slow + hiccups.length;
+  const hiccupLine = hiccupsLine(hiccups);
   const skipped = counts.skipped ? ` · ${counts.skipped} skipped` : "";
   // A role without credentials on this machine: its tests were skipped, never red — say whose and what to fill.
   const accounts = (data.accounts ?? []).map((line) => `🔑 ${line}`);
 
   if (!needAttention && !waiting.length) {
-    lines.push(`# ${head} — ✅ all ${counts.passed + counts.slow} passed${slow}${skipped}`);
+    lines.push(`# ${head} — ✅ all ${shownPassed} passed${slow}${skipped}`);
     if (accounts.length) lines.push("", ...accounts);
+    if (hiccupLine) lines.push("", hiccupLine);
     const slowLine = slowAnswersLine(data.slowAnswers);
     if (slowLine) lines.push("", slowLine);
     return done();
   }
 
   lines.push(`# ${head}`, "");
-  lines.push([`✅ ${counts.passed + counts.slow} passed${slow}`, waiting.length && `⏸ ${waiting.length} waiting on people`, needAttention && `❗ ${needAttention} need attention`].filter(Boolean).join(" · ") + skipped);
+  lines.push([`✅ ${shownPassed} passed${slow}`, waiting.length && `⏸ ${waiting.length} waiting on people`, needAttention && `❗ ${needAttention} need attention`].filter(Boolean).join(" · ") + skipped);
   for (const [app, merges] of Object.entries(product)) {
     const which = Object.keys(product).length > 1 ? app : undefined;
     lines.push(`Product${which ? ` ${which}` : ""} ${mergesSinceWords(merges)}: ${mergesLine(merges)}`);
@@ -557,6 +570,7 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
     if (stand) lines.push(stand);
   }
   lines.push(...accounts);
+  if (hiccupLine) lines.push(hiccupLine);
 
   if (needAttention) {
     lines.push("", "## ❗ Needs attention", "", "| Test | What happened | Likely why | What to do |", "|---|---|---|---|");

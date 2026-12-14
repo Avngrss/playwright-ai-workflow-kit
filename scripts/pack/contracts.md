@@ -71,7 +71,7 @@ Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `same
 | `accounts[]` | string | an account this machine's `.env` has no credentials for: `<who> needs <names> in .env (npm run auth:check) — <n> tests not run` — its tests skipped (the reason starts `No credentials on this machine:`), never red; the summary's 🔑 line. On CI and under `auth:sign-in` such a test fails instead |
 | `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
 
-`counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats.
+`counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats. A pass on a retry whose first try was `stand unavailable` is the stand's hiccup: counted as passed and named in one `〰 Passed after the stand failed once (retried): <n> — <titles>` line, not in the table. Default retries are `causes.json` `retryOn`'s: only errors matching its `patterns` (TS `retries` rules, Python pytest-rerunfailures `only_rerun`), `ci` / `machine` / `e2e` times; a `retries` the run names retries any failure.
 
 ## Verdicts: `scripts/report/causes.json`
 

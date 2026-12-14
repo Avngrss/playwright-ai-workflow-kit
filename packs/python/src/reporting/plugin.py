@@ -272,7 +272,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if dead and project and projects.kind_of(project) != "smoke" and projects.app_of(project) in dead:
             item.add_marker(pytest.mark.skip(reason=DEAD))
         if reruns:
-            item.add_marker(pytest.mark.flaky(reruns=retries if retries is not None else projects.retries_of(project)), append=False)
+            # Retries the run names (--retries N) take any failure; the default ones only the stand's errors
+            # (causes.json retryOn, as playwright.config.ts has them).
+            if retries is not None:
+                item.add_marker(pytest.mark.flaky(reruns=retries), append=False)
+            else:
+                item.add_marker(pytest.mark.flaky(reruns=projects.retries_of(project), only_rerun=projects.STAND_ERRORS), append=False)
     _group_by_locks(items)
 
 

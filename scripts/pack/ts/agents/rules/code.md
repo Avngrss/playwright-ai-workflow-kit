@@ -205,7 +205,7 @@ a TypeError
 `safeLogger`
 
 <!-- pack:retries -->
-`playwright.config.ts` retries once locally, twice on CI, the E2E project once, smoke never
+`playwright.config.ts` retries only the stand's errors (`causes.json` `retryOn`: no answer, 502–504, a dropped connection, a crashed browser) — once locally, twice on CI, the E2E project once, smoke never; any other failure is red at once
 
 <!-- pack:fixed-wait -->
 `waitForTimeout`

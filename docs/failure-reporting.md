@@ -107,9 +107,13 @@ Playwright HTML report (`playwright-report/`).
 
 - **Green** passed. **Red** failed, whatever broke; Allure's yellow "broken" is not used. **Grey**
   means a known bug still failing at its step (Allure calls it "Skipped").
-- **Retries:** a failed test is retried once locally and twice on CI. The smoke (the stand's and the
-  accounts') is never retried. A test that passes on the retry stays green but is marked **unstable**, and is listed in
-  the summary's table and in the Categories tab under "Unstable — passed on a retry". `npm run verify` runs
+- **Retries:** only the stand's errors are retried — no answer, a 502–504, a dropped connection, a crashed
+  browser (`scripts/report/causes.json` `retryOn`, the same list for both packs): once locally, twice on CI, an
+  E2E journey once. A failed check, a missing element or the test's own code is red at once. The smoke (the stand's
+  and the accounts') is never retried. A test that passes on that retry stays green and is listed in one summary
+  line, "〰 Passed after the stand failed once (retried): …", not in the table. `--retries N` typed for a run
+  retries any failure; a test that then passes on the retry is **unstable** (the table, and the Categories tab
+  under "Unstable — passed on a retry"). `npm run verify` runs
   once with `--retries=0`, so a new or healed test must pass without a retry. Before that run, a check
   spoiled on purpose that fails at another line stops verify ("red elsewhere"), and its block says "the
   test does not reach its check — test-results/verify.log holds the error".

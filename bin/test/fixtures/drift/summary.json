@@ -746,6 +746,93 @@
    "absent": [
     "| TC-401 ·"
    ]
+  },
+  {
+   "name": "a pass on a retry after the stand failed: one 〰 line, the run still all green",
+   "entries": [
+    {
+     "id": "h1",
+     "title": "TC-110 · Cart opens",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "flaky",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "stand unavailable",
+     "step": "Open the cart",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "ok",
+     "title": "TC-111 · Cart shows its total",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "expected"
+    }
+   ],
+   "expect": [
+    "— ✅ all 2 passed",
+    "〰 Passed after the stand failed once (retried): 1 — TC-110 · Cart opens"
+   ],
+   "absent": [
+    "Needs attention",
+     "unstable — passed"
+   ]
+  },
+  {
+   "name": "a stand hiccup beside a red test: the 〰 line under the counts, only the red test needs attention",
+   "entries": [
+    {
+     "id": "h1",
+     "title": "TC-110 · Cart opens",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "flaky",
+     "verdict": "Not a bug — the stand or its data",
+     "cause": "stand unavailable",
+     "step": "Open the cart",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "red",
+     "title": "TC-112 · Cart removes an item",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "unexpected",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "check did not match",
+     "step": "Open the cart",
+     "checkByHand": "Do it by hand."
+    },
+    {
+     "id": "wobbly",
+     "title": "TC-113 · Cart keeps its items",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 20,
+     "project": "ui:shop",
+     "app": "shop",
+     "outcome": "flaky",
+     "verdict": "Not explained by the run — the agent decides",
+     "cause": "check did not match",
+     "step": "Open the cart",
+     "checkByHand": "Do it by hand."
+    }
+   ],
+   "expect": [
+    "✅ 1 passed · ❗ 2 need attention",
+    "〰 Passed after the stand failed once (retried): 1 — TC-110 · Cart opens",
+    "| TC-113 · Cart keeps its items | first try: check did not match"
+   ],
+   "absent": [
+    "| TC-110"
+   ]
   }
  ]
 }

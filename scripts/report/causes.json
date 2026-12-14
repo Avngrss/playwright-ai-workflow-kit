@@ -15,6 +15,13 @@
   ],
   "movedVerdicts": { "standOlder": "The stand runs an older build — redeploy, then rerun", "test": "The test changed since it last passed — check the test first", "product": "The product changed here — its ticket decides: a bug or intended", "nothingFound": "No change found where it failed — a bug, or the stand's data or deploy" },
   "secondPassMax": 20,
+  "retryOn": {
+    "about": "A failed test is retried only when its error is the stand's (no answer, a 502–504, a dropped connection, a crashed browser): CI up to ci times, a machine up to machine, an E2E journey up to e2e; any other failure is red at once. Both packs read it (TS playwright.config.ts retries rules, Python pytest-rerunfailures only_rerun). A retry the person names (--retries N) retries any failure. Patterns: JavaScript and Python regex alike.",
+    "ci": 2,
+    "machine": 1,
+    "e2e": 1,
+    "patterns": ["Could not reach", "No answer within", "The page did not open", "net::ERR_", "answered 50[234]\\b", "ECONNRESET", "ECONNREFUSED", "socket hang up", "Target crashed", "worker process exited unexpectedly"]
+  },
   "causes": [
     { "id": "setting-missing", "label": "setting missing", "verdict": "Not a bug — the stand or its data", "notTheCheck": true },
     { "id": "api-changed", "label": "API changed", "verdict": "Not a bug — the product changed: refresh the plan", "moved": "product" },
