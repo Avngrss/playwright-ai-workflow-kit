@@ -136,7 +136,9 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     request.node.stash[BEFORE_UNDOS] = keep_screens
     yield page
     keep_screens()
-    request.node.stash.pop(BEFORE_UNDOS, None)
+    # pytest's Stash has no pop: the key is deleted when it is there (the data fixture's undos may have run it already).
+    if BEFORE_UNDOS in request.node.stash:
+        del request.node.stash[BEFORE_UNDOS]
     found = mask_secrets("\n".join(list(dict.fromkeys(background))[:20]))
     if found:
         attach("Background errors", found)

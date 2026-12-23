@@ -52,7 +52,7 @@ def _moved_of(cause: str) -> str | None:
 class FailureFacts:
     message: str
     passed: bool = False
-    known_bug: dict[str, str] | None = None
+    known_bug: dict[str, Any] | None = None  # ticket, step, kind, since (str) and came_back (bool)
     step: str | None = None
     case_id: str | None = None
     page: str | None = None
