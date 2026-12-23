@@ -1,0 +1,21 @@
+bin/test/spoil-reading.test.mjs
+  s_14a87a656af129::t_a1fc78083151fb 4-5,49-55
+scripts/agent/spoil-reading.mjs
+  s_14a87a656af129::t_54957ee164c834 25-31,97-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88e62ee57cef4248d66323a3dc5e9a2ed4789b8b",
+  "prompts": {},
+  "sessions": {
+    "s_14a87a656af129": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf93a69e-0036-472b-86d3-22080e09f5f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
