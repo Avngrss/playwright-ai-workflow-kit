@@ -1,0 +1,51 @@
+.claude/rules/plans.md
+  s_14a87a656af129::t_e342c9b607fb53 227-229,255-271,351,493-495
+.claude/skills/plan/SKILL.md
+  s_14a87a656af129::t_09c5a64a837596 146-152
+.cursor/rules/plans.mdc
+  s_14a87a656af129::t_ce83b3a1f8a5a3 228-230,256-272,352,494-496
+agents/rules/plans.md
+  s_14a87a656af129::t_858b4383b05dbc 226-228,254-270,350,492-494
+agents/skills/plan/SKILL.md
+  s_14a87a656af129::t_bde228589f9a65 145-151
+bin/test/plan-confirm.test.mjs
+  s_14a87a656af129::t_2e365698d79d2d 63-81
+bin/test/plan-guards.test.mjs
+  s_14a87a656af129::t_a449df1cb5febc 455-477
+bin/test/plan-tools.test.mjs
+  s_14a87a656af129::t_7f2f7320e38a8f 74,78,100-106,167-170
+docs/workflow.md
+  s_14a87a656af129::t_fe0282f8ca8e29 369-374
+scripts/agent/help.mjs
+  s_14a87a656af129::t_402002300564bd 39
+scripts/agent/plan-block.mjs
+  s_14a87a656af129::t_29fcea4b31ea01 257-262,267,282-283,365
+scripts/agent/plan-confirm.mjs
+  s_14a87a656af129::t_043be442939c25 90,135,175-203
+scripts/agent/plan-tools.mjs
+  s_14a87a656af129::t_d628e612f41148 13,39,210-213
+scripts/gate/cases.mjs
+  s_14a87a656af129::t_2a759e4968a0b6 4,736-769,774
+scripts/gate/plans.mjs
+  s_14a87a656af129::t_62f317001c08b5 293-301,316-318,344
+scripts/gate/said.mjs
+  s_14a87a656af129::t_3066a8cc2aefe5 60
+specs/project-map.md
+  s_14a87a656af129::t_99419ba4539ea2 159-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c825aa08d6708b4f31b10b463de259fd599b3c7",
+  "prompts": {},
+  "sessions": {
+    "s_14a87a656af129": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf93a69e-0036-472b-86d3-22080e09f5f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
