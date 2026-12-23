@@ -16,6 +16,7 @@ export type Cause =
   | "setting missing"
   | "API changed"
   | "screen changed"
+  | "known bug came back"
   | "known bug looks fixed"
   | "known bug"
   | "stand data"
@@ -34,6 +35,7 @@ export type Cause =
 
 /** The verdicts, in the order the report and the summary list them — who acts first (core's scripts/report/causes.json). */
 export const VERDICTS = vocabulary.verdicts as unknown as readonly [
+  "Known bug came back — reopen the ticket",
   "Known bug looks fixed — retest the ticket",
   "The stand runs an older build — redeploy, then rerun",
   "The test changed since it last passed — check the test first",
@@ -60,13 +62,15 @@ export interface KnownBugMark {
   /** What it waits for: a filed ticket's fix (the default), the user's yes to file the bug, an answer. */
   kind?: "filed" | "not filed" | "question";
   since?: string;
+  /** Its test passed in an earlier run on this machine: failing at its step again, the bug came back. */
+  cameBack?: boolean;
 }
 
 /** What the reporter knows about one failure. */
 export interface FailureFacts {
   /** The readable message (readable-error.ts). */
   message: string;
-  /** The test passed — it can fail the run only as a known bug that no longer fails. */
+  /** The test passed — explained only as a known bug that no longer fails: green, "looks fixed". */
   passed: boolean;
   knownBug?: KnownBugMark;
   /** The innermost step that failed, as titled. */
@@ -278,6 +282,12 @@ export function explainFailure(facts: FailureFacts): Explained {
     return explained(
       "known bug looks fixed",
       `${what}. Run the test once more, alone: green again → npm run known-bugs -- close moves its row to "## Closed" of specs/known-bugs.md${tracker}; red → the test no longer catches the bug: fix the test.`,
+    );
+  }
+  if (bug?.cameBack && facts.step === bug.step) {
+    return explained(
+      "known bug came back",
+      `It passed in an earlier run, so the bug looked fixed; now it fails at step "${bug.step}" again. Do the step by hand: it fails → ${bug.kind === "question" || bug.kind === "not filed" ? "the bug is back — file it (on the user's yes)" : `reopen ${bug.ticket}`}; it works → the test or its data.`,
     );
   }
   if (bug && facts.step === bug.step) {

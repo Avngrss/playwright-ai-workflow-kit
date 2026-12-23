@@ -2,7 +2,7 @@
  * The Python pack's support code (packs/python/src/) — `npm run kit:test`. The pytest units in bin/test/python/ run in a
  * temp test home holding the pack's src/: sign-in state and locks, the undo ledger and the sweep, the cleanup's limits,
  * secret masking, known bugs, the visual checkpoint, reading an action's answer, and a real sign-in against a tiny local
- * app. Then the plugin's wiring in a pytest session: a known bug grey at its step and red once it passes, a failed undo
+ * app. Then the plugin's wiring in a pytest session: a known bug grey at its step and green "looks fixed" once it passes, a failed undo
  * a leftover. Last, dates and numbers "as shown" against the browser's own Intl (Node's ICU) for a few locales.
  * The venv needs Python 3.11+ (bin/test/python-home.mjs).
  */
@@ -74,7 +74,7 @@ const KNOWN = `# Known bugs
 | TC-103 | ui | SHOP-3 | Pay and verify the total | 2026-11-01 |
 `;
 
-test("the plugin reads what the fixtures note: a known bug grey at its step, red elsewhere or once it passes; a failed undo a leftover", { timeout: 600_000 }, (t) => {
+test("the plugin reads what the fixtures note: a known bug grey at its step, red elsewhere, green (looks fixed) once it passes, kept in state/; a failed undo a leftover", { timeout: 600_000 }, (t) => {
   const python = venvOr(t);
   if (!python) return;
   const dir = pythonHome("kit-python-notes-");
@@ -95,13 +95,16 @@ test("the plugin reads what the fixtures note: a known bug grey at its step, red
   assert.deepEqual([row("test_still_failing").status, row("test_still_failing").cause, row("test_still_failing").ran], ["skipped", "known bug", true]);
   assert.match(row("test_still_failing").message, /^Known bug — waiting for the fix\nCause: known bug SHOP-1\n/);
   assert.equal(shown("test_still_failing").ticket, "SHOP-1");
-  assert.deepEqual([row("test_fixed").status, row("test_fixed").cause], ["failed", "known bug looks fixed"]);
+  assert.deepEqual([row("test_fixed").status, row("test_fixed").cause], ["passed", "known bug looks fixed"]);
   assert.match(row("test_fixed").message, /The test passed, though SHOP-2 made it fail at step "Read the cart"\./);
   assert.deepEqual([row("test_failing_elsewhere").status, row("test_failing_elsewhere").cause], ["failed", "check did not match"]);
   assert.match(row("test_failing_elsewhere").message, /Known bug SHOP-3 is at step "Pay and verify the total" — this failure is not it\./);
   assert.equal(row("test_leftover").status, "passed", "a failed undo never turns the test red");
   assert.deepEqual(summary.leftovers, ["Cart forgets its coupon"]);
   assert.equal(summary.counts.knownBugs, 1);
+  assert.equal(summary.counts.looksFixed, 1);
+  const fixed = JSON.parse(fs.readFileSync(path.join(dir, "state", "known-bugs-fixed.json"), "utf8"));
+  assert.deepEqual(Object.keys(fixed), ["TC-102 | ui | SHOP-2 | 2026-11-01"], "the next run reads its failure at the step as the bug come back");
 });
 
 // The browser's own Intl as Node's ICU gives it; the Python pack formats the same options with Babel (CLDR).

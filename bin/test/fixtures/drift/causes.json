@@ -42,6 +42,8 @@
       "facts": { "message": "Total shown\nExpected: 13\nReceived: 12", "knownBug": { "ticket": "SHOP-1", "step": "Pay and verify the total" }, "step": "Pay and verify the total" },
       "cause": "known bug"
     },
+    {"name":"a known bug that came back at its step","facts":{"message":"Total shown\nExpected: 13\nReceived: 12","knownBug":{"ticket":"SHOP-1","step":"Pay and verify the total","kind":"filed","since":"2026-11-01","cameBack":true},"step":"Pay and verify the total"},"cause":"known bug came back"},
+    {"name":"a bug not filed that came back at its step","facts":{"message":"Total shown\nExpected: 13\nReceived: 12","knownBug":{"ticket":"not filed","step":"Pay and verify the total","kind":"not filed","since":"2026-11-30","cameBack":true},"step":"Pay and verify the total"},"cause":"known bug came back"},
     {"name":"a bug not filed failing at its step","facts":{"message":"Total shown\nExpected: 13\nReceived: 12","knownBug":{"ticket":"not filed","step":"Pay and verify the total","kind":"not filed","since":"2026-11-30"},"step":"Pay and verify the total"},"cause":"known bug"},
     {"name":"an open question failing at its step","facts":{"message":"Total shown\nExpected: 13\nReceived: 12","knownBug":{"ticket":"question: is delivery part of the total — to the product owner","step":"Pay and verify the total","kind":"question","since":"2026-12-01"},"step":"Pay and verify the total"},"cause":"known bug"},
     {"name":"a bug not filed that passes","facts":{"message":"The test passed, though not filed made it fail at step \"Read the cart\".","passed":true,"knownBug":{"ticket":"not filed","step":"Read the cart","kind":"not filed","since":"2026-11-30"}},"cause":"known bug looks fixed"},

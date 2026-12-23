@@ -71,11 +71,11 @@ function sectionsOf(text) {
 }
 
 test("plan:block --new writes the template's sections in its order, the targets and roles from the map; a plan that exists is refused", (t) => {
-  const { run, read } = home(t);
+  const { run, read, write } = home(t);
   const made = run("plan-block.mjs", PLAN, "--new", "--title", "Addresses", "--ticket", "SHOP-12");
   assert.equal(made.status, 0, made.out);
   const written = read(PLAN);
-  const optional = new Set(["Review", "Escaped bugs"]);
+  const optional = new Set(["Review", "Escaped bugs", "Marked"]);
   const expected = templateSections()
     .filter(({ heading }) => heading !== "E2E brief")
     .map(({ heading, keys }) => ({ heading, keys: keys.filter((key) => !optional.has(key)) }));
@@ -97,6 +97,13 @@ test("plan:block --new writes the template's sections in its order, the targets 
 
   const again = run("plan-block.mjs", PLAN, "--new", "--title", "Addresses");
   assert.equal(again.status, 1);
+  // The map names the TMS regression mark: a new plan of TMS cases gets its - Marked: line; one linking no cases does not.
+  write("specs/project-map.md", read("specs/project-map.md").replace("- TMS regression mark: none", '- TMS regression mark: tag "regression"'));
+  const fromCases = run("plan-block.mjs", "specs/shop/account/cards/cards.md", "--new", "--title", "Cards", "--cases", 'TMS folder "Cards"');
+  assert.equal(fromCases.status, 0, fromCases.out);
+  assert.match(read("specs/shop/account/cards/cards.md"), /^- Cases: TMS folder "Cards"\r?\n- Marked: <the set's cases carrying the TMS regression mark tag "regression"> \| none$/m);
+  run("plan-block.mjs", "specs/shop/account/notes/notes.md", "--new", "--title", "Notes", "--cases", "none");
+  assert.doesNotMatch(read("specs/shop/account/notes/notes.md"), /^- Marked:/m);
   assert.match(again.out, /exists — its blocks are added without --new/);
   const block = run("plan-block.mjs", PLAN, "--title", "Customer adds an address", "--owner", "UI");
   assert.equal(block.status, 0, block.out);
@@ -157,6 +164,10 @@ test("plan:log appends a change-log line, and a correction under Manual case cor
   assert.match(plan, /## Manual case corrections\n- TC-7 step 2 — expected "Saved" → "Address saved"\n\n## Change log\n- 2026-11-20 — new plan — cases affected: none, new plan\n- \d{4}-\d{2}-\d{2} — TC-7 step 2: the message as the screen shows it — cases affected: TC-7\n\n## UI brief/);
   const wrong = run("plan-tools.mjs", "log", PLAN, "a fix", "--correction", "TC-7 step 2 — the text changed");
   assert.equal(wrong.status, 1);
+  const mark = run("plan-tools.mjs", "log", PLAN, "TC-7 kept out: a text", "--cases", "TC-7", "--correction", 'TC-7 — TMS mark: remove "regression" — not regression: a label text');
+  assert.equal(mark.status, 0, mark.out);
+  assert.match(read(PLAN).replace(/\r\n/g, "\n"), /^- TC-7 — TMS mark: remove "regression" — not regression: a label text$/m);
+  assert.equal(run("plan-tools.mjs", "log", PLAN, "a fix", "--correction", 'TC-7 — TMS mark: drop "regression" — why').status, 1);
 });
 
 test("case:texts names the quoted texts of the planned cases the product's source does not hold", (t) => {

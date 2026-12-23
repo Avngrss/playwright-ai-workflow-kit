@@ -1,7 +1,7 @@
 import path from "node:path";
 import { chromium, type Browser } from "@playwright/test";
 import { closeUndo, openUndo, putBack, sendUndo, undoRole, type UndoRequest } from "../setup/undo-journal";
-import { pendingUndos } from "./api.fixture";
+import { beforeUndos, pendingUndos } from "./api.fixture";
 import { expect, test as base } from "./auth.fixture";
 
 /** Undo steps a test registers for what it created or changed (agents/rules/data-and-fixtures.md). */
@@ -40,6 +40,8 @@ export const test = base.extend<{ cleanup: Cleanup }>({
       let browser: Browser | undefined;
       const launch = async () => (browser ??= await chromium.launch());
       const runAll = async () => {
+        // Another role's browser an undo closes is still open for what must come first (a known bug's screens).
+        await beforeUndos.get(testInfo)?.();
         const deadline = Date.now() + UNDOS_LIMIT_MS;
         for (const run of steps.splice(0).reverse()) {
           const left = deadline - Date.now();

@@ -3,7 +3,9 @@ are the plugin's (src/reporting/), from the spec's folder and the plan scenario 
 Allure calls; extra text goes through `attach` (src/reporting/notes.py).
 
 A test listed in specs/known-bugs.md is expected to fail on its bug: the plugin shows it grey while it fails at the
-listed step, red when it passes or fails anywhere else.
+listed step, red when it fails anywhere else. When it passes it is green, the run too — the report tags it "looks
+fixed" and the summary asks to retest the ticket. Once it has passed on this machine (state/known-bugs-fixed.json) its
+row no longer expects a failure: failing at its step again is red — the bug came back.
 """
 
 from __future__ import annotations

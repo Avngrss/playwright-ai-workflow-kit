@@ -7,6 +7,9 @@
  *     or another Not now status;
  *   - it names a known bug (the row's case id or ticket) whose row is closed in specs/known-bugs.md;
  *   - it waits on an account, and the map's `## Auth` changed after the line's date.
+ * Apart from the signs: a line Blocked on a bug no row of specs/known-bugs.md watches (`unwatched` — written before the
+ * gate's rule, or the row closed while the bug stays): no run tells when that bug is fixed, so it is listed on its own —
+ * the agent finds its ticket in the tracker and reads its state (the verify skill §8.3, "After a regression run").
  * What a reason names otherwise (a rule in the docs, data on the stand) the agent reads; lifting a case is the
  * user's call, never done here.
  *
@@ -20,10 +23,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPlans } from "../gate/plans.mjs";
 import { loadPack } from "../pack/index.mjs";
-import { caseIdOf, names, watchersOf } from "./blocked-on.mjs";
+import { caseIdOf, names, waitsOn, watchersOf } from "./blocked-on.mjs";
 
 const WAITS_ON_CASE = /\b(?:the same as|as)\s+([A-Z][A-Z0-9]*-\d+)(?![0-9])/g;
 const WAITS_ON_ACCOUNT = /unblocks?:[^·;]*\baccount|\bno (?:test |such |other |second )?account\b|\b(?:second|another|other) (?:test )?account\b/i;
+const BUG_NAMED = /\b(stand is wrong|possible bug|a bug|the bug|known bug)\b/i;
 const DAY = 86_400_000;
 const number = (id) => id.replace(/^[A-Z][A-Z0-9]*-/, "");
 
@@ -47,6 +51,19 @@ function closedBugs(root) {
     .map(([test, , ticket, , , closed, how]) => ({ test, ticket, closed, how }));
 }
 
+/** The ids that watch a bug now: the case id and the ticket of each row above `## Closed` in specs/known-bugs.md. */
+function bugWatchers(root) {
+  const file = path.join(root, "specs", "known-bugs.md");
+  if (!fs.existsSync(file)) return [];
+  const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  const closed = text.search(/^## Closed\b/m);
+  return (closed === -1 ? text : text.slice(0, closed))
+    .split("\n")
+    .filter((line) => line.startsWith("|") && !/^\|\s*Test\s*\|/.test(line) && !/^\|[\s|:-]+\|$/.test(line))
+    .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim().replace(/^`|`$/g, "")))
+    .flatMap(([test, , ticket]) => watchersOf({ test, ticket }));
+}
+
 /** The map's `## Auth` section as it is now, and as it was on a date (null: no commit of the map before it). */
 function authSection(text) {
   return /^## Auth\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec((text ?? "").replace(/\r\n/g, "\n"))?.[1].trim() ?? null;
@@ -61,7 +78,7 @@ function authOn(root, date) {
   }
 }
 
-/** Each Blocked line with its signs: { plan, ids, title, since, days, reason, signs: [text] }. `tested`: testedIdsOf. */
+/** Each Blocked line with its signs: { plan, ids, title, since, days, reason, signs: [text], unwatched }. `tested`: testedIdsOf. */
 export function blockedLines(root, { app, tested = new Set() } = {}) {
   const plans = readPlans(root, app);
   const allPlans = app ? readPlans(root) : plans;
@@ -69,6 +86,7 @@ export function blockedLines(root, { app, tested = new Set() } = {}) {
   const notNowOf = new Map();
   for (const { notNow } of allPlans) for (const line of notNow) for (const id of line.ids ?? []) notNowOf.set(id, line.status);
   const bugs = closedBugs(root);
+  const watchers = bugWatchers(root);
   const mapFile = path.join(root, "specs", "project-map.md");
   const authNow = fs.existsSync(mapFile) ? authSection(fs.readFileSync(mapFile, "utf8")) : null;
   const authThen = new Map();
@@ -95,7 +113,8 @@ export function blockedLines(root, { app, tested = new Set() } = {}) {
           const then = authThen.get(since);
           if (then !== null && then !== authNow) signs.push(`it waits on an account, and the map's "## Auth" changed after ${since}`);
         }
-        return { plan, ids, title, since, days: daysSince(since), reason: reason ?? "", signs };
+        const unwatched = BUG_NAMED.test(reason ?? "") && !signs.length && !waitsOn({ title, line }, watchers);
+        return { plan, ids, title, since, days: daysSince(since), reason: reason ?? "", signs, unwatched };
       }),
   );
 }
@@ -113,7 +132,12 @@ export function shownLines(lines) {
     out.push(`  ${line.title} — ${line.plan} · since ${line.since ?? "?"}`);
     for (const sign of line.signs) out.push(`    · ${sign}`);
   }
-  const rest = lines.filter(({ signs }) => !signs.length);
+  const unwatched = lines.filter(({ signs, unwatched: lost }) => !signs.length && lost);
+  if (unwatched.length) {
+    out.push("", `Blocked on a bug no test watches (${unwatched.length}) — no run tells when it is fixed: find its ticket in the tracker and read its state:`);
+    for (const line of unwatched) out.push(`  ${cut(line.title, 110)} — ${line.plan} · since ${line.since ?? "?"} (${line.days ?? "?"} d) — ${cut(line.reason, 150)}`);
+  }
+  const rest = lines.filter(({ signs, unwatched: lost }) => !signs.length && !lost);
   out.push("", `No sign the script can see (${rest.length}) — the agent reads each reason against what it names:`);
   const byPlan = new Map();
   for (const line of rest) byPlan.set(line.plan, [...(byPlan.get(line.plan) ?? []), line]);

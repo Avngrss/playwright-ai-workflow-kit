@@ -380,6 +380,8 @@ function verdicts(run, also) {
       if (wasSlow) return { ...base, outcome: "slow", green: true, verdict: `passed alone — the stand was slow (first pass: ${wasSlow.cause}${wasSlow.step ? ` — step "${wasSlow.step}"` : ""})` };
       const entry = failed.find((each) => same(each, result));
       if (result.passedOnRetry || entry?.outcome === "flaky") return { ...base, outcome: "unstable", green: false, verdict: "unstable — passed on a retry" };
+      // A known bug whose test passed is green: its ticket waits for a retest, nothing failed.
+      if (entry?.cause === "known bug looks fixed") return { ...base, line: entry.line, outcome: "passed", green: true, verdict: entry.verdict, cause: entry.cause, ticket: entry.ticket };
       if (entry) return { ...base, line: entry.line, outcome: entry.cause === "known bug" ? "known bug" : "failed", green: false, verdict: entry.verdict, cause: entry.cause, step: entry.step, ticket: entry.ticket };
       return { ...base, outcome: result.status, green: result.status === "passed", verdict: result.status };
     })

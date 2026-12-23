@@ -22,6 +22,13 @@ const NOT_THE_CHECK = new Set(
  */
 const STATUS_FIRST = /answered \d{3} instead of \d{3}/;
 
+/**
+ * A spoiled line that checks the answer's status itself (`expect(answer.status).toBe(403)` → `toBe(200)`, `status: 403`
+ * in an answer's options, `assert answer.status == 403`): the refusal it was written for (401, 403) reads as "sign-in or
+ * access", yet on its own line that status is the check's subject — red at its line, not a stand cause.
+ */
+const CHECKS_STATUS = /\bstatus\b/;
+
 /** The other-browser projects (firefox:<app>, webkit:<app>, mobile:<app>) — only --with-browsers runs them. */
 export const browserOf = (project) => /^(firefox|webkit|mobile)(?::|$)/.exec(project ?? "")?.[1];
 
@@ -87,7 +94,8 @@ export function readSpoil(item, run) {
     // A spoiled `check:` rule whose answer failed its status first: the rule never ran, whatever the line.
     const statusFirst = /\bcheck:/.test(item.text ?? "") && !/\bstatus:/.test(item.text ?? "") && STATUS_FIRST.exec(message)?.[0];
     if (onLine && statusFirst) return { result: "red elsewhere", failedAt: where, cause, why: `the answer's status failed before the spoiled check (${statusFirst}) at ${where}` };
-    if (onLine && !NOT_THE_CHECK.has(cause)) return { result: "red at its line", failedAt: where, cause };
+    const refusalChecked = cause === "sign-in or access" && CHECKS_STATUS.test(item.text ?? "");
+    if (onLine && (!NOT_THE_CHECK.has(cause) || refusalChecked)) return { result: "red at its line", failedAt: where, cause };
     return { result: "red elsewhere", failedAt: where, cause, why: `${cause ?? "failed"} at ${where}` };
   });
   return outcomes.find(({ result }) => result !== "red at its line") ?? outcomes[0];

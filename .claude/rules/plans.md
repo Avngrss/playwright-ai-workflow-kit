@@ -224,7 +224,9 @@ plans):
 
 The rating orders what enters; the scope decides what enters at all — a text rated Major stays out of a scope that
 does not name it. Never a reason by itself: a TMS folder's name or one flat priority on every case. More than about
-5 cases of one story entering → one line under the confirm says why (§Confirm before any code).
+5 cases of one story entering → one line under the confirm says why (§Confirm before any code). The TMS's own
+regression mark (the map's `- TMS regression mark:`) decides nothing alone either, yet where it and the plan
+disagree the user sees it (§TMS cases, "The regression mark").
 
 ## Smoke — one case per feature at most
 
@@ -250,6 +252,23 @@ smoke, one line why.
   stays the plan's choice until picked (`Priority: P1 | P2 | P3 (TMS: "High")`).
 - **A folder's name is no reason to automate** — a story's "Regression" folder lists what to recheck around that
   story (often copies of cases the suite has); each case is held to §Regression scope like any other.
+- **The regression mark** — the map's `- TMS regression mark:` (`none` → this bullet is skipped) names how the
+  TMS marks a regression case (a tag, a field's value), and each loaded case carries it or not. Right after
+  loading, the plan's header gets `- Marked: <every case of the set carrying the mark, as the TMS answered>` (or
+  `- Marked: none`) under `- Cases:`, and each of them is planned — a block, or a *Not now* line with its reason;
+  a later pass loading more of the set adds its marked cases. `qa:gate` fails a plan of TMS cases without the line,
+  and names every marked case with neither. The mark is a person's choice, so it is never dropped silently, yet
+  the scope decides (§Regression scope); where they disagree, a `## Manual case corrections` line by `npm run
+  plan:log -- <plan> "<what changed>" --cases <id> --correction "…"`: a **marked case kept out** (*Not now*: not
+  regression, Covered by, Cannot be automated) → `<id> — TMS mark: remove "<mark>" — <the Not now reason, ≤ 8
+  words>`; an **unmarked case written** → `<id> — TMS mark: add "<mark>" — <the risk the scope names, ≤ 8 words>`.
+  A marked case only Blocked keeps its mark (it waits, it is not cut). `plan:confirm` shows these lines as one
+  table; the user keeps the plan's choice or the mark's, and moves the marks in the TMS by hand.
+- **A set is never cut before the plan** — asked for the regression set of a folder, a run or a story's cases,
+  the whole set comes through the plan with each case's steps read — never a list cut by titles in the chat
+  first. The marked cases come in first; a case leaves only by a named reason (Covered by — the same outcome on
+  the same screen or request; Postponed not regression; Blocked; Cannot be automated). A server's refusal of a
+  direct request is never covered by the control a screen hides: they are two scenarios, API and UI.
 - **Already automated**: a case linked by a test of another feature is *Not now* `Covered by <that spec>`,
   never written again (moving it here moves the existing test). A case whose title and steps match another
   id's is one case copied in the TMS: `Covered by <spec> — the same as <other id>`, and
@@ -329,6 +348,7 @@ from the live check (`npm run spec:draft` refuses a block still holding one). A 
 # <Area> — <Feature>
 - Ticket: <KEY>-<number> | none
 - Cases: <TMS> <the folder's or the cases' links> | none
+- Marked: <the set's cases carrying the TMS regression mark> | none (only with the map's `- TMS regression mark:`)
 - Review: independent <YYYY-MM-DD> — <n> findings, each fixed or answered (more than 8 ready scenarios)
 - Escaped bugs: <YYYY-MM-DD> — … (written only by the verify skill §11; kept as it is)
 
@@ -470,7 +490,9 @@ plan's: fix the plan, print it again — never edit the table. Added by hand:
   missing by nature.
 
 `plan:confirm` itself prints the *Not now* cases kept out as "not regression" as one group row, and — more than 5
-cases entering — the line "<n> cases enter — <why each risk is in the scope>" for you to fill (§Regression scope).
+cases entering — the line "<n> cases enter — <why each risk is in the scope>" for you to fill (§Regression scope);
+with TMS mark corrections, the **Mark and scope disagree** table (`Case | TMS mark | Plan | Why`) and its question
+(§TMS cases, "The regression mark").
 
 **A plan of more than 8 ready scenarios is reviewed first** — the writer of a big plan does not see its own gaps:
 `/review <plan>` in a new chat (Claude Code: the reviewer subagent), each finding checked against the plan, the
@@ -532,8 +554,12 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
   asked twice. The ticket URL comes from the file's `ticket link:` line, never a spec. Never `test.fail`,
   `test.skip` or `@flaky` for it; the gate fails a row naming no test or missing its ticket or step.
 - The run marks the test itself (`src/fixtures/reporting.fixture.ts`): grey "Known bug — waiting for the
-  fix" while it fails at that step (the run summary's ⏸ line: what it waits for, how many days); red "Known bug
-  looks fixed — retest the ticket" when it passes; red with the real cause when anything else fails it. "Looks
+  fix" while it fails at that step (the run summary's ⏸ line: "retested: still fails at its step", what it waits
+  for, how many days); green with a `looks fixed` tag when it passes — the run is not failed for it, its summary
+  lists it under "✔ Looks fixed — retest the ticket" and, nothing else to look at, ends with "retest the fixed known
+  bugs: <spec>:<line> …"; red "Known bug came back — reopen the ticket" when it fails at its step again after it
+  passed on this machine (`state/known-bugs-fixed.json`, kept by the run; a fresh clone or CI knows no earlier pass,
+  and shows it grey until it passes once); red with the real cause when anything else fails it. "Looks
   fixed" → run it once more, alone: red → the test no longer catches the bug, heal it; green twice → `npm run
   known-bugs -- close <test> --how <fixed | fixed before it was filed | answered as intended | the product changed>`
   — a filed ticket only once the tracker says it is closed (still open → the row stays, the last message says it

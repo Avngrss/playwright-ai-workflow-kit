@@ -290,6 +290,15 @@ export const partLinesOf = (text) =>
  * change-log lines naming `part <n> of <m>` (`partLines` those lines) and `inParts` a plan planned in parts (such a line, or a *Not now* `Part <n> · …` line —
  * plans.md §A big source in parts).
  */
+/**
+ * The map's `- TMS regression mark: <mark>` (specs/project-map.md §Regression scope) — a tag or a field's value the
+ * TMS marks a regression case with; null when the map names none (no line, `none`, the template's own <…>).
+ */
+export function regressionMarkOf(mapText) {
+  const mark = /^- TMS regression mark:[ \t]*(\S.*)$/m.exec(mapText.replace(/\r\n/g, "\n"))?.[1]?.trim();
+  return !mark || mark.startsWith("<") || /^none\b/i.test(mark) ? null : mark;
+}
+
 export function readPlans(root, onlyApp) {
   const list = (dir) =>
     fs.existsSync(dir)
@@ -304,6 +313,9 @@ export function readPlans(root, onlyApp) {
     const cases = casesOf(text);
     const header = text.split(/^## Test cases\s*$/m)[0];
     const review = /^- Review:\s*independent\s+(\d{4}-\d{2}-\d{2})\b/m.exec(header)?.[1] ?? null;
+    // `- Marked: TC-1, TC-2` — the set's cases carrying the TMS regression mark; `none` → []; no line or the template's own <…> → null.
+    const markedLine = /^- Marked:[ \t]*(.*)$/m.exec(header)?.[1]?.trim();
+    const marked = markedLine === undefined || markedLine.startsWith("<") ? null : /^none\b/i.test(markedLine) ? [] : caseIds(markedLine);
     const changeLog = sectionOf(text, "Change log");
     const partLines = partLinesOf(text);
     const parts = partLines.length;
@@ -329,6 +341,7 @@ export function readPlans(root, onlyApp) {
         owners: ownersOf(text),
         header,
         review,
+        marked,
         corrections: sectionOf(text, "Manual case corrections"),
         newestChange,
         brief: sectionOf(text, "API brief"),

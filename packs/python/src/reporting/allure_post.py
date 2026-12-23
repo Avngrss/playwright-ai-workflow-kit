@@ -116,6 +116,10 @@ def _rewritten(result: dict[str, Any], shown: dict[str, Any] | None) -> dict[str
     result["labels"] = [*labels, *(label for label in own if label.get("name") not in replaced), *facts.get("labels", [])]
     if shown.get("cause"):
         result["labels"].append({"name": "cause", "value": shown["cause"]})
+    if shown.get("looksFixed"):
+        # A known bug that passed: green, its text as the description and a tag (the summary asks for the retest).
+        result["labels"].append({"name": "tag", "value": "looks fixed"})
+        result["description"] = shown["looksFixed"]
     links = [link for link in result.get("links") or [] if link.get("type") != "tms"]
     links += [{"type": "tms", "url": url} for url in facts.get("links", [])]
     if shown.get("bugUrl"):

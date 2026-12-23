@@ -63,6 +63,12 @@ def attach(name: str, body: str) -> None:
         allure.attach(scrubbed_text(mask_secrets(body)), name=name, attachment_type=allure.attachment_type.TEXT)
 
 
+def attach_png(name: str, body: bytes) -> None:
+    """A screenshot taken by the test's fixtures (a known bug's screens) of the running test in the Allure report."""
+    if allure is not None:
+        allure.attach(body, name=name, attachment_type=allure.attachment_type.PNG)
+
+
 def attach_file(name: str, path: str, png: bool = True) -> None:
     """An image (a screenshot's expected, actual or diff) of the running test in the Allure report."""
     if allure is not None:

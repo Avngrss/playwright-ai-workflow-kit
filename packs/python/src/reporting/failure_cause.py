@@ -52,7 +52,7 @@ def _moved_of(cause: str) -> str | None:
 class FailureFacts:
     message: str
     passed: bool = False
-    known_bug: dict[str, str] | None = None
+    known_bug: dict[str, Any] | None = None  # ticket, step, kind, since (str) and came_back (bool)
     step: str | None = None
     case_id: str | None = None
     page: str | None = None
@@ -249,6 +249,12 @@ def explain_failure(facts: FailureFacts) -> Explained:
         return _explained(
             "known bug looks fixed",
             f'{what}. Run the test once more, alone: green again → npm run known-bugs -- close moves its row to "## Closed" of specs/known-bugs.md{tracker}; red → the test no longer catches the bug: fix the test.',
+        )
+    if bug and bug.get("came_back") and facts.step == bug["step"]:
+        again = "the bug is back — file it (on the user's yes)" if kind in ("question", "not filed") else f"reopen {bug['ticket']}"
+        return _explained(
+            "known bug came back",
+            f'It passed in an earlier run, so the bug looked fixed; now it fails at step "{bug["step"]}" again. Do the step by hand: it fails → {again}; it works → the test or its data.',
         )
     if bug and facts.step == bug["step"]:
         since = f" since {bug['since']}" if bug.get("since") else ""
