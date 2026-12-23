@@ -369,7 +369,12 @@ set. The agent:
   the case's own words with `npm run plan:block -- <plan> --case state/sources/<id>.json`; a case holding
   several obligations becomes scenarios `S1`, `S2` …, a block each (`--scenario`, `--take`);
 - maps every case to a plan case or a *Not now* line: `Blocked`, `Postponed`, `Cannot be automated`,
-  `Needs <owner>`, `Covered by #N`, `Covered by <spec>`, or `Gap`.
+  `Needs <owner>`, `Covered by #N`, `Covered by <spec>`, or `Gap`;
+- when the map names the TMS regression mark (`- TMS regression mark:`, a tag or a field), lists the set's marked
+  cases on the plan's `- Marked:` line and plans each of them (`qa:gate` fails one left out unnamed); a marked
+  case kept out or an unmarked one written is shown in the confirm as **Mark and scope disagree** — you keep
+  the plan's choice or the mark's, and move the marks in the TMS yourself. A folder's set is never cut by
+  titles before the plan.
 
 When the stand contradicts the cases, you get one question per plan, each drift with its source:
 

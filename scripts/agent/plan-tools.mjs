@@ -10,7 +10,7 @@
  *     the lines of specs/project-map.md. Blocked needs --searched (`none (<why>)` where no search lifts it). A
  *     reference to the moved block itself is left as it is and printed for the agent to reword.
  *
- *   npm run plan:log -- <plan> "<what changed>" [--cases <ids>] [--correction "<case id> step <n> — <before> → <after>"]
+ *   npm run plan:log -- <plan> "<what changed>" [--cases <ids>] [--correction "<case id> step <n> — <before> → <after>" | "<case id> — TMS mark: add|remove \"<mark>\" — <reason>"]
  *     Appends `- <today> — <what changed> — cases affected: <ids | none>` to `## Change log`; with --correction also
  *     `- <the correction>` to `## Manual case corrections` (made before `## Change log` when missing) — only for a
  *     correction the user chose (plans.md §TMS cases, "Case drift").
@@ -36,7 +36,7 @@ const ROOT = process.cwd();
 const USAGE = {
   "not-now":
     'npm run plan:not-now -- <plan> <block #> --status <Blocked|Postponed|Cannot be automated|Gap|Needs <owner>|Covered by <#N | spec path>> --reason "<text>" [--searched "<place>; <place>"]',
-  log: 'npm run plan:log -- <plan> "<what changed>" [--cases <ids>] [--correction "<case id> step <n> — <before> → <after>"]',
+  log: 'npm run plan:log -- <plan> "<what changed>" [--cases <ids>] [--correction "<case id> step <n> — <before> → <after>" | "<case id> — TMS mark: add|remove \\"<mark>\\" — <reason>"]',
   review: 'npm run plan:review -- <plan> [--done "<n> findings, each fixed or answered"]',
 };
 
@@ -207,7 +207,10 @@ function log(argv) {
   const plan = openPlan(positional[0], stop);
   const what = positional.slice(1).join(" ").replace(/\s+/g, " ").trim();
   if (!what) stop(`say what changed, in one line\n${USAGE.log}`);
-  if (values.correction && !/→/.test(values.correction)) stop('--correction is "<case id> step <n> — <before> → <after>" (expected "<the case>" → "<what the stand does>", or data "<the case\'s value>" → "<the criterion>")');
+  // A case's text corrected ("… → …"), or its TMS regression mark to move (plans.md §TMS cases, "The regression mark").
+  const TMS_MARK = /^\S+ — TMS mark: (?:add|remove) "[^"]+" — \S/;
+  if (values.correction && !/→/.test(values.correction) && !TMS_MARK.test(values.correction))
+    stop('--correction is "<case id> step <n> — <before> → <after>" (expected "<the case>" → "<what the stand does>", or data "<the case\'s value>" → "<the criterion>"), or "<case id> — TMS mark: add|remove \\"<mark>\\" — <reason>"');
   const entry = `- ${today()} — ${what} — cases affected: ${values.cases ?? "none"}`;
   let text = plan.text;
   if (!sectionOf(text, "Change log")) {
