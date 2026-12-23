@@ -68,7 +68,7 @@
     "dompurify": "3.4.17"
   },
   "playwrightAiKit": {
-    "version": "2.2.0",
-    "commit": "e10069456c081032b4c2eaa01088d2442aa3e2b3"
+    "version": "2.3.0",
+    "commit": "1822a2ec4334a84efee06ab807090eab52b686c8"
   }
 }

@@ -223,7 +223,8 @@ finding is fixed and the command run again, or answered with the check that hold
 **A big plan** — more than 8 ready scenarios — gets its own review before the confirm: `/review <plan path>`,
 the plan alone. The reviewer holds it to the plan rules and the cases (owners, routes, data, whole cases, nothing
 lost); each finding is fixed or answered, and the plan's header gets `- Review: independent <date> — …`. The gate
-fails such a plan without it, or changed after that date.
+fails such a plan without it, or changed after that date. A later change is re-reviewed by what changed only:
+`npm run plan:review -- <plan>` names it.
 
 ### Heal: `/heal`
 
@@ -322,7 +323,10 @@ A Blocked case is re-checked when its plan is next touched; a plan nobody touche
 reason changed (the case it waits on is Blocked no more, its known bug's row is closed, the map's `## Auth` changed).
 The agent reads each against what its reason names and answers: can be planned again (with the evidence), still
 blocked, only you can give. Nothing is written until you choose. A regression run says when to run it: its summary
-ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed".
+ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed". A case Blocked on
+a bug no known-bugs row watches is listed apart ("Blocked on a bug no test watches"): no run retests that bug, so the
+agent reads its ticket's state in the tracker after each regression run — reads only; `qa:gate` warns about such
+older lines and fails a new one.
 
 ### Before a commit
 
@@ -365,7 +369,12 @@ set. The agent:
   the case's own words with `npm run plan:block -- <plan> --case state/sources/<id>.json`; a case holding
   several obligations becomes scenarios `S1`, `S2` …, a block each (`--scenario`, `--take`);
 - maps every case to a plan case or a *Not now* line: `Blocked`, `Postponed`, `Cannot be automated`,
-  `Needs <owner>`, `Covered by #N`, `Covered by <spec>`, or `Gap`.
+  `Needs <owner>`, `Covered by #N`, `Covered by <spec>`, or `Gap`;
+- when the map names the TMS regression mark (`- TMS regression mark:`, a tag or a field), lists the set's marked
+  cases on the plan's `- Marked:` line and plans each of them (`qa:gate` fails one left out unnamed); a marked
+  case kept out or an unmarked one written is shown in the confirm as **Mark and scope disagree** — you keep
+  the plan's choice or the mark's, and move the marks in the TMS yourself. A folder's set is never cut by
+  titles before the plan.
 
 When the stand contradicts the cases, you get one question per plan, each drift with its source:
 

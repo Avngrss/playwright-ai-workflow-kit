@@ -273,20 +273,29 @@ export async function blockedOnFixedBugs(root = ROOT, since = STARTED) {
   return lines;
 }
 
-/** After a regression run: the Blocked lines with a sign their reason changed — one line naming them. */
+/**
+ * After a regression run: the Blocked lines with a sign their reason changed, and those Blocked on a bug no test
+ * watches (no run retests that bug) — a line each, so a case nobody re-checked does not stay Blocked for good.
+ */
 export async function blockedMayLift(root = ROOT, pack = undefined) {
-  let lines;
+  let all;
   try {
     const { blockedLines, testedIdsOf } = await import(here("agent/blocked.mjs"));
-    lines = blockedLines(root, { tested: testedIdsOf(pack?.listTests()) }).filter(({ signs }) => signs.length);
+    all = blockedLines(root, { tested: testedIdsOf(pack?.listTests()) });
   } catch {
     return [];
   }
-  if (!lines.length) return [];
   const { caseIdOf } = await import(here("agent/blocked-on.mjs"));
-  const line = `${lines.length} (${lines.map(({ title }) => caseIdOf(title) ?? title).join(", ")}) — npm run blocked, then /blocked`;
-  underSummary(root, "Blocked cases that may lift", [line]);
-  return [line];
+  const ids = (lines) => lines.map(({ title }) => caseIdOf(title) ?? title).join(", ");
+  const signed = all.filter(({ signs }) => signs.length);
+  const unwatched = all.filter(({ signs, unwatched: lost }) => !signs.length && lost);
+  const lines = [
+    signed.length && `${signed.length} (${ids(signed)}) — npm run blocked, then /blocked`,
+    unwatched.length && `Blocked on a bug no test watches: ${unwatched.length} (${ids(unwatched)}) — no run retests it: the agent finds each ticket and reads its state (npm run blocked)`,
+  ].filter(Boolean);
+  if (!lines.length) return [];
+  underSummary(root, "Blocked cases that may lift", lines);
+  return lines;
 }
 
 async function main([what, ...rest]) {

@@ -12,7 +12,7 @@ Rules: each step names the sections it follows — of `02-guardrails.md`, `code.
 **Which path** — first match wins (`01-workflow.md` §Which path; a run summary's last line names it):
 - a product or rule change named (a ticket, a doc, the user's words), red tests or not → a refresh, the plan skill §3;
 - `/heal explain`, "what does this failure mean" → §8.1 only;
-- one or two red tests (`/heal`, "heal the red tests: <spec>:<line> …") → §8, its short path;
+- one or two red tests (`/heal`, "heal the red tests: <spec>:<line> …"), or "retest the fixed known bugs: <spec>:<line> …" → §8, its short path;
 - three or more, a CI run (`/triage`, "triage the run <link>") → §10;
 - `/coverage`, "coverage of <TMS link>" → §9 only, read-only;
 - `/escaped-bugs`, "escaped bugs of <feature>" → §11 only, read-only but its plan's header line;
@@ -187,7 +187,8 @@ cases with this run's result, the TMS line, can-fail, the files changed, the tim
 from the result files. Fill its `<…>`, drop a line that does not apply, and show it; never change a number, verdict,
 row or command it gives, nor write one from memory (`02-guardrails.md` §Never fitted to the product). Its `<…>`:
 **Report** — §4's address · **Blockers** · **Review** — §6.1 · **Independent review** — §6.2: the full one's
-findings once `/review` is back, or the light one's five lines · **Tests removed** — what each was folded into.
+findings once `/review` is back, or the light one's five lines · **Tests removed** — what each was folded into ·
+**Bugs** — each bug this run found: its ticket id once filed (§8.3 step 3), else "not filed" and where its text is.
 A screenshot the plan proposes adds `screenshot of <state> proposed — /implement <plan> Layer: visual` to the
 browsers line. No file (a plan-only run, §1, or the block says why) → the same shape by hand from the block.
 
@@ -245,7 +246,8 @@ answered late, the navigation that raced, the element another step covered), nev
 | No change found where it failed — a bug, or the stand's data or deploy | the step by hand on the stand, in a clean context: as the case expects → the stand's data; as the run saw → §8.3 |
 | Not explained by the run — the agent decides | the step by hand on the stand: the behaviour differs → §8.3; a changed requirement → §8.4, an element renamed → its Page Object (§8.5), the right answer at another path (same fields) → the client's answer path and the plan's `Route:`, like a locator |
 | The stand runs an older build — redeploy, then rerun | no heal: the change it needs (`changed.standOlder`) is not on the stand yet — redeploy, then rerun |
-| Known bug looks fixed — retest the ticket | run it once more, alone; green twice → closed (`plans.md` §Known bugs) |
+| Known bug came back — reopen the ticket | §8.3 "When it comes back": the step by hand |
+| Known bug looks fixed — retest the ticket (green) | run it once more, alone; green twice → closed (`plans.md` §Known bugs) |
 | Known bug — waiting for the fix | nothing |
 | Unstable — passed on a retry or alone | §8.6 |
 
@@ -268,8 +270,18 @@ tracker write and answer a question.
    seen twice in a clean context (a new browser context; the exact page, item and role; waited at least the app's
    own retries), then its text in the plan's change log — Title · Environment · Steps (from a clean context) ·
    Expected (its source) · Actual (how long waited) · Network or cause when known · Found by (case, spec) — no
-   personal data, a role or an item stands for a person. Row `not filed`; "File this bug in the tracker? 1. Yes ·
-   2. No" — written only on yes, then the row takes its id.
+   personal data, a role or an item stands for a person. Row `not filed`. **Asked in the same run, before its
+   commit** — once the targeted run shows the test grey at the bug's step, before the summary — so the tests, the row
+   and the ticket's id go in one commit: one question per bug found this run, "File <title> in the tracker now? 1. File
+   it · 2. Not now", asked once. **File it** → the ticket created through the map's tracker (its MCP or API; the
+   type Bug, every field the tracker requires, its parent the ticket the plan names for the feature, else none) with
+   the evidence by layer: UI and E2E — the screens the run kept (`Known bug — the screen <n>`, one per open page: the
+   bug may be on another role's page; a known bug's expected failure takes no failure screenshot), a person's name on
+   them covered; API — the failing check's message (the request, its status, the answer) quoted, secrets and
+   personal data left out. No way to attach → the last message names the files to attach by hand. Then read back by
+   id, the id into the row (`npm run known-bugs -- add … --ticket <id>`) and into the change-log line, and the
+   summary's **Bugs** line names it. **Not now** → the row stays `not filed`, the text in the change log; asked
+   again only when the user brings it ("file the bug of <case>").
 4. **A question** — row `question: <what, of whom>`; asked in the run's last message with the quotes that disagree
    or the places found silent, answerable with a word — unless the plan's change log already holds its answer. The
    answer → a change-log line (who, when): as intended → the case corrected, the row closed; a bug → 3.
@@ -277,6 +289,28 @@ tracker write and answer a question.
 The row and its end: `plans.md` §Known bugs (`npm run known-bugs -- add | close`) — the test waits grey; green
 twice → closed by its kind: a filed ticket once closed in the tracker, `not filed` → fixed before it was filed, a
 question → step 1 (the product changed).
+
+**When it comes back** — a row whose test passed in an earlier run on this machine (`state/known-bugs-fixed.json`,
+kept by the run) no longer expects a failure: failing at its step again is red, "Known bug came back — reopen the
+ticket", never grey. The step by hand: it fails → a filed ticket to reopen (the last message says so: the tracker is
+written only on the user's yes), a row `not filed` or `question` gets its bug filed (step 3); it works → the test
+or its data (§8.7). The file is per machine: a fresh clone or CI knows no earlier pass.
+
+**After a regression run** — the run retests every known bug by itself (its ⏸ line: "retested: still fails at its
+step"); the tracker it cannot see, so the agent that reports a regression run reads it before its last message —
+reads only, never writes:
+1. each row with a ticket's id — its state: closed while its test still fails at its step → one line "<ticket>
+   closed <date>, the bug still shows on the stand" (the stand older than the fix, or the fix incomplete — reopening
+   is the user's call);
+2. each `not filed` row older than 7 days — the tracker searched by its text's title words: the same bug (the same
+   screen, the same wrong result) → "Is <ticket> this bug?"; yes → its id into the row and the change-log line;
+   nothing → "not filed, <n> days" again;
+3. each Blocked case on a bug no test watches (the summary's "Blocked on a bug no test watches"; `npm run blocked`) —
+   its ticket from the line, else searched as in 2: closed → the case may lift (§12); open or not found → the line
+   stays, its ticket id written into it once known.
+
+The last message: one line "Known bugs retested: <case> — <ticket | not filed> — still fails | looks fixed", then
+the lines of 1–3.
 
 ### 8.4 Drift guard — requirement or technical?
 
@@ -420,6 +454,9 @@ answers yes / no.
    **Bugs, not filed** (text in the plan's change log — file them in the tracker? "1 yes, 2 no")
    1. <title> — <tests> — <source of the expected>
 
+   **Known bugs retested**: <case> — <ticket | not filed> — still fails | looks fixed; then the tracker's lines
+   (§8.3 "After a regression run"; a regression run only)
+
    Rerun: <n>/<n> green, no retry · gate passed
 
    Time: <the verify block's Time line>
@@ -504,6 +541,7 @@ summary's "Blocked cases that may lift" or "Waiting on a known bug that looks fi
    |---|---|
    | another case ("the same as TC-101") | that case's line or test now |
    | a known bug | its row in `specs/known-bugs.md`, its test's last verdict (`plans.md` §Known bugs) |
+   | a bug no test watches (listed apart by `npm run blocked`) | its ticket's state in the tracker, read-only — the id on the line, else a search by the bug's words (§8.3 "After a regression run" 3) |
    | an account or a role | the map's `## Auth`, `npm run auth:check` |
    | a rule not written down | the documents the line names and the product docs, on their default branch |
    | stand data | the same `npm run stand:find` its `searched:` tail names, once per reason |

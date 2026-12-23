@@ -42,7 +42,7 @@ After each run (`scripts/run-tests.mjs`, `auth:sign-in`) core merges the rows th
 |---|---|---|
 | `id` · `file` · `line` · `title` · `project` | | the runner's id; file from the test home; the project, for example `ui:shop` |
 | `app` · `layer` · `browser` | string \| null | the project's app; the folder under `tests/`; `firefox` / `webkit` / `mobile`, or null |
-| `status` | `passed` · `failed` · `skipped` | as the report shows it: a known bug still failing is `skipped` |
+| `status` | `passed` · `failed` · `skipped` | as the report shows it: a known bug still failing is `skipped`; one whose test passed (cause `known bug looks fixed`) is `passed` |
 | `ran` | boolean | false when the test was skipped with no reason, so it was never run |
 | `passedOnRetry` | boolean | passed only on a retry after a failed try; `cause` is that try's, and `last-results.json` keeps the test as failed |
 | `cause` | string \| null | a `label` from `scripts/report/causes.json` |
@@ -60,7 +60,7 @@ Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `same
 |---|---|---|
 | `startedAt` · `finishedAt` | ISO time | the run's start and end (the header's minutes) |
 | `product` | `apps` of product-since.json, or absent | what the run looked at (test:regression): the header's ref and the merges line |
-| `tests[]` | | every test that failed or passed only on a retry or alone (`outcome` `flaky`) |
+| `tests[]` | | every test that failed or passed only on a retry or alone (`outcome` `flaky`), and a known bug's test that passed (cause `known bug looks fixed`: the summary's `✔ Looks fixed — retest the ticket` block) |
 | `tests[].app` · `plan` · `project` | string | its app, the plan it implements, the project it ran in |
 | `tests[].changed` | `moved` of §What moved, or absent | what moved under it — the source of its verdict |
 | `tests[].dialog` | string, or absent | a dialog open at the failure (its name, `""` unnamed) |
@@ -71,7 +71,7 @@ Today's summary, beside `counts`, `slow[]`, `leftovers[]`, `stalePlans[]`, `same
 | `accounts[]` | string | an account this machine's `.env` has no credentials for: `<who> needs <names> in .env (npm run auth:check) — <n> tests not run` — its tests skipped (the reason starts `No credentials on this machine:`), never red; the summary's 🔑 line. On CI and under `auth:sign-in` such a test fails instead |
 | `tests[].secondPass` | string | `passed on its second pass` · `failed again on its second pass[ — <cause>]` · `no second pass — <why>` |
 
-`counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats. A pass on a retry whose first try was `stand unavailable` is the stand's hiccup: counted as passed and named in one `〰 Passed after the stand failed once (retried): <n> — <titles>` line, not in the table. Default retries are `causes.json` `retryOn`'s: only errors matching its `patterns` (TS `retries` rules, Python pytest-rerunfailures `only_rerun`), `ci` / `machine` / `e2e` times; a `retries` the run names retries any failure.
+`counts.looksFixed` counts the known bugs whose test passed: green, counted in `passed`, never in `needLook`; alone they make `next` "retest the fixed known bugs: <file:line> …". The pack keeps their rows per machine in `state/known-bugs-fixed.json` (`{ "<test> | <layer> | <ticket> | <since>": "<YYYY-MM-DD>" }`, rows no longer in `specs/known-bugs.md` dropped): a later failure at the row's step is cause `known bug came back` (red), not grey. `counts.needLook` and `next` leave out a test that passed on a retry or alone: it is listed, healed only if it repeats. A pass on a retry whose first try was `stand unavailable` is the stand's hiccup: counted as passed and named in one `〰 Passed after the stand failed once (retried): <n> — <titles>` line, not in the table. Default retries are `causes.json` `retryOn`'s: only errors matching its `patterns` (TS `retries` rules, Python pytest-rerunfailures `only_rerun`), `ci` / `machine` / `e2e` times; a `retries` the run names retries any failure.
 
 ## Verdicts: `scripts/report/causes.json`
 

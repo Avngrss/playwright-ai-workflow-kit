@@ -244,7 +244,8 @@ template's `src/assertions/shared/sort_filter.py` — never a comparison loop in
 
 | Verdict | Causes | First look |
 |---|---|---|
-| Known bug looks fixed — retest the ticket | a test of `specs/known-bugs.md` passed | the ticket, by hand |
+| Known bug came back — reopen the ticket | a test of `specs/known-bugs.md` that passed in an earlier run on this machine (`state/known-bugs-fixed.json`) fails at its step again | the step by hand: fails → the ticket reopened, or the bug filed; works → the test or its data |
+| Known bug looks fixed — retest the ticket | a test of `specs/known-bugs.md` passed — green, not a failure: a `looks fixed` tag in the report, a "✔ Looks fixed" line in the summary | the ticket, by hand |
 | The stand runs an older build — redeploy, then rerun | the change that explains it was merged after the stand's build | a redeploy, then a rerun — no test change |
 | The test changed since it last passed — check the test first | a check, a wait or a product finding, and the spec, its plan or an import changed (committed, or here) | that change against the case |
 | The product changed here — its ticket decides: a bug or intended | a check or a wait, and a product commit added or removed what the failure names | the ticket: intended → refresh the plan; not → a bug |
@@ -264,7 +265,8 @@ template's `src/assertions/shared/sort_filter.py` — never a comparison loop in
   apps · the product's ref · minutes), one line ✅ passed · ⏸ waiting on people · ❗ need attention and the product's
   merges; a ❗ table (what happened · likely why · what to do; "merged nearby" is context, never a verdict); ⏸ one
   line per known bug; all green → one line. It ends with the line to give the agent: one or two red tests →
-  `heal the red tests: <spec>:<line> …`, three or more → `triage the run <link>` (`01-workflow.md` §Which path).
+  `heal the red tests: <spec>:<line> …`, three or more → `triage the run <link>`; only known bugs that passed →
+  `retest the fixed known bugs: <spec>:<line> …` (`01-workflow.md` §Which path).
 - Intentional output only through `safe_logger`; never secrets, tokens, cookies or full payloads.
 
 ## The Allure report

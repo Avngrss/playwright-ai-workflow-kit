@@ -21,9 +21,10 @@ import pytest
 from playwright.sync_api import Browser, Page, Playwright, Response
 
 from src.assertions.shared.answers import AnswersTo, AnswerTo
+from src.fixtures.api import BEFORE_UNDOS
 from src.fixtures.auth import account_of
 from src.fixtures.base import prepared
-from src.reporting.notes import attach, failed, note
+from src.reporting.notes import REPORTS, attach, attach_png, failed, first_note, note
 from src.reporting.product_change import error_context
 from src.reporting.readable_error import mask_secrets
 from src.reporting.steps import step
@@ -80,6 +81,34 @@ def _background_of(page: Page, found: list[str]) -> None:
     page.on("console", console)
 
 
+def _known_bug_screens(page: Page, node: Any) -> Callable[[], None]:
+    """A known bug failing at its step reads as skipped (the plugin), so the browser's own failure screenshot never
+    fires: the screens at the bug are kept — the evidence for its ticket, run after run. Every open page of the test's
+    browser (the bug may be on another role's page), once: before the first undo, which may close that role's browser,
+    or when this page ends, whichever comes first."""
+    taken = False
+
+    def keep() -> None:
+        nonlocal taken
+        bug = first_note(node, "known-bug")
+        call = node.stash.get(REPORTS, {}).get("call")
+        if taken or not bug or bug.get("came_back") or call is None or not call.skipped:
+            return
+        taken = True
+        browser = page.context.browser
+        contexts = browser.contexts if browser else [page.context]
+        shown = [each for context in contexts for each in context.pages if not each.is_closed() and each.url != "about:blank"]
+        for n, each in enumerate(shown, 1):
+            try:
+                screen = each.screenshot()
+            except Exception:  # noqa: BLE001 — a page gone keeps no screen
+                continue
+            attach_png(f"Known bug — the screen {n}", screen)
+            attach(f"Known bug — the page {n}", mask_secrets(each.url))
+
+    return keep
+
+
 @pytest.fixture
 def page(page: Page, browser_context_args: dict[str, Any], platform: str, session: str, role: str, request: pytest.FixtureRequest) -> Iterator[Page]:
     # The app's address, as the project gives it to the browser (src/fixtures/base.py).
@@ -103,7 +132,13 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
             pass
 
     page.context.on("page", opened)
+    keep_screens = _known_bug_screens(page, request.node)
+    request.node.stash[BEFORE_UNDOS] = keep_screens
     yield page
+    keep_screens()
+    # pytest's Stash has no pop: the key is deleted when it is there (the data fixture's undos may have run it already).
+    if BEFORE_UNDOS in request.node.stash:
+        del request.node.stash[BEFORE_UNDOS]
     found = mask_secrets("\n".join(list(dict.fromkeys(background))[:20]))
     if found:
         attach("Background errors", found)

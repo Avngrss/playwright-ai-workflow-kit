@@ -89,12 +89,21 @@ def _run_link() -> str:
     return "reports/run-summary.json"
 
 
+def _looks_fixed(test: Data) -> bool:
+    """A known bug whose test passed: green and counted as passed — listed apart, for its ticket's retest."""
+    return test.get("cause") == "known bug looks fixed"
+
+
 def _next_step(look: list[Data], home: Path) -> Data:
     if not look:
         return {"next": None, "nextPath": None}
     if any(test.get("cause") == "setting missing" for test in look):
         return {"next": "Next — set what the failures name as empty (.env on a machine, the CI's variables in CI), then run again: no test needs fixing", "nextPath": None}
     tell = "Next — tell the agent in this test home:"
+    # Only known bugs that passed: nothing is red — the agent retests their tickets and closes the rows.
+    if all(_looks_fixed(test) for test in look):
+        where = " ".join(f"{from_home(home, test['file'])}:{test['line']}" for test in look)
+        return {"next": f"{tell} retest the fixed known bugs: {where}", "nextPath": "heal"}
     if len(look) >= 3:
         return {"next": f"{tell} triage the run {_run_link()}", "nextPath": "triage"}
     where = " ".join(f"{from_home(home, test['file'])}:{test['line']}" for test in look)
@@ -250,19 +259,21 @@ def _completed(data: Data, total: int, skipped: int, home: Path, now: datetime |
     for test in data["tests"]:
         own = {key: value for key, value in test.items() if key not in ("productChange", "mergedNearby", "productQuiet")}
         tests.append({**own, **hold_to_product(own, data.get("product"), home)})
-    failed = [t for t in tests if t["outcome"] != "flaky"]
+    looks_fixed = [t for t in tests if _looks_fixed(t)]
+    failed = [t for t in tests if t["outcome"] != "flaky" and not _looks_fixed(t)]
     known_bugs = len([t for t in failed if t.get("cause") == "known bug"])
     need_look = len(failed) - known_bugs
-    unstable = len(tests) - len(failed)
+    unstable = len(tests) - len(failed) - len(looks_fixed)
     passed = total - len(failed) - unstable - skipped - len(data["slow"])
     stale = list(dict.fromkeys(t["plan"] for t in failed if (t.get("verdict") == PRODUCT_CHANGED or t.get("productChange")) and t.get("plan")))
     # A test that passed on a retry or alone is listed, not sent to the agent: healed only if it repeats.
-    look = [t for t in failed if t.get("cause") != "known bug"]
+    # A known bug that passed goes to the agent too: its ticket is retested (alone → "retest the fixed known bugs").
+    look = [t for t in tests if t["outcome"] != "flaky" and t.get("cause") != "known bug"]
     out = {
         **{key: value for key, value in data.items() if value is not None},
         "tests": tests,
         "finishedAt": _iso(now or datetime.now(timezone.utc)),
-        "counts": {"total": total, "passed": passed, "needLook": need_look, "knownBugs": known_bugs, "unstable": unstable, "skipped": skipped, "slow": len(data["slow"])},
+        "counts": {"total": total, "passed": passed, "needLook": need_look, "knownBugs": known_bugs, "unstable": unstable, "skipped": skipped, "slow": len(data["slow"]), "looksFixed": len(looks_fixed)},
         "stalePlans": stale,
         "sameLocator": _same_locator_of(failed, home),
     }
@@ -336,6 +347,18 @@ def waiting_line(ticket: str | None) -> str:
     return re.sub(r" for 0 days$", " since today", short)
 
 
+def retested_line(ticket: str | None) -> str:
+    """A known bug's line in "⏸ Waiting on people" after the run (run-summary.ts retestedLine): every known bug's test ran
+    again, so failing at its step is the retest's answer — the bug still shows. A question waits for its answer only."""
+    if not ticket:
+        return "known bug — retested: still fails at its step"
+    if re.match(r"question\b", ticket, re.I):
+        return waiting_line(ticket)
+    if re.match(r"bug not filed", ticket):
+        return f"retested: still fails at its step — {waiting_line(ticket)}"
+    return f"{ticket} — retested: still fails at its step, waiting for the fix"
+
+
 def _cell(text: str) -> str:
     return re.sub(r"\s*\n\s*", " ", text.replace("|", "\\|"))
 
@@ -357,6 +380,8 @@ def _verdict_reading(test: Data, data: Data, plan: str) -> tuple[str, str]:
     cause = test.get("cause")
     changed = test.get("changed") or {}
     ticket = test.get("ticket")
+    if verdict == "Known bug came back — reopen the ticket":
+        return "known bug came back after it looked fixed" + (f": {ticket}" if ticket else ""), "repeat the step by hand: fails → reopen the ticket (or file the bug)"
     if verdict == "Known bug looks fixed — retest the ticket":
         return "known bug looks fixed" + (f": {ticket}" if ticket else ""), "run it once more — green twice: npm run known-bugs -- close"
     if verdict == "The stand runs an older build — redeploy, then rerun":
@@ -492,7 +517,16 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
     def done() -> tuple[str, str]:
         return "\n".join(["", *(re.sub(r"^#+ ", "", line) for line in lines)]), "\n".join(lines) + "\n"
 
-    failed = [t for t in data["tests"] if t["outcome"] != "flaky"]
+    failed = [t for t in data["tests"] if t["outcome"] != "flaky" and not _looks_fixed(t)]
+    # Known bugs whose test passed: green, one line each — the ticket to retest, the row to close.
+    fixed = [t for t in data["tests"] if _looks_fixed(t)]
+    fixed_lines: list[str] = []
+    if fixed:
+        fixed_lines = ["", "## ✔ Looks fixed — retest the ticket", ""]
+        for test in fixed:
+            ticket = test.get("ticket")
+            on = re.sub(r" — waiting for the fix$", "", waiting_line(ticket)) + ": " if ticket else ""
+            fixed_lines.append(f"- {_cut(test['title'])} — {on}passes now; retest the ticket, then close its row in specs/known-bugs.md")
     # The stand down: its smoke failed for the stand (or the only account's sign-in) — nothing else ran.
     dead = next((t for t in failed if from_home(home, t["file"]).startswith("tests/smoke/") and t.get("cause") in ("stand unavailable", "sign-in or access")), None)
     if dead and counts["passed"] == 0:
@@ -524,6 +558,9 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         slow_line = slow_answers_line(data.get("slowAnswers"))
         if slow_line:
             lines.extend(["", slow_line])
+        lines.extend(fixed_lines)
+        if data.get("next"):
+            lines.extend(["", data["next"]])
         return done()
 
     lines.extend([f"# {head}", ""])
@@ -555,10 +592,12 @@ def rendered(data: Data, home: Path) -> tuple[str, str]:
         for title in data["leftovers"]:
             lines.append(f"| {_cell(_cut(title))} | cleanup failed | data may be left on the stand | npm run data:sweep |")
 
+    lines.extend(fixed_lines)
+
     if waiting:
         lines.extend(["", "## ⏸ Waiting on people", ""])
         for test in waiting:
-            lines.append(f"- {_cut(test['title'])} — {waiting_line(test.get('ticket'))}")
+            lines.append(f"- {_cut(test['title'])} — {retested_line(test.get('ticket'))}")
 
     slow_line = slow_answers_line(data.get("slowAnswers"))
     if slow_line:
