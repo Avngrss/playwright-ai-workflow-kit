@@ -1,7 +1,8 @@
 /**
  * How verify reads a spoiled check (scripts/agent/spoil-reading.mjs) — `npm run kit:test`: from the run summary's
  * rows (results[]) against the test list's spans taken before the spoil — red at its line (the frame on it or in the
- * same check), red elsewhere (another line, a stand cause, a spoiled `check:` whose answer failed its status first),
+ * same check), red elsewhere (another line, a stand cause, a spoiled `check:` whose answer failed its status first; a refusal on
+ * a line checking the status is that line's check),
  * blind (a pass), not run (the spec does not load, the stand smoke failed, a row that did not run).
  */
 import assert from "node:assert/strict";
@@ -43,6 +44,13 @@ test("a spoiled check: rule whose answer failed its status first is red elsewher
   assert.equal(read.result, "red elsewhere");
   assert.match(read.why, /status failed before the spoiled check \(answered 404 instead of 200\)/);
   assert.equal(readSpoil(spoil(8, "      status: 201, check: totalsAddUp,"), run(failed)).result, "red at its line");
+});
+
+test("a spoiled status check of a refusal, red on its line with a 403, is red at its line; on a line checking no status it is elsewhere", () => {
+  const refused = row({ cause: "sign-in or access", message: "Not a bug — the stand or its data\nCause: sign-in or access\nExpected: 200\nReceived: 403" });
+  assert.equal(readSpoil(spoil(4, "    expect(answer.status, answer.says).toBe(200);"), run(refused)).result, "red at its line");
+  assert.equal(readSpoil(spoil(4, "        assert answer.status == 200"), run(refused)).result, "red at its line");
+  assert.equal(readSpoil(spoil(4, '    expect(answer.body, "The answer").toEqual(["spoiled"]);'), run(refused)).result, "red elsewhere");
 });
 
 test("a stand cause or a missing screenshot baseline is never the check; a pass is blind", () => {
