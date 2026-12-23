@@ -1,0 +1,25 @@
+package-lock.json
+  s_14a87a656af129::t_70fc4b51c3ac43 3,9
+package.json
+  s_14a87a656af129::t_e9625b81208fdc 3
+packs/python/src/fixtures/pages.py
+  s_14a87a656af129::t_f114c89b060c9a 139-141
+packs/python/src/reporting/failure_cause.py
+  s_14a87a656af129::t_4aaf4f64a16c0c 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fb4b7490de1139a4c60b93964dec3b05af5ab525",
+  "prompts": {},
+  "sessions": {
+    "s_14a87a656af129": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf93a69e-0036-472b-86d3-22080e09f5f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
