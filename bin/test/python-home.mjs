@@ -20,7 +20,12 @@ const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
 const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
 // The plugin's and the support code's own (pytest-repeat: --repeat-each): Playwright (no browser needed but for the local sign-in app), pydantic,
 // Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown), datamodel-code-generator (api:types).
-const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", "playwright>=1.66,<1.67", "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
+// Python Playwright pinned to the Node one's exact version: a patch release may move the browser build (1.66.1 →
+// Chromium 1260 while Node 1.66.0 installs 1259), and the local sign-in app's test runs the build the kit's CI installs
+// with npx — a newer Python Playwright would find no browser there.
+// The kit's own @playwright/test (playwright-core may be another package's prerelease build of the same minor, which pip cannot read).
+const NODE_PLAYWRIGHT = JSON.parse(fs.readFileSync(path.join(KIT, "node_modules", "@playwright", "test", "package.json"), "utf8")).version.replace(/-.*$/, "");
+const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", `playwright==${NODE_PLAYWRIGHT}`, "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
 
 const LOCK = `${VENV}.lock`;
 const LOCK_STALE_MS = 15 * 60_000;
@@ -32,7 +37,9 @@ const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
  * wait and take it whole — never a venv whose python exists before its pip and packages do.
  */
 export function pytestVenv(python) {
-  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", "import pytest, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator"], { stdio: "ignore" }).status === 0;
+  // A venv made for another Node Playwright (the kit upgraded) is made again: its Python Playwright wants another browser build.
+  const check = `import pytest, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator; from importlib.metadata import version; assert version("playwright") == "${NODE_PLAYWRIGHT}"`;
+  const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", check], { stdio: "ignore" }).status === 0;
   if (ready()) return { python: venvPython };
   for (;;) {
     try {
