@@ -87,6 +87,7 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
   if (!toWrite.length) {
     out.push(`Nothing to write — ${ready.length ? `every ready case has its test (${numbers(written)})` : "the plan has no ready case"}.`);
     if (notNow.length) out.push("", ...notNowTable(notNow));
+    out.push(...markTable(plan));
     return `${out.join("\n")}\n`;
   }
 
@@ -131,6 +132,7 @@ export function renderConfirm({ plan, text, existing, lastResults = [] }) {
   }
 
   if (notNow.length) out.push("", ...notNowTable(notNow));
+  out.push(...markTable(plan));
 
   const owners = ["API", "UI", "E2E"].map((owner) => [owner, toWrite.filter((block) => block.owner === owner).length]).filter(([, count]) => count);
   const reasons = [...new Set(notNow.map(({ status }) => status))].map((status) => `${status} ${notNow.filter((line) => line.status === status).length}`);
@@ -168,6 +170,35 @@ function notNowTable(notNow) {
     rows = [...merged].map(([reason, titles]) => [titles.length > 1 ? `${titles.join("; ")} (${titles.length})` : titles[0], reason]);
   }
   return [`**Not now (${notNow.length})**`, "", "| Test | Why not now |", "|------|-------------|", ...rows.map(([title, reason]) => `| ${cell(title)} | ${cell(reason)} |`)];
+}
+
+/** A `## Manual case corrections` line moving a case's TMS regression mark: `<id> — TMS mark: add|remove "<mark>" — <why>`. */
+const MARK_LINE = /^- (\S+) — TMS mark: (add|remove) "([^"]+)" — (.+)$/;
+
+/**
+ * Where the TMS's regression mark and the plan disagree (plans.md §TMS cases, "The regression mark"): a marked case
+ * kept out, an unmarked one written — from the plan's TMS mark corrections, each case once (its last line). None → [].
+ */
+function markTable({ corrections, notNow }) {
+  const rows = new Map();
+  for (const line of (corrections ?? "").split("\n")) {
+    const found = MARK_LINE.exec(line.trim());
+    if (found) rows.set(found[1], found);
+  }
+  if (!rows.size) return [];
+  const kept = (id) => notNow.find(({ ids }) => ids.includes(id))?.status;
+  return [
+    "",
+    `**Mark and scope disagree (${rows.size})**`,
+    "",
+    "| Case | TMS mark | Plan | Why |",
+    "|------|----------|------|-----|",
+    ...[...rows.values()].map(([, id, move, , why]) =>
+      move === "remove" ? `| ${id} | marked | not now${kept(id) ? `: ${kept(id)}` : ""} | ${cell(why)} |` : `| ${id} | not marked | will be written | ${cell(why)} |`,
+    ),
+    "",
+    "Keep the plan's choice, or name the cases to bring in or leave out — the marks are moved in the TMS by hand.",
+  ];
 }
 
 async function main(argv) {

@@ -452,6 +452,29 @@ test("a new Covered by names a ready block, a file that is here, a test linking 
   assert.match(noFile.out, /^✗ .*is "Covered by tests\/ui\/shop\/orders\/gone\/gone\.ui\.spec\.ts", and no such file is here/m, noFile.out);
 });
 
+test("the TMS regression mark: a plan of TMS cases needs its - Marked: line, and every marked case a block or a Not now line", () => {
+  const home = project();
+  const marked = (line) => planOf([block(1, "TC-301")]).replace('- Cases: TMS folder "Orders" (TC-301..320)', `- Cases: TMS folder "Orders" (TC-301..320)${line ? `\n${line}` : ""}`);
+  home.write(PLAN, marked(""));
+  const noMark = home.gate();
+  home.write("specs/project-map.md", home.read("specs/project-map.md").replace("- TMS regression mark: none", '- TMS regression mark: tag "regression"'));
+  const noLine = home.gate();
+  home.write(PLAN, marked("- Marked: <the set's cases carrying the TMS regression mark> | none"));
+  const template = home.gate();
+  home.write(PLAN, marked("- Marked: TC-301, TC-302, TC-305"));
+  const missing = home.gate();
+  home.write(PLAN, marked("- Marked: TC-301, TC-302").replace("## Not now\n", "## Not now\n- Order note length · TMS: TC-302 · Postponed since 2026-11-20 — not regression: a text limit\n"));
+  const planned = home.gate();
+  home.write(PLAN, marked("- Marked: none"));
+  const none = home.gate();
+  assert.deepEqual(lines(noMark.out, "Marked"), [], noMark.out);
+  assert.match(noLine.out, /^✗ .*has no "- Marked:" line/m, noLine.out);
+  assert.match(template.out, /^✗ .*has no "- Marked:" line/m, template.out);
+  assert.match(missing.out, /^✗ .*2 case\(s\) marked for regression \(tag "regression"\) are neither planned nor in Not now: TC-302, TC-305/m, missing.out);
+  assert.deepEqual(lines(planned.out, "marked for regression"), [], planned.out);
+  assert.deepEqual(lines(none.out, "Marked"), [], none.out);
+});
+
 test("a person's e-mail or id in a plan's new lines fails; example.com and placeholders do not", () => {
   const home = project();
   home.write(PLAN, planOf([block(1, "TC-301", { data: "stand — the order of jane.doe@shop-corp.io" })]));

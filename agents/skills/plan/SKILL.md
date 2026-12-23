@@ -142,9 +142,13 @@ access rule and documented negative is one (a confirmed bug: `plans.md` §Known 
 
 ### 4.2 TMS cases and case drift
 
-1. Load the folder's cases (id, title, precondition, steps, expected results, priority); unreachable → "No TMS is
-   reachable from here — paste the cases' text, or describe the feature", then as `plans.md` §TMS cases says.
-2. `plans.md` §TMS cases for every case, **case drift** its one question per plan. A value or drift the user
+1. Load the folder's cases (id, title, precondition, steps, expected results, priority, and the TMS regression mark
+   when the map names one); unreachable → "No TMS is reachable from here — paste the cases' text, or describe the
+   feature", then as `plans.md` §TMS cases says.
+2. With the map's `- TMS regression mark:`, the header's `- Marked:` — every case of the set carrying it — and
+   each of them planned (`plans.md` §TMS cases, "The regression mark"); asked for a regression set, the whole set
+   comes here, never cut by titles first ("A set is never cut before the plan").
+3. `plans.md` §TMS cases for every case, **case drift** its one question per plan. A value or drift the user
    already decided (the request, the plan's `Data:`, *Not now* or `## Manual case corrections` lines) is not asked
    again.
 

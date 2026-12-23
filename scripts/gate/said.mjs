@@ -57,6 +57,7 @@ export const CORE_RULES_SAID = {
     ["an intercept route on a step that only looks (warning)", "the route on the step whose action sends the request; the looking step no-request · screen …"],
   ]),
   checkCoveredBy: saidIn("plan", [["a new Not now Covered by naming a block that is not ready, a file that is not here, or a test that does not link the case", "Covered by #N (a ready block) | <spec path> | <spec path> — the same as <id> (a test of it links that case)"]]),
+  checkMarkedPlanned: saidIn("plan", [["a plan of TMS cases with no - Marked: line while the map names the TMS regression mark; a marked case with neither a block nor a Not now line", "- Marked: <the set's cases carrying the mark> | none under - Cases:; for each a block (plan:block --case) or a Not now line with its reason"]]),
   checkPersonalData: saidIn("plan", [["a person's e-mail, id or personnel number in a plan's new lines", "\"the run account\" / \"<customer>\"; the value stays in .env or on the stand"]]),
   checkExampleCorrections: saidIn("plan", [["an example value tested by its criterion whose case ## Manual case corrections does not name", "<case id> step <n> — data \"<the case's value>\" → \"<the criterion>\" (npm run plan:log -- <plan> … --correction …)"]]),
   checkPlanReview: saidIn("plan", [["more than 8 ready scenarios with no independent review or changed after it; a part with more than 8 new ready scenarios", "/review <plan> in a new chat, then - Review: independent <date> — …; a plan in parts: at most 8 a part"]]),

@@ -60,6 +60,25 @@ test("the confirm: ready cases without a test, the lines, Not now, the owner lim
   assert.match(shown, /^3\. \*\*Let me adjust the plan first\*\*$/m);
 });
 
+test("the TMS mark and the plan disagree: one table from the corrections, each case once; none → no table", () => {
+  const marks = {
+    ...plan,
+    notNow: [...plan.notNow, { title: "Street label text", ids: ["TC-9"], status: "postponed", reason: "not regression: a label text" }],
+    corrections: [
+      '- TC-9 — TMS mark: remove "regression" — a label text',
+      '- TC-4 — TMS mark: add "regression" — access given to the wrong person',
+      '- TC-4 — TMS mark: add "regression" — another person\'s addresses read',
+      '- TC-2 step 1 — expected "Save" → "Save address"',
+    ].join("\n"),
+  };
+  const shown = renderConfirm({ plan: marks, text, existing: [] });
+  assert.match(shown, /^\*\*Mark and scope disagree \(2\)\*\*$/m);
+  assert.match(shown, /^\| TC-9 \| marked \| not now: postponed \| a label text \|$/m);
+  assert.match(shown, /^\| TC-4 \| not marked \| will be written \| another person's addresses read \|$/m);
+  assert.match(shown, /^Keep the plan's choice, or name the cases to bring in or leave out — the marks are moved in the TMS by hand\.$/m);
+  assert.doesNotMatch(renderConfirm({ plan, text, existing: [] }), /Mark and scope disagree/);
+});
+
 test("nothing ready without its test: no table, no question", () => {
   const existing = ["Customer adds a delivery address", "Save stays disabled without a street", "Customer edits an address"].map((title) => ({ file: "x.ui.spec.ts", title }));
   const shown = renderConfirm({ plan, text, existing });

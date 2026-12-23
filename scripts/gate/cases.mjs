@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { at, atBase, caseIdsOf, inProgress, read, ROOT, specsIn, uncommitted } from "./context.mjs";
-import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, stepRangeOf } from "./plans.mjs";
+import { ANSWER_STEP, CASE_PREFIX, caseIds, casesOf, keepsOut, numberedLines, partLinesOf, PROOFS, proofOf, readPlans, regressionMarkOf, stepRangeOf } from "./plans.mjs";
 import { lastLookDay, productSourcesOf } from "../agent/product-since.mjs";
 import { registered } from "./specs.mjs";
 import { waitsOn, watchersOf } from "../agent/blocked-on.mjs";
@@ -733,10 +733,45 @@ function checkPersonalData(_files, report) {
   }
 }
 
+/**
+ * Every case the TMS marks for regression is planned (plans.md §TMS cases, "The regression mark"): with the map's
+ * `- TMS regression mark:` line, a plan built from TMS cases (`- Cases: <TMS> <location>`) and written on this branch
+ * names in its header `- Marked: <ids>` — every case of its set carrying the mark, as the TMS answered — or
+ * `- Marked: none`, and each of them has a block or a Not now line with its reason. A marked case nobody planned is a
+ * case nobody runs and nobody decided to leave out.
+ */
+function checkMarkedPlanned(files, report) {
+  const map = at("specs", "project-map.md");
+  const mark = fs.existsSync(map) ? regressionMarkOf(read(map)) : null;
+  if (!mark) return;
+  for (const { plan, header, marked, cases, notNow } of plansInProgress()) {
+    if (!BUILT_FROM_CASES.test(header)) continue;
+    const where = at(...plan.split("/"));
+    if (marked === null) {
+      report.fail(
+        where,
+        `the plan is built from TMS cases and the map names the regression mark (${mark}), and its header has no "- Marked:" line — add "- Marked: <every case of the set carrying the mark, as the TMS answered>" (or "- Marked: none") under "- Cases:", then plan each of them: a block, or a Not now line with its reason (plans.md §TMS cases)`,
+      );
+      continue;
+    }
+    const planned = new Set([...cases.flatMap(({ ids }) => ids), ...notNow.flatMap(({ ids }) => ids)]);
+    const missing = marked.filter((id) => !planned.has(id));
+    // Named as the Marked line writes them (TC-302), not by their bare numbers.
+    const shown = (id) => /^- Marked:.*$/m.exec(header)?.[0].match(new RegExp(`[^\\s,;]*\\b${id}\\b`))?.[0] ?? id;
+    if (missing.length) {
+      report.fail(
+        where,
+        `${missing.length} case(s) marked for regression (${mark}) are neither planned nor in Not now: ${missing.map(shown).join(", ")} — read each case's steps, then give it a block (npm run plan:block -- <plan> --case state/sources/<id>.json) or a Not now line with its reason (Covered by, Postponed, Blocked, Cannot be automated); a marked case is never left out unnamed (plans.md §TMS cases)`,
+      );
+    }
+  }
+}
+
 export const caseRules = [
   checkRouteSteps,
   checkCoveredBy,
   checkPersonalData,
+  checkMarkedPlanned,
   checkPlannedLocks,
   checkWholeCases,
   checkBrowsersPhoneScreens,

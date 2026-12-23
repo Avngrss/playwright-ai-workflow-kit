@@ -156,6 +156,12 @@ a TMS folder's name or one flat priority on every case — the risk decides (`pl
 - data lost, overwritten or mixed between owners
 - access given to the wrong person, or taken from the right one
 
+How the TMS marks a case for the regression, when it does — a tag or a field's value (`tag "regression"`); the
+plan shows where the mark and this list disagree, and the gate wants every marked case planned (`plans.md` §TMS
+cases). `none` when the TMS has no such mark:
+
+- TMS regression mark: none
+
 ## Test cases (TMS)
 
 Where the manual test cases live, so a test written from a case links back to it. TMS-neutral:

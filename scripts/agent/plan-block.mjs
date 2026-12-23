@@ -254,11 +254,17 @@ const titled = (slug) => slug.replace(/-/g, " ").replace(/^./, (letter) => lette
 /** Today as the plans write dates — the local calendar day. */
 const today = () => new Date().toLocaleDateString("sv-SE");
 
+/** The map's `- TMS regression mark:` (agents/rules/plans.md §TMS cases); null for none, `none` or the template's <…> — as scripts/gate/plans.mjs regressionMarkOf. */
+const markOf = (map) => {
+  const mark = /^- TMS regression mark:[ \t]*(\S.*)$/m.exec(map)?.[1]?.trim();
+  return !mark || mark.startsWith("<") || /^none\b/i.test(mark) ? null : mark;
+};
+
 /**
  * A new plan's text: the template of agents/rules/plans.md §Plan body — its header and empty sections, in its order —
  * with what the map knows filled in. `place` from planPlace; `rows`, `roles` from the map.
  */
-export function newPlanText({ place, title, ticket, cases, rows, roles, authFound }) {
+export function newPlanText({ place, title, ticket, cases, rows, roles, authFound, mark = null }) {
   const target = (kind, label) => {
     const named = rows.filter((row) => kind.test(row.kind));
     return named.length ? named.map((row) => `- ${label}: ${row.name} / env ${row.env || "<NAME>"}`) : [`- ${label}: none`];
@@ -273,6 +279,8 @@ export function newPlanText({ place, title, ticket, cases, rows, roles, authFoun
     `# ${heading}`,
     `- Ticket: ${ticket ?? "<KEY>-<number> | none"}`,
     `- Cases: ${cases ?? "<TMS> <the folder's or the cases' links> | none"}`,
+    // The map's TMS regression mark: the set's marked cases, each planned (plans.md §TMS cases, "The regression mark").
+    ...(mark && !/^none\b/i.test(cases ?? "") ? [`- Marked: <the set's cases carrying the TMS regression mark ${mark}> | none`] : []),
     "",
     ...(journey
       ? []
@@ -354,7 +362,7 @@ function newPlan(argv) {
   const rows = appRows(map, app);
   if (!rows.length) stop(`no "${app}" row in specs/project-map.md "## Apps and services" — a plan names only an app of the map (add its rows first, or --app <its platform>)`);
   const { roles, found } = appRoles(map, app);
-  const text = newPlanText({ place, title: call.title, ticket: call.ticket, cases: call.cases, rows, roles, authFound: found });
+  const text = newPlanText({ place, title: call.title, ticket: call.ticket, cases: call.cases, rows, roles, authFound: found, mark: markOf(map) });
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, original.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text);
   const other = rows.filter((row) => !/^(UI|API)\b/i.test(row.kind));
