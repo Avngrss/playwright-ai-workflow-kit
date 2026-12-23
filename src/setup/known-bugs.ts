@@ -4,7 +4,7 @@ import path from "node:path";
 /**
  * specs/known-bugs.md — the tests that fail on something known and waiting on people: a bug filed, a bug not filed
  * yet, or a question asked. The run marks each one itself (fixtures/reporting.fixture.ts): grey while it fails at its
- * step, red once it passes. Rows under `## Closed` are the history and mark no test. `npm run known-bugs` keeps the
+ * step, green with a "looks fixed" tag once it passes, red "came back" when it fails at its step again after a pass. Rows under `## Closed` are the history and mark no test. `npm run known-bugs` keeps the
  * file (the verify skill: "When the stand differs").
  */
 export const KNOWN_BUGS_FILE = path.resolve(__dirname, "..", "..", "specs", "known-bugs.md");
@@ -26,6 +26,8 @@ export interface KnownBug {
   since: string;
   /** The ticket's address, from the file's `ticket link:` line — a filed ticket only. */
   url?: string;
+  /** Its test passed in an earlier run on this machine (lookedFixed): failing at its step again, the bug came back. */
+  cameBack?: boolean;
 }
 
 const cellsOf = (line: string): string[] =>
@@ -80,5 +82,40 @@ export function ticketUrl(ticket: string): string | undefined {
 
 /** The known bug a test is marked with — its row names the test (its title or its case id) and its layer. */
 export function knownBugOf(title: string, layer: string): KnownBug | undefined {
-  return knownBugs().find((bug) => bug.layer === layer && (title === bug.test || title.startsWith(`${bug.test} · `)));
+  const bug = knownBugs().find((each) => each.layer === layer && (title === each.test || title.startsWith(`${each.test} · `)));
+  return bug && lookedFixed(bug) ? { ...bug, cameBack: true } : bug;
+}
+
+/**
+ * The rows whose test passed in a run on this machine (state/known-bugs-fixed.json, per machine like the rest of
+ * state/): a passing known bug's test is green — its row stays until the ticket is retested and closed, so a later run
+ * failing at the row's step again reads "the bug came back", red, never grey. A row is keyed by its test, layer, ticket
+ * and date: a row added again for the same test is a new row.
+ */
+export const FIXED_FILE = path.resolve(__dirname, "..", "..", "state", "known-bugs-fixed.json");
+
+const keyOf = (bug: Pick<KnownBug, "test" | "layer" | "ticket" | "since">): string => [bug.test, bug.layer, bug.ticket, bug.since].join(" | ");
+
+function fixedRows(): Record<string, string> {
+  try {
+    return JSON.parse(fs.readFileSync(FIXED_FILE, "utf8")) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** The day the row's test first passed on this machine — undefined while it has never passed. */
+export function lookedFixed(bug: Pick<KnownBug, "test" | "layer" | "ticket" | "since">): string | undefined {
+  return fixedRows()[keyOf(bug)];
+}
+
+/** Keeps the rows whose test passed in this run, and drops the rows no longer in specs/known-bugs.md. */
+export function rememberFixed(passed: Array<Pick<KnownBug, "test" | "layer" | "ticket" | "since">>, today = new Date().toISOString().slice(0, 10)): void {
+  const before = fixedRows();
+  const open = new Set(knownBugs().map(keyOf));
+  const kept: Record<string, string> = Object.fromEntries(Object.entries(before).filter(([key]) => open.has(key)));
+  for (const bug of passed) kept[keyOf(bug)] ??= today;
+  if (JSON.stringify(kept) === JSON.stringify(before)) return;
+  fs.mkdirSync(path.dirname(FIXED_FILE), { recursive: true });
+  fs.writeFileSync(FIXED_FILE, `${JSON.stringify(kept, null, 2)}\n`);
 }

@@ -5,6 +5,9 @@ import { defaultPlatform, missingUrl, urlOf } from "../setup/platforms";
 /** The undos a running test has not run yet (data.fixture.ts `cleanup`), run before its API context closes. */
 export const pendingUndos = new WeakMap<TestInfo, () => Promise<void>>();
 
+/** What must happen before a test's first undo runs, wherever the undos run (pages.fixture.ts: a known bug's screens). */
+export const beforeUndos = new WeakMap<TestInfo, () => Promise<void>>();
+
 /**
  * API layer. `platform` is the app a test belongs to — set by its Playwright project
  * (playwright.config.ts builds one set of projects per app of specs/project-map.md); a one-app test

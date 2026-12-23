@@ -170,7 +170,7 @@ test("a pytest session writes the run summary the contract names: results[] for 
   assert.match(summary.errors[0].message, /SyntaxError/);
 
   // Today's summary: the counts, the tests that need a look (the retried one as unstable) and the line to give the agent.
-  assert.deepEqual(summary.counts, { total: 6, passed: 1, needLook: 3, knownBugs: 0, unstable: 1, skipped: 1, slow: 0 });
+  assert.deepEqual(summary.counts, { total: 6, passed: 1, needLook: 3, knownBugs: 0, unstable: 1, skipped: 1, slow: 0, looksFixed: 0 });
   assert.deepEqual(summary.tests.map(({ title, outcome }) => [title, outcome]).sort(), [
     ["A cart answers in time", "unexpected"], ["A cart counts its items", "unexpected"], ["A cart keeps its items", "flaky"], ["A cart reads its owner", "unexpected"],
   ]);

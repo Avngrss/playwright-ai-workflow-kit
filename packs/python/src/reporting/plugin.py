@@ -48,6 +48,7 @@ from src.reporting import projects, tags
 from src.reporting.allure_post import ReadableFirst, rewrite_results
 from src.reporting.failure_cause import FailureFacts, explain_failure
 from src.reporting.notes import attach_artifact, first_note, keep_report, notes_of, reset
+from src.setup.known_bugs import remember_fixed
 from src.reporting.product_change import contract_finding, error_context, open_dialog, plan_of, reworded_in_product, screen_finding
 from src.reporting.readable_error import headline, mask_secrets, missed_locator, readable_message
 from src.reporting.report_tree import report_labels
@@ -527,7 +528,7 @@ def _failure(
         FailureFacts(
             message=details,
             passed=passed,
-            known_bug={"ticket": bug["ticket"], "step": bug["step"], "kind": bug.get("kind") or "filed", "since": bug.get("since") or ""} if bug else None,
+            known_bug={"ticket": bug["ticket"], "step": bug["step"], "kind": bug.get("kind") or "filed", "since": bug.get("since") or "", "came_back": bool(bug.get("came_back"))} if bug else None,
             step=step,
             case_id=case.group(1) if case else None,
             page=page,
@@ -645,16 +646,16 @@ def _scrub_report(report: pytest.TestReport) -> None:
 
 
 def _known_bug_outcome(item: pytest.Item, report: pytest.TestReport, failed_steps: list[str]) -> None:
-    """A test of specs/known-bugs.md: failing at its step it is skipped (grey); passing it fails ("looks fixed")."""
+    """A test of specs/known-bugs.md: failing at its step it is skipped (grey); passing it stays green, explained as
+    "looks fixed" (the report's tag, the summary's retest line); once it passed on this machine, failing at its step
+    again stays red — the bug came back."""
     bug = first_note(item, "known-bug")
     if not bug or report.when != "call":
         return
     if report.passed:
         message = f'The test passed, though {bug["ticket"]} made it fail at step "{bug["step"]}".'
-        report.outcome = "failed"
-        report.longrepr = message
         item.stash[RAW_FAILURE] = {"raw": message, "frame": None, "own": None, "trace": None, "steps": failed_steps, "passed": True}
-    elif report.failed and failed_steps and failed_steps[-1] == bug["step"]:
+    elif report.failed and failed_steps and failed_steps[-1] == bug["step"] and not bug.get("came_back"):
         report.outcome = "skipped"
         report.longrepr = (str(item.path), (item.location[1] or 0) + 1, f'Known bug {bug["ticket"]} — fails at step "{bug["step"]}"')
 
@@ -716,6 +717,12 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
         # A known bug failing at its step: grey, with its cause and ticket.
         facts.update(_failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], trace=pending["trace"]))
         facts["knownBug"] = True
+    elif report.passed and call.when == "call" and pending and pending.get("passed"):
+        # A known bug whose test passed: green, explained as "looks fixed" — the run remembers it (state/known-bugs-fixed.json).
+        facts.update(_failure(item, pending["raw"], None, None, pending["steps"], True))
+        facts["looksFixed"] = True
+        bug = first_note(item, "known-bug") or {}
+        facts["knownBugRow"] = {name: bug.get(name) for name in ("test", "layer", "ticket", "since")}
     elif report.skipped and call.excinfo is not None:
         longrepr = report.longrepr
         reason = SKIP_TEXT.sub("", str(longrepr[2] if isinstance(longrepr, tuple) else longrepr))
@@ -765,6 +772,8 @@ class RunSummary:
         # Each test as the report shows it (allure_post.py) and the failed reports the terminal prints.
         self.shown: dict[str, dict[str, Any]] = {}
         self.failed_reports: dict[str, list[pytest.TestReport]] = {}
+        # The known bugs whose test passed in this run — kept in state/known-bugs-fixed.json at the session's end.
+        self.fixed_now: list[dict[str, Any]] = []
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         facts = _facts_of(report)
@@ -815,6 +824,8 @@ class RunSummary:
                 failed = {**failed, **teardown["final"]}
             skipped = next((phases[w] for w in ("setup", "call") if w in phases and phases[w]["outcome"] == "skipped"), None)
             known = skipped if skipped and skipped.get("knownBug") and not failed else None
+            call = phases.get("call") or {}
+            looks = {**call, **(teardown.get("final") or {})} if call.get("looksFixed") and not failed else None
             earlier = test["earlier"]
             project = base.get("project")
             if failed:
@@ -822,6 +833,10 @@ class RunSummary:
             elif known:
                 # A known bug still failing at its step: grey in the report, counted as a known bug.
                 status, outcome, shown = "skipped", "expected", known
+            elif looks:
+                # A known bug whose test passed: green, counted as passed — the summary lists it for its ticket's retest.
+                status, outcome, shown = "passed", "expected", looks
+                self.fixed_now.append(call.get("knownBugRow") or {})
             elif skipped:
                 status, outcome, shown = "skipped", "skipped", None
             else:
@@ -839,7 +854,14 @@ class RunSummary:
                 entry.update({key: shown.get(key) for key in ("verdict", "cause", "check_by_hand", "note", "step", "ticket", "locator", "app", "dialog", "changed")})
             if known:
                 failed = known
+            if looks:
+                failed = looks
             self.shown[nodeid] = self._shown_of(base, failed, status, earlier)
+            if looks:
+                # Green in the report: its text as the description, a "looks fixed" tag (allure_post.py).
+                view = self.shown[nodeid]
+                view["looksFixed"] = view.pop("message", None)
+                view.pop("status", None)
             entries.append(entry)
             reason = None if not skipped or skipped.get("dead") or skipped.get("declared") else skipped.get("skip") or None
             layer = re.match(r"^tests/([^/]+)/", base["file"])
@@ -892,6 +914,7 @@ class RunSummary:
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
         entries, rows = self._entries_and_rows()
         self._readable_first()
+        remember_fixed([row for row in self.fixed_now if row])
         alluredir = getattr(session.config.option, "allure_report_dir", None)
         if alluredir:
             rewrite_results(Path(alluredir).resolve(), self.shown, product_since())

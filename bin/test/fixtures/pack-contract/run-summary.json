@@ -25,7 +25,8 @@
     "knownBugs": 0,
     "unstable": 0,
     "skipped": 1,
-    "slow": 0
+    "slow": 0,
+    "looksFixed": 0
   },
   "stalePlans": [],
   "sameLocator": [],

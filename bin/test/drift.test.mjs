@@ -116,7 +116,7 @@ function tsSummary(each, home) {
 }
 
 const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "accounts", "where", "times", "longest", ...summaryKeys]));
-const summaryKeys = ["total", "passed", "needLook", "knownBugs", "unstable", "skipped", "slow", "id", "title", "file", "line", "project", "plan", "app", "dialog", "outcome", "verdict", "cause", "step", "ticket", "checkByHand", "note", "locator", "secondPass", "productChange", "tickets", "how", "mergedNearby", "productQuiet", "changed", "since", "sources", "test", "product", "commit", "local", "files", "subject", "date", "repo", "needle", "searched", "tests"];
+const summaryKeys = ["total", "passed", "needLook", "knownBugs", "looksFixed", "unstable", "skipped", "slow", "id", "title", "file", "line", "project", "plan", "app", "dialog", "outcome", "verdict", "cause", "step", "ticket", "checkByHand", "note", "locator", "secondPass", "productChange", "tickets", "how", "mergedNearby", "productQuiet", "changed", "since", "sources", "test", "product", "commit", "local", "files", "subject", "date", "repo", "needle", "searched", "tests"];
 
 test("the shared cases reach every cause and every verdict of core's list (scripts/report/causes.json)", () => {
   const reached = new Set(causes.map(({ cause }) => cause));

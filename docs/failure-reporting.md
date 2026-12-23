@@ -35,12 +35,12 @@ with no credentials in this machine's `.env` is one 🔑 line: the names to fill
 the same locator are one row, and three or more of one app stopped at sign-in are one row; a test that passed only on a retry or alone is listed, but no "heal" for it.
 "Merged nearby" (the plan's latest tickets first, then merges touching the test's area) is where to start
 looking, never the verdict — and none is named beside a failure the stand's data, a sign-in or a setting
-explains. **⏸ Waiting on people**: one line per known bug — a filed ticket, a bug not filed or a question, with its age. All green, or the stand down → one line.
+explains. **⏸ Waiting on people**: one line per known bug — retested by the run ("retested: still fails at its step"), a filed ticket, a bug not filed or a question, with its age. **✔ Looks fixed**: one line per known bug whose test passed, its ticket to retest. All green, or the stand down → one line (and the ✔ lines).
 
 The last line names the one thing to tell the agent, by how many tests need a look (a known bug still
 failing at its step and a pass on a retry do not count): one or two → `Next — tell the agent in this test
 home: heal the red tests: <spec>:<line> …`; three or more → `… triage the run <link>` (on CI the job's
-page, on a machine `reports/run-summary.json`). The JSON holds the same choice as `nextPath`. A product
+page, on a machine `reports/run-summary.json`); only known bugs that passed → `… retest the fixed known bugs: <spec>:<line> …`. The JSON holds the same choice as `nextPath`. A product
 or rule change you can name comes first: `/plan <plan> — <what changed>`.
 
 **The second pass.** A run started through an npm script (`scripts/run-tests.mjs`) runs every red test a
@@ -68,7 +68,8 @@ source a check reads "Not explained by the run".
 
 | Verdict | Causes |
 |---|---|
-| **Known bug looks fixed — retest the ticket** | `known bug looks fixed`: a test listed in `specs/known-bugs.md` passed |
+| **Known bug came back — reopen the ticket** | `known bug came back`: a test listed in `specs/known-bugs.md` that passed in an earlier run on this machine (`state/known-bugs-fixed.json`) fails at its step again |
+| **Known bug looks fixed — retest the ticket** | `known bug looks fixed`: a test listed in `specs/known-bugs.md` passed — green, not a failure: a `looks fixed` tag and its text as the description in Allure, a "✔ Looks fixed" line in the summary, never in the Categories tab |
 | **The stand runs an older build — redeploy, then rerun** | a check, a wait or a product finding — and the change that explains it (the test's ticket, or the product commit found where it failed) was merged after the build the stand serves (the summary's "Stand built … — not on it" line) |
 | **The test changed since it last passed — check the test first** | a check, a wait or a product finding — and the test, its plan or an import changed since the last green run (committed or on this machine) |
 | **The product changed here — its ticket decides: a bug or intended** | a check or a wait — and a product commit touched what it names (the Allure result links its ticket) |
@@ -131,7 +132,11 @@ agent reads it before any heal (`--all` for the whole trace).
   (`npm run known-bugs -- add`) once the sources decide it (the verify skill §8.3); the row holds the test, its
   layer, the ticket, the step it fails at, and the date. The test's code stays as it is. The run then marks it:
   - while it fails at that step, it is grey: "Known bug — waiting for the fix";
-  - when it passes, it is red: "Known bug looks fixed — retest the ticket" — the agent runs it once more;
+  - when it passes, it is green with a `looks fixed` tag: the summary lists it under "✔ Looks fixed — retest the
+    ticket", and nothing else to look at, its last line is `retest the fixed known bugs: <spec>:<line> …` — the
+    agent runs it once more;
+  - when it fails at that step again after it passed on this machine, it is red: "Known bug came back — reopen
+    the ticket" (`state/known-bugs-fixed.json` keeps the passes, per machine);
   - when it fails anywhere else, it is red with the real cause, plus a note that the known bug is
     not what failed it this time.
 

@@ -4,8 +4,10 @@ The tests that fail on something already known and waiting on people. The run ma
 in the test's code:
 
 - while it fails at its step, it is grey in the report: "Known bug — waiting for the fix";
-- when it passes, it is red: "Known bug looks fixed — retest the ticket" — the agent runs it once more and, green
-  twice, closes the row;
+- when it passes, it is green with a `looks fixed` tag, and the run's summary lists it under "✔ Looks fixed —
+  retest the ticket" — the agent runs it once more and, green twice, closes the row;
+- when it fails at its step again after it passed on this machine, it is red: "Known bug came back — reopen the
+  ticket" until the row leaves;
 - when it fails anywhere else (the stand, its data, another step), it is red with that cause.
 
 `Ticket` says what the row waits for — the verify skill decides it ("When the stand differs"):

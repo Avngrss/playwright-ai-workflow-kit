@@ -17,6 +17,8 @@ from src.setup.platforms import missing_url, url_of
 
 # The undos a running test has not run yet (src/fixtures/data.py `cleanup`), run before its API context closes.
 PENDING_UNDOS = pytest.StashKey[Callable[[], Any]]()
+# What must happen before a test's first undo runs, wherever the undos run (src/fixtures/pages.py: a known bug's screens).
+BEFORE_UNDOS = pytest.StashKey[Callable[[], Any]]()
 
 
 @pytest.fixture
