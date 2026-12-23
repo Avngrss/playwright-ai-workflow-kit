@@ -251,8 +251,9 @@ the stand — never hidden with waits, retries in the test body or a softened as
 
 A test that fails on a known bug — filed, `not filed` yet, or a `question: …` the sources cannot decide — keeps its
 expectation and its code. Its row in `specs/known-bugs.md` (test, layer, ticket, the step it fails at, since) makes the
-run mark it: grey while it fails at that step, red "known bug looks fixed" once it passes, red with the real cause when
-anything else fails it. Green twice, the row moves to `## Closed` (`npm run known-bugs -- close`) — the history.
+run mark it: grey while it fails at that step, green with a "looks fixed" tag once it passes (the run's summary asks
+to retest the ticket), red "known bug came back" when it fails at that step again after passing, red with the real
+cause when anything else fails it. Green twice, the row moves to `## Closed` (`npm run known-bugs -- close`) — the history.
 
 ## 9. Reporting
 

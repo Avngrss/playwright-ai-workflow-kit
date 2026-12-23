@@ -174,6 +174,19 @@ function checkBugWatched(_files, report) {
     .filter((line) => line.startsWith("|") && !/^\|\s*Test\s*\|/.test(line) && !/^\|[\s|:-]+\|$/.test(line))
     .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim().replace(/^`|`$/g, "")));
   const watchers = rows.flatMap(([test, , ticket]) => watchersOf({ test, ticket }));
+  const changing = new Set(plansInProgress().map(({ file: planFile }) => planFile));
+  // A line from before (on the default branch already): no run tells when its bug is fixed — a warning in every plan,
+  // and each regression run lists it (scripts/run-tests.mjs), until a row watches the bug.
+  for (const { plan, file: planFile, notNow } of readPlans(ROOT)) {
+    const before = changing.has(planFile) ? atBase(planFile) : read(planFile);
+    const old = new Set(before ? before.replace(/\r\n/g, "\n").split("\n") : []);
+    const older = notNow.filter((line) => line.status === "blocked" && old.has(line.line) && BUG_NAMED.test(line.reason ?? "") && !waitsOn(line, watchers));
+    if (older.length)
+      report.warn(
+        at(...plan.split("/")),
+        `${older.length} case(s) Blocked on a bug no test watches, from before (${older.map(({ ids, title }) => (ids.length ? ids.join(", ") : `"${title}"`)).join("; ")}) — no run tells when the bug is fixed: write the case to wait grey, or name the known-bugs row that watches the bug (plans.md §Known bugs); until then each regression run lists it`,
+      );
+  }
   for (const { plan, file: planFile, notNow } of plansInProgress()) {
     const before = atBase(planFile);
     const old = new Set(before ? before.replace(/\r\n/g, "\n").split("\n") : []);

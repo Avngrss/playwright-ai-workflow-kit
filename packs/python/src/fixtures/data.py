@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from src.fixtures.api import PENDING_UNDOS
+from src.fixtures.api import BEFORE_UNDOS, PENDING_UNDOS
 from src.reporting.notes import note
 from src.reporting.steps import restore_timeouts
 from src.setup.map_block import ROOT
@@ -120,6 +120,10 @@ def cleanup(platform: str, role: str, request: pytest.FixtureRequest) -> Iterato
 
     def run_all() -> None:
         restore_timeouts()
+        # Another role's browser an undo closes is still open for what must come first (a known bug's screens).
+        before = request.node.stash.get(BEFORE_UNDOS, None)
+        if before is not None:
+            before()
         for problem in registered.run_all():
             note(request.node, "cleanup-failed", problem)
 

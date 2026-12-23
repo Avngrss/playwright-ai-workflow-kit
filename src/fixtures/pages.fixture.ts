@@ -1,4 +1,5 @@
 import type { Page, Response } from "@playwright/test";
+import { beforeUndos } from "./api.fixture";
 import { expect, test as base } from "./data.fixture";
 import { expectAnswer, type AnswerPath } from "../assertions/shared/http";
 import { maskSecrets } from "../reporting/readable-error";
@@ -176,7 +177,26 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
       tabs.push(tab);
       void installAppWideHandlers(tab, platform).catch(() => undefined);
     });
+    // A known bug's failure is expected (fixtures/reporting.fixture.ts), so Playwright's own failure screenshot never
+    // fires: the screens at the bug are kept — the evidence for its ticket, run after run. Every open page of the test's
+    // browser (the bug may be on another role's page), once: before the first undo, which may close that role's
+    // browser, or when this page ends, whichever comes first.
+    let screensTaken = false;
+    const keepKnownBugScreens = async () => {
+      if (screensTaken || testInfo.expectedStatus !== "failed" || testInfo.status !== "failed") return;
+      screensTaken = true;
+      const open = (page.context().browser()?.contexts() ?? [page.context()]).flatMap((context) => context.pages());
+      for (const [n, shown] of open.filter((each) => !each.isClosed() && each.url() !== "about:blank").entries()) {
+        const screen = await shown.screenshot().catch(() => undefined);
+        if (!screen) continue;
+        await testInfo.attach(`Known bug — the screen ${n + 1}`, { body: screen, contentType: "image/png" });
+        await testInfo.attach(`Known bug — the page ${n + 1}`, { body: maskSecrets(shown.url()), contentType: "text/plain" });
+      }
+    };
+    beforeUndos.set(testInfo, keepKnownBugScreens);
     await use(page);
+    await keepKnownBugScreens();
+    beforeUndos.delete(testInfo);
     const found = maskSecrets([...new Set(background)].slice(0, 20).join("\n"));
     if (found) {
       await testInfo.attach("Background errors", { body: found, contentType: "text/plain" });

@@ -77,6 +77,21 @@ test("npm run blocked: the lines with a sign first — a case block now, a test 
   assert.deepEqual(blockedOn(dir, { test: "TC-10", ticket: "question: why" }), [], "TC-10 is not TC-101");
 });
 
+test("a case Blocked on a bug no known-bugs row watches: listed apart by npm run blocked and under a regression run", async (t) => {
+  const unwatched = notNow("TC-205", "step 2: a possible bug hides the export · searched: SHOP-9; web/src/export.ts");
+  const dir = home(t, { [PLAN]: planOf(LINES[3], unwatched), "specs/known-bugs.md": TEMPLATE });
+  const lines = blockedLines(dir, { tested: new Set() });
+  assert.deepEqual(lines.filter(({ unwatched }) => unwatched).map(({ title }) => title), ["TC-205 Sales total"]);
+  const shown = shownLines(lines).join("\n");
+  assert.match(shown, /Blocked on a bug no test watches \(1\)[^\n]*\n[\s\S]*TC-205 Sales total/);
+  assert.doesNotMatch(shown.split("Blocked on a bug no test watches")[0], /TC-205/, "not among the rest");
+  fs.mkdirSync(path.join(dir, "reports"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "reports", "run-summary.md"), "# Run\n");
+  const log = t.mock.method(console, "log", () => {});
+  assert.deepEqual(await blockedMayLift(dir, { listTests: () => ({ files: [] }) }), ["Blocked on a bug no test watches: 1 (TC-205) — no run retests it: the agent finds each ticket and reads its state (npm run blocked)"]);
+  log.mock.restore();
+});
+
 test("known-bugs close names the Blocked cases waiting on the bug; a run whose known bug looks fixed lists them, a regression run the lines that may lift", async (t) => {
   const active = "| TC-101 | UI | SHOP-7 | Export the report | 2026-11-20 |";
   const dir = home(t, { [PLAN]: planOf(...LINES), "specs/known-bugs.md": TEMPLATE.replace("|---|---|---|---|---|\n", `|---|---|---|---|---|\n${active}\n`) });

@@ -115,8 +115,8 @@ export interface SlowAnswer {
 export interface SummaryData {
   startedAt: string;
   finishedAt?: string;
-  counts: { total: number; passed: number; needLook: number; knownBugs: number; unstable: number; skipped: number; slow: number };
-  /** Every test that failed or passed only on a retry or alone. */
+  counts: { total: number; passed: number; needLook: number; knownBugs: number; unstable: number; skipped: number; slow: number; looksFixed: number };
+  /** Every test that failed or passed only on a retry or alone, and every known bug whose test passed ("Known bug looks fixed" — green, counted as passed). */
   tests: SummaryTest[];
   /** Failed for the stand alone and passed alone on the second pass (scripts/run-tests.mjs): the stand was slow. */
   slow: SummaryTest[];
@@ -140,6 +140,8 @@ export interface SummaryData {
 }
 
 const PRODUCT_CHANGED: Verdict = "Not a bug — the product changed: refresh the plan";
+/** A known bug whose test passed: green and counted as passed — listed apart, for its ticket's retest. */
+const isLooksFixed = (test: Pick<SummaryTest, "cause">): boolean => test.cause === "known bug looks fixed";
 const STAND: Verdict = "Not a bug — the stand or its data";
 const NOT_FOUND = "element not found";
 
@@ -194,6 +196,8 @@ function nextStep(look: SummaryTest[], home: string): Pick<SummaryData, "next" |
     return { next: "Next — set what the failures name as empty (.env on a machine, the CI's variables in CI), then run again: no test needs fixing", nextPath: null };
   }
   const tell = "Next — tell the agent in this test home:";
+  // Only known bugs that passed: nothing is red — the agent retests their tickets and closes the rows.
+  if (look.every(isLooksFixed)) return { next: `${tell} retest the fixed known bugs: ${look.map(({ file, line }) => `${fromHome(home, file)}:${line}`).join(" ")}`, nextPath: "heal" };
   if (look.length >= 3) return { next: `${tell} triage the run ${runLink()}`, nextPath: "triage" };
   return { next: `${tell} heal the red tests: ${look.map(({ file, line }) => `${fromHome(home, file)}:${line}`).join(" ")}`, nextPath: "heal" };
 }
@@ -336,19 +340,21 @@ const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, loc
 /** The counts, the product's hints, the plans to refresh, the locators several tests missed and the next line. */
 function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product" | "slowAnswers" | "accounts">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
   const tests = data.tests.map((test) => ({ ...test, productChange: undefined, mergedNearby: undefined, productQuiet: undefined, ...holdToProduct(test, data.product, home) }));
-  const failed = tests.filter(({ outcome }) => outcome !== "flaky");
+  const looksFixed = tests.filter(isLooksFixed);
+  const failed = tests.filter((test) => test.outcome !== "flaky" && !isLooksFixed(test));
   const knownBugs = failed.filter(({ cause }) => cause === "known bug").length;
   const needLook = failed.length - knownBugs;
-  const unstable = tests.length - failed.length;
+  const unstable = tests.length - failed.length - looksFixed.length;
   const passed = total - failed.length - unstable - skipped - data.slow.length;
   const stalePlans = [...new Set(failed.flatMap(({ verdict, plan, productChange }) => ((verdict === PRODUCT_CHANGED || productChange) && plan ? [plan] : [])))];
   // A test that passed on a retry or alone is listed, not sent to the agent: healed only if it repeats.
-  const look = failed.filter(({ cause }) => cause !== "known bug");
+  // A known bug that passed goes to the agent too: its ticket is retested (alone → "retest the fixed known bugs").
+  const look = tests.filter(({ outcome, cause }) => outcome !== "flaky" && cause !== "known bug");
   return {
     ...data,
     tests,
     finishedAt: now.toISOString(),
-    counts: { total, passed, needLook, knownBugs, unstable, skipped, slow: data.slow.length },
+    counts: { total, passed, needLook, knownBugs, unstable, skipped, slow: data.slow.length, looksFixed: looksFixed.length },
     stalePlans,
     sameLocator: sameLocatorOf(failed, home),
     ...nextStep(look, home),
@@ -417,6 +423,8 @@ function reading(test: SummaryTest, data: SummaryData): [string, string] {
 function verdictReading(test: SummaryTest, data: SummaryData, plan: string): [string, string] {
   const since = test.app ? data.product?.[test.app]?.since : undefined;
   switch (test.verdict) {
+    case "Known bug came back — reopen the ticket":
+      return [`known bug came back after it looked fixed${test.ticket ? `: ${test.ticket}` : ""}`, "repeat the step by hand: fails → reopen the ticket (or file the bug)"];
     case "Known bug looks fixed — retest the ticket":
       return [`known bug looks fixed${test.ticket ? `: ${test.ticket}` : ""}`, "run it once more — green twice: npm run known-bugs -- close"];
     case "The stand runs an older build — redeploy, then rerun": {
@@ -501,6 +509,17 @@ export function waitingLine(ticket?: string): string {
   return short.replace(/ for 0 days$/, " since today");
 }
 
+/**
+ * A known bug's line in "⏸ Waiting on people" after the run: every known bug's test ran again, so failing at its step
+ * is the retest's answer — the bug still shows. A question waits for its answer only.
+ */
+export function retestedLine(ticket?: string): string {
+  if (!ticket) return "known bug — retested: still fails at its step";
+  if (/^question\b/i.test(ticket)) return waitingLine(ticket);
+  if (/^bug not filed/.test(ticket)) return `retested: still fails at its step — ${waitingLine(ticket)}`;
+  return `${ticket} — retested: still fails at its step, waiting for the fix`;
+}
+
 /** The run's date and time as the summary's header says it: "03/12, 14:05". */
 export const whenOf = (startedAt: string): string => new Date(startedAt).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -530,7 +549,12 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
   const lines: string[] = [];
   const done = () => ({ text: ["", ...lines.map((line) => line.replace(/^#+ /, ""))].join("\n"), markdown: `${lines.join("\n")}\n` });
 
-  const failed = data.tests.filter(({ outcome }) => outcome !== "flaky");
+  const failed = data.tests.filter((test) => test.outcome !== "flaky" && !isLooksFixed(test));
+  // Known bugs whose test passed: green, one line each — the ticket to retest, the row to close.
+  const fixed = data.tests.filter(isLooksFixed);
+  const fixedLines = fixed.length
+    ? ["", "## ✔ Looks fixed — retest the ticket", "", ...fixed.map((test) => `- ${cut(test.title)} — ${test.ticket ? `${waitingLine(test.ticket).replace(/ — waiting for the fix$/, "")}: ` : ""}passes now; retest the ticket, then close its row in specs/known-bugs.md`)]
+    : [];
   // The stand down: its smoke failed for the stand (or the only account's sign-in) — nothing else ran.
   const deadSmoke = failed.find((test) => fromHome(home, test.file).startsWith("tests/smoke/") && (test.cause === "stand unavailable" || test.cause === "sign-in or access"));
   if (deadSmoke && counts.passed === 0) {
@@ -558,6 +582,8 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
     if (hiccupLine) lines.push("", hiccupLine);
     const slowLine = slowAnswersLine(data.slowAnswers);
     if (slowLine) lines.push("", slowLine);
+    lines.push(...fixedLines);
+    if (data.next) lines.push("", data.next);
     return done();
   }
 
@@ -583,9 +609,11 @@ export function rendered(data: SummaryData, home: string): { text: string; markd
     for (const title of data.leftovers) lines.push(`| ${cell(cut(title))} | cleanup failed | data may be left on the stand | npm run data:sweep |`);
   }
 
+  lines.push(...fixedLines);
+
   if (waiting.length) {
     lines.push("", "## ⏸ Waiting on people", "");
-    for (const test of waiting) lines.push(`- ${cut(test.title)} — ${waitingLine(test.ticket)}`);
+    for (const test of waiting) lines.push(`- ${cut(test.title)} — ${retestedLine(test.ticket)}`);
   }
 
   const slowLine = slowAnswersLine(data.slowAnswers);
@@ -732,7 +760,9 @@ export function resultFacts(test: TestCase, result: TestResult, home: string, fa
   const status: SummaryResult["status"] = failure
     ? failure.cause === "known bug"
       ? "skipped"
-      : "failed"
+      : failure.cause === "known bug looks fixed"
+        ? "passed"
+        : "failed"
     : result.status === "passed"
       ? "passed"
       : result.status === "skipped" || result.status === "interrupted"

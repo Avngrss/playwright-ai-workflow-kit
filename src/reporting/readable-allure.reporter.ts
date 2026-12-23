@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import AllureReporter from "allure-playwright";
 import type { FullConfig, Suite, TestCase, TestError, TestResult, TestStep } from "@playwright/test/reporter";
 import { safeLogger } from "../logging/safe-logger.helper";
-import { ticketUrl, waitingFor, type KnownBug } from "../setup/known-bugs";
+import { rememberFixed, ticketUrl, waitingFor, type KnownBug } from "../setup/known-bugs";
 import { defaultPlatform } from "../setup/platforms";
 import { explainFailure, type Explained } from "./failure-cause";
 import { contractFinding, openDialog, planOf, rewordedInProduct, screenFinding, type ContractFinding, type ScreenFinding } from "./product-change";
@@ -89,7 +89,7 @@ function readable(error: TestError, context: Context): { error: TestError; expla
   const explained = explainFailure({
     message: details,
     passed: context.passed,
-    knownBug: bug && { ticket: bug.ticket, step: bug.step, kind: bug.kind ?? "filed", since: bug.since },
+    knownBug: bug && { ticket: bug.ticket, step: bug.step, kind: bug.kind ?? "filed", since: bug.since, cameBack: bug.cameBack },
     step: context.step,
     caseId: context.caseId,
     page: context.pageAtFailure,
@@ -187,6 +187,7 @@ type AllureResult = {
   steps?: AllureStep[];
   attachments?: unknown[];
   statusDetails?: Record<string, unknown>;
+  description?: string;
 };
 // allure-playwright keeps its runtime private and adds the last labels right before writing a
 // result, so the filter wraps the write. A missing field (another version) just leaves them in.
@@ -197,6 +198,8 @@ type AllureInternals = { allureRuntime?: AllureRuntime; allureResultsUuids?: Map
 interface Shown {
   status?: "failed" | "skipped";
   cause?: string;
+  /** A known bug that passed: green, its "looks fixed" text as the description and a tag. */
+  looksFixed?: string;
   flaky?: boolean;
   links?: Array<{ url: string; name: string }>;
 }
@@ -205,7 +208,8 @@ interface Shown {
  * allure-playwright with a readable report: a failure opens with its verdict and cause and ends with
  * what to check by hand — a path the app's contract no longer lists, or a text the page now shows
  * reworded, reads as the product changed (product-change.ts); only three colours (a failure is red
- * whatever broke, a known bug still failing on its step is grey); the failed step shows only its first
+ * whatever broke, a known bug still failing on its step is grey, a known bug that passes green with a "looks fixed"
+ * tag); the failed step shows only its first
  * line; neither the suite's own annotations, tooling labels nor "Before/After Hooks" wrappers appear;
  * every test gets its place in the tree and its severity (report-tree.ts) — also one that failed before
  * its body ran. The run ends with its summary (run-summary.ts) in the terminal and in
@@ -224,6 +228,8 @@ export default class ReadableAllureReporter extends AllureReporter {
   private readonly facts = new Map<string, ResultFacts>();
   /** Tests whose registered undo failed (the cleanup fixture) — their data may be left on the stand. */
   private readonly leftovers = new Set<string>();
+  /** The known bugs whose test passed in this run — kept in state/known-bugs-fixed.json at the run's end. */
+  private readonly fixedNow: KnownBug[] = [];
   /** Errors outside any test, each with the file it points at — a spec that does not load leaves one and runs no test. */
   private readonly outside: SummaryError[] = [];
   /**
@@ -262,6 +268,10 @@ export default class ReadableAllureReporter extends AllureReporter {
         const replaced = new Set(own.map((label) => label.name).filter((name) => name !== "tag"));
         result.labels = [...result.labels.filter((label) => !TOOLING_LABELS.has(label.name) && !replaced.has(label.name)), ...own];
         if (shown.cause) result.labels.push({ name: "cause", value: shown.cause });
+        if (shown.looksFixed) {
+          result.labels.push({ name: "tag", value: "looks fixed" });
+          result.description = shown.looksFixed;
+        }
         if (shown.status) result.status = shown.status;
         if (shown.flaky) result.statusDetails = { ...result.statusDetails, flaky: true };
         if (shown.links?.length) result.links = [...(result.links ?? []), ...shown.links.map((link) => ({ ...link, type: "issue" }))];
@@ -342,6 +352,9 @@ export default class ReadableAllureReporter extends AllureReporter {
       unproven: Boolean(error && !passed) && uncommittedFiles().has(fileKey(test.location.file)),
     };
     const failure = error && (!passed || knownBug) ? readable(error, context) : undefined;
+    // A known bug that passes is green: the run is not failed for it — the report tags it, the summary asks for the retest.
+    const looksFixed = knownBug && passed ? failure?.error.message : undefined;
+    if (knownBug && passed) this.fixedNow.push(knownBug);
     const links: Array<{ url: string; name: string }> = knownBug?.url ? [{ url: knownBug.url, name: knownBug.ticket }] : [];
     if (failure) {
       const { explained, checkByHand } = failure;
@@ -376,13 +389,14 @@ export default class ReadableAllureReporter extends AllureReporter {
     if (uuid) {
       this.treeLabels.set(uuid, reportLabels(test.location.file, test.annotations, test.tags, platform, test.title));
       this.shown.set(uuid, {
-        status: failure ? (failure.explained.cause === "known bug" ? "skipped" : "failed") : undefined,
+        status: failure && !looksFixed ? (failure.explained.cause === "known bug" ? "skipped" : "failed") : undefined,
         cause: failure?.explained.cause,
+        looksFixed,
         flaky: passed && result.retry > 0 && !knownBug,
         links,
       });
     }
-    const errors = failure ? [failure.error] : [];
+    const errors = failure && !looksFixed ? [failure.error] : [];
     await super.onTestEnd(test, { ...result, errors, error: errors[0] });
   }
 
@@ -465,6 +479,7 @@ export default class ReadableAllureReporter extends AllureReporter {
     }));
     const summary = this.summaryOf(entries);
     this.writeEnvironment();
+    rememberFixed(this.fixedNow);
     const facts = [...this.facts.values()];
     const results = summaryResults(facts, await this.endLines(facts), summary.firstResults);
     const reports = path.join(this.home, "reports");
@@ -476,8 +491,8 @@ export default class ReadableAllureReporter extends AllureReporter {
     if (entries.length && !secondFollows) safeLogger.info(summary.text);
 
     // A test marked with a known bug counts its failure as expected — when something else failed it,
-    // the run still fails: Playwright lets a reporter's onEnd set the run's status.
-    const failedOtherwise = entries.some(({ outcome, explained }) => outcome === "expected" && explained && explained.cause !== "known bug");
+    // the run still fails: Playwright lets a reporter's onEnd set the run's status. A known bug that passed is green.
+    const failedOtherwise = entries.some(({ outcome, explained }) => outcome === "expected" && explained && explained.cause !== "known bug" && explained.cause !== "known bug looks fixed");
     if (failedOtherwise) return { status: "failed" } as unknown as void;
   }
 }

@@ -532,8 +532,12 @@ product) — "product changed — <ticket>" → this refresh, its quote the evid
   asked twice. The ticket URL comes from the file's `ticket link:` line, never a spec. Never `test.fail`,
   `test.skip` or `@flaky` for it; the gate fails a row naming no test or missing its ticket or step.
 - The run marks the test itself (`src/fixtures/reporting.fixture.ts`): grey "Known bug — waiting for the
-  fix" while it fails at that step (the run summary's ⏸ line: what it waits for, how many days); red "Known bug
-  looks fixed — retest the ticket" when it passes; red with the real cause when anything else fails it. "Looks
+  fix" while it fails at that step (the run summary's ⏸ line: "retested: still fails at its step", what it waits
+  for, how many days); green with a `looks fixed` tag when it passes — the run is not failed for it, its summary
+  lists it under "✔ Looks fixed — retest the ticket" and, nothing else to look at, ends with "retest the fixed known
+  bugs: <spec>:<line> …"; red "Known bug came back — reopen the ticket" when it fails at its step again after it
+  passed on this machine (`state/known-bugs-fixed.json`, kept by the run; a fresh clone or CI knows no earlier pass,
+  and shows it grey until it passes once); red with the real cause when anything else fails it. "Looks
   fixed" → run it once more, alone: red → the test no longer catches the bug, heal it; green twice → `npm run
   known-bugs -- close <test> --how <fixed | fixed before it was filed | answered as intended | the product changed>`
   — a filed ticket only once the tracker says it is closed (still open → the row stays, the last message says it

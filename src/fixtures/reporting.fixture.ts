@@ -9,8 +9,10 @@ import { knownBugOf } from "../setup/known-bugs";
  * case); extra text goes through testInfo.attach — see the code rule (agents/rules/code.md, reporting part).
  */
 export const test = base.extend<{ knownBug: void }>({
-  // A test listed in specs/known-bugs.md is expected to fail on its bug: the reporter shows it grey
-  // while it fails at the listed step, red when it passes or fails anywhere else.
+  // A test listed in specs/known-bugs.md is expected to fail on its bug: the reporter shows it grey while it fails
+  // at the listed step, red when it fails anywhere else. When it passes it is green, the run too — the report tags it
+  // "looks fixed" and the summary asks to retest the ticket. Once it has passed on this machine
+  // (state/known-bugs-fixed.json) its row no longer expects a failure: failing at its step again is red — it came back.
   knownBug: [
     async ({}, use, testInfo) => {
       // The other browsers' projects (firefox:, webkit:, mobile:) run UI tests — their rows say UI.
@@ -19,9 +21,10 @@ export const test = base.extend<{ knownBug: void }>({
       const bug = knownBugOf(testInfo.title, layer);
       if (bug) {
         testInfo.annotations.push({ type: "known-bug", description: JSON.stringify(bug) });
-        testInfo.fail(true, `${bug.ticket} — fails at step "${bug.step}"`);
+        if (!bug.cameBack) testInfo.fail(true, `${bug.ticket} — fails at step "${bug.step}"`);
       }
       await use();
+      if (bug && testInfo.status === "passed") testInfo.expectedStatus = "passed";
     },
     { auto: true, box: true },
   ],

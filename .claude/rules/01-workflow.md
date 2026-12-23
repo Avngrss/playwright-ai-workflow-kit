@@ -32,7 +32,8 @@ A refactor of passing tests is done only on request (`ui.md` §Ownership decisio
 The first that matches:
 - **a product or rule change named** (a ticket, a doc, the user's words) → a plan refresh (`plans.md` §When
   the product changes), even with red tests at hand — they are its evidence;
-- **one or two red tests** of planned features → heal ("heal the red tests: <spec>:<line> …");
+- **one or two red tests** of planned features → heal ("heal the red tests: <spec>:<line> …"), and so do known bugs
+  whose test passed ("retest the fixed known bugs: <spec>:<line> …");
 - **three or more, or a CI run** → triage ("triage the run <link | reports/run-summary.json>");
 - **new tests** → plan → confirm → implement → verify.
 

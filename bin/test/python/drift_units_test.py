@@ -55,6 +55,8 @@ def test_a_raw_error_reads_as_the_typescript_pack_reads_it():
 def test_a_failure_gets_the_typescript_pack_cause_and_verdict():
     for case in _cases("causes.json"):
         facts = {SNAKE.get(key, key): value for key, value in (case.get("facts") or {}).items()}
+        if facts.get("known_bug"):
+            facts["known_bug"] = {("came_back" if key == "cameBack" else key): value for key, value in facts["known_bug"].items()}
         if "python" in case:
             facts["message"] = readable_message(case["python"])
         explained = explain_failure(FailureFacts(**facts))

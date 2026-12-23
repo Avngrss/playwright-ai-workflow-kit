@@ -323,7 +323,10 @@ A Blocked case is re-checked when its plan is next touched; a plan nobody touche
 reason changed (the case it waits on is Blocked no more, its known bug's row is closed, the map's `## Auth` changed).
 The agent reads each against what its reason names and answers: can be planned again (with the evidence), still
 blocked, only you can give. Nothing is written until you choose. A regression run says when to run it: its summary
-ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed".
+ends with "Blocked cases that may lift", and any run with "Waiting on a known bug that looks fixed". A case Blocked on
+a bug no known-bugs row watches is listed apart ("Blocked on a bug no test watches"): no run retests that bug, so the
+agent reads its ticket's state in the tracker after each regression run — reads only; `qa:gate` warns about such
+older lines and fails a new one.
 
 ### Before a commit
 
