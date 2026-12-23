@@ -1,0 +1,149 @@
+.claude/commands/blocked.md
+  s_14a87a656af129::t_842e831d331304 10-11
+.claude/commands/heal.md
+  s_14a87a656af129::t_ced44f6b2a87d0 7-8,11
+.claude/rules/01-workflow.md
+  s_14a87a656af129::t_787762eab9aa9c 35-36
+.claude/rules/code.md
+  s_14a87a656af129::t_37685828ca456b 242-243,263-264
+.claude/rules/plans.md
+  s_14a87a656af129::t_cca9ec38fe3a63 535-540
+.claude/skills/verify/SKILL.md
+  s_14a87a656af129::t_d9d22dde846387 15,190-191,249-250,273-284,293-314,456-458,543
+.cursor/commands/blocked.md
+  s_14a87a656af129::t_69fdb371a2e641 8-9
+.cursor/commands/heal.md
+  s_14a87a656af129::t_b40d3418c37e3e 5-6,9
+.cursor/rules/01-workflow.mdc
+  s_14a87a656af129::t_8cbf77ddbd6af2 39-40
+.cursor/rules/code.mdc
+  s_14a87a656af129::t_5252fd4f633bf4 242-243,263-264
+.cursor/rules/plans.mdc
+  s_14a87a656af129::t_c0a722a54b57e9 536-541
+agents/commands/blocked.md
+  s_3031ac2cbfea5d::t_efc26b1fe3791e 9-10
+bin/test/blocked.test.mjs
+  s_14a87a656af129::t_c9d4708ca603d2 80-94
+bin/test/drift.test.mjs
+  s_3b9778f255cc90::t_d01a6b728fd471 119
+bin/test/fixtures/drift/summary.json
+  s_b2616647f8f4af::t_e2dd02a9c66b15 58-92,288,411-471,817
+bin/test/fixtures/pack-contract/run-summary.json
+  s_b2616647f8f4af::t_ccf1b475449cdd 28-29
+bin/test/python/drift_units_test.py
+  s_3b9778f255cc90::t_4ad864878b8fdc 58-59
+docs/failure-reporting.md
+  s_14a87a656af129::t_42790fd9a678b2 38,43,71-72,135-139
+docs/test-strategy.md
+  s_14a87a656af129::t_2bba5d3eee31de 254-256
+docs/workflow.md
+  s_14a87a656af129::t_e5e16fe9ac71f1 326-329
+packs/python/src/fixtures/api.py
+  s_14a87a656af129::t_74884bd8c3245a 20-21
+packs/python/src/fixtures/data.py
+  s_14a87a656af129::t_a0034c1bbca3b8 24,123-126
+packs/python/src/fixtures/pages.py
+  s_14a87a656af129::t_8f083b1ca5937c 24,27,84-111,135-136,138-139
+packs/python/src/fixtures/reporting.py
+  s_14a87a656af129::t_888a9094fdcc7b 6-8
+packs/python/src/reporting/allure_post.py
+  s_14a87a656af129::t_d7386449bd17b1 119-122
+packs/python/src/reporting/failure_cause.py
+  s_14a87a656af129::t_7924844e964dda 253-258
+packs/python/src/reporting/notes.py
+  s_14a87a656af129::t_c7fcbc42272407 66-71
+packs/python/src/reporting/plugin.py
+  s_14a87a656af129::t_a15ac2cbafd454 51,531,649-651,658,720-725,775-776,827-828,836-839,857-858,860-864,917
+packs/python/src/reporting/run_summary.py
+  s_14a87a656af129::t_61c37f27058ee2 92-96,103-106,262-263,266,270-271,276,350-361,383-384,520-529,561-563,595-596,600
+packs/python/src/setup/known_bugs.py
+  s_14a87a656af129::t_636ba44b9fdfd8 3-4,9,13,26-27,36,103-140
+scripts/agent/blocked.mjs
+  s_14a87a656af129::t_16a9bfda683e6e 10-12,26,30,54-66,81,89,116-117,135-140
+scripts/agent/verify.mjs
+  s_14a87a656af129::t_c3a31e88b97f55 383-384
+scripts/gate/cases.mjs
+  s_14a87a656af129::t_2792ead373cf2a 177-189
+scripts/pack/contracts.md
+  s_b2616647f8f4af::t_c491b99bd40396 45,63,74
+scripts/report/causes.json
+  s_14a87a656af129::t_17a6d1098e3ed2 5,30
+scripts/report/report-categories.mjs
+  s_14a87a656af129::t_6734fcdd1cca88 4-6,15
+scripts/run-tests.mjs
+  s_14a87a656af129::t_f3635b5b50dfe8 276-279,281,284,289-298
+src/fixtures/api.fixture.ts
+  s_14a87a656af129::t_3eedd6160e23a7 8-10
+src/fixtures/data.fixture.ts
+  s_14a87a656af129::t_cc314b18b2a871 4,43-44
+src/fixtures/pages.fixture.ts
+  s_14a87a656af129::t_b491cc1076555b 2,180-196,198-199
+src/fixtures/reporting.fixture.ts
+  s_14a87a656af129::t_c21bc09727bcc0 12-15,24,27
+src/reporting/failure-cause.ts
+  s_14a87a656af129::t_9f25289383b8ab 19,38,65-66,73,287-292
+src/reporting/readable-allure.reporter.ts
+  s_14a87a656af129::t_ff5fcec4320237 8,92,190,201-202,211-212,231-232,271-274,355-357,392,394,399,482,494-495
+src/reporting/run-summary.ts
+  s_14a87a656af129::t_89e3d81aad4f16 118-119,143-144,199-200,343-344,347,351-352,357,426-427,512-522,552-557,585-586,612-613,616,763-765
+src/setup/known-bugs.ts
+  s_14a87a656af129::t_2b2277d4674676 7,29-30,85-120
+agents/commands/heal.md
+  s_14a87a656af129::t_2c75b290f27b35 6-7,10
+agents/rules/01-workflow.md
+  s_14a87a656af129::t_f3889802ba0a62 38-39
+agents/rules/code.md
+  s_14a87a656af129::t_af862e1d3a367e 114-115,135-136
+agents/rules/plans.md
+  s_14a87a656af129::t_e2f21e17191b7b 534-539
+agents/skills/verify/SKILL.md
+  s_14a87a656af129::t_b6b04f5493f26c 14,182-183,241-242,265-276,285-306,426-428,513
+bin/test/fixtures/drift/causes.json
+  s_14a87a656af129::t_09a16ea902206a 45-46
+bin/test/python-run.test.mjs
+  s_14a87a656af129::t_da842a782b9c90 173
+bin/test/python-units.test.mjs
+  s_14a87a656af129::t_ffa0eb1478e14c 5,77,98,105-107
+specs/known-bugs.md
+  s_14a87a656af129::t_ec21d60bd2b66e 7-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b04bfd3c0445b0a12ea3c3820b11533a58bdd30b",
+  "prompts": {},
+  "sessions": {
+    "s_14a87a656af129": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf93a69e-0036-472b-86d3-22080e09f5f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_3b9778f255cc90": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "36df8c9e-6653-4e6b-ae8a-850ec6c0314a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    },
+    "s_b2616647f8f4af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "99919ccc-8dfb-415b-8ba3-dfcaa8707c54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
