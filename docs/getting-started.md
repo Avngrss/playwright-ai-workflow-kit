@@ -116,6 +116,9 @@ npx github:Avngrss/playwright-ai-workflow-kit --update             # the plan, t
 | `beside yours (.kit-new)` | you and the kit both changed it — compare with `<file>.kit-new`, keep what you want, delete it |
 | `yours kept` | you changed it, the kit did not — nothing to do |
 
+`package-lock.json` never gets a `.kit-new`: kept as the kit had it, it is replaced (TypeScript); else `npm install`
+writes it again from the updated `package.json`. A Python home's lock is always its own.
+
 Your map, plans, tests, app code, `.env` and AI choice are never touched. Nothing is committed.
 
 Where every file lives: [README — Where everything is](../README.md#where-everything-is). Every npm script:
