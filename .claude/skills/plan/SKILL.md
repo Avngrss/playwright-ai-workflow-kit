@@ -234,7 +234,9 @@ Not proven → `blocked`: what was tried, what failed, what unblocks it — the 
    (the app's `tenants:` line, added when missing; the header of `scripts/agent/stand-find.mjs`): found → `stand`,
    the item named; nowhere → its last `searched:` line is the tail's place;
 3. **making it** — an API creating it (`API setup`), or an item kept for the tests alone, made once with the map's
-   accounts, offered in the one probe question above; declined → blocked. Only a way tried now, its removal too,
+   accounts, offered in the one probe question above; declined → blocked. Data the map's `## Stand data` scripts
+   make → a line in the config it names, its dry run shown in that question, applied on yes (`data-and-fixtures.md`
+   §Stand data the test home prepares). Only a way tried now, its removal too,
    lifts the block — found but untried (declined, refused, unanswered) stays `Blocked`, the reason naming the way.
 
 A missing account: step 2 is the map's other accounts (their rights read live) and `.env`; step 3 never makes one

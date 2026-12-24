@@ -114,6 +114,20 @@ read by every plan into its `Data:` or a step (`plans.md` §Read the map first).
 
 - <app> · <what the stand does> · <where> · <how the tests deal with it (the helper that does)>
 
+## Stand data (optional)
+
+Only when this test home prepares the stand's data with its own scripts (seeded records, rolling dated history,
+items kept for the tests). Written by the engineer, read by the skills (`data-and-fixtures.md` §Stand data the test
+home prepares), never written by them unasked. Leave it commented or remove it: everything works as without it.
+
+<!--
+- check: <the command that only reads and says what is missing, e.g. npm run data:check>
+- prepare: <the command that makes the data; its dry run, e.g. npm run data:seed -- --dry-run>
+- kept: <item> · <what it holds> — e.g. the shop "demo-shop" · 12 orders a week, rolling
+- config: <the file a missing item or figure goes into, e.g. data/seed.json>
+- rules: <what a test may expect from it, e.g. weekly totals computed from data/seed.json>
+-->
+
 ## Playwright projects
 
 Built by the kit's runner settings from §Apps and services — nothing to write here:

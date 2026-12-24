@@ -83,6 +83,22 @@ guarantees empty, or *Not now* `Blocked`. Count relative to what the test create
   back is registered with {{pack:undo-update}} right after the change, under that
   item's lock.
 
+## Stand data the test home prepares
+
+Only when the map has a `## Stand data` section — a test home that prepares its stand's data with its own scripts,
+a data check among them. Without the section nothing here applies.
+
+- **Its data is a source like `stand`**, named in the plan's `Data:` with the item the section lists (`Data: stand —
+  the kept shop "demo-shop": 12 orders a week, rolling`). Figures its config puts in a window are known in advance:
+  a test may expect them **computed from that config**, never a number seen once.
+- **A test never writes what the section's scripts make** (no database write, no reseeding from a test). Data a case
+  needs and the section lacks is **a line in the config the section names**, offered in the plan's one probe question
+  (the plan skill §5 "Searched before blocked", item 3): the script's dry run shown, applied only on the user's yes.
+  A test's own data (made and taken back in it) stays as everywhere: `API setup` / `UI setup`, the marker, undo.
+- **Its data check comes before a stand run is read**: the check red → the run's red tests are the stand's data, not
+  the product and not the tests (the verify skill §8.2, §10) — one message with the check's failed lines and the
+  fixes they name, nothing healed.
+
 ## A baseline period
 
 Figures the app computes from stand data — a report's totals, a dashboard's counts, a duration — are checked at
