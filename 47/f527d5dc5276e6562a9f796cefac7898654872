@@ -1,0 +1,71 @@
+.claude/skills/verify/SKILL.md
+  s_b2616647f8f4af::t_d208f141556ca8 234-235,347-349,410-412
+agents/skills/verify/SKILL.md
+  s_b2616647f8f4af::t_3d91f0f5bf6453 226-227,319-321,380-382
+bin/test/drift.test.mjs
+  s_b2616647f8f4af::t_8768c0bb614eae 50-51,79-80,119,148,193
+bin/test/fixtures/drift/summary.json
+  s_b2616647f8f4af::t_5eb9f72f3c0ab7 2,871-950
+bin/test/python/drift_units_test.py
+  s_b2616647f8f4af::t_9bb72f74991b58 18,24,108-109
+bin/test/stand-and-sign-in.test.mjs
+  s_b2616647f8f4af::t_38b960e27caad0 123-146
+docs/failure-reporting.md
+  s_b2616647f8f4af::t_648a4e090c1a0b 112-117
+package.json
+  s_b2616647f8f4af::t_8e4bca2280e5c4 69
+packs/python/scripts/pack/python/run.mjs
+  s_b2616647f8f4af::t_499ff6284c2499 48,57,77
+packs/python/src/fixtures/base.py
+  s_b2616647f8f4af::t_dca497a7c7dcfb 10-11,34-65
+packs/python/src/fixtures/pages.py
+  s_b2616647f8f4af::t_dc7f9114a2ecc3 16,38,46,48-49,57-59,127-128,152-153
+packs/python/src/reporting/plugin.py
+  s_b2616647f8f4af::t_54acd0e9a68682 13,39,92,268-270,291-324,784,823,827-828,892
+packs/python/src/reporting/run_summary.py
+  s_b2616647f8f4af::t_74ef0b4dc1ece8 301-317,638,671
+packs/python/src/setup/request_capture.py
+  s_b2616647f8f4af::t_a5e3a67634840e 25-39
+playwright.config.ts
+  s_b2616647f8f4af::t_b3c33ddc8e9bec 133-134
+scripts/agent/help.mjs
+  s_b2616647f8f4af::t_582ee5fa11b00e 23,32
+scripts/agent/trace-read.mjs
+  s_b2616647f8f4af::t_e25176a4026136 9,13-16,54,78-101,103,146-161,181,189
+scripts/pack/contracts.md
+  s_b2616647f8f4af::t_627ab9ee844ab6 71-72,170
+scripts/pack/ts/run.mjs
+  s_b2616647f8f4af::t_64531a08f80450 21,32
+scripts/run-tests.mjs
+  s_b2616647f8f4af::t_a2af25affaf510 17-19,56,140-159,334,355,357-360
+src/fixtures/pages.fixture.ts
+  s_b2616647f8f4af::t_3bf6c3cd41cc67 12,162-164,169-170,210
+src/reporting/readable-allure.reporter.ts
+  s_b2616647f8f4af::t_a63e05ffd5fa41 159
+src/reporting/run-summary.ts
+  s_b2616647f8f4af::t_19781db340a243 114-120,132-133,350,390-414,679,723-724
+src/setup/request-capture.ts
+  s_b2616647f8f4af::t_4f299c0fe50cc5 27-35
+bin/test/answer-times.test.mjs
+  s_b2616647f8f4af::t_6037fa166ceeba 1-78
+bin/test/python/run_order_units_test.py
+  s_b2616647f8f4af::t_3763f3d63db4d9 1-77
+scripts/report/answer-times.mjs
+  s_b2616647f8f4af::t_49e54c2c6cd3ef 1-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47f527d5dc5276e6562a9f796cefac7898654872",
+  "prompts": {},
+  "sessions": {
+    "s_b2616647f8f4af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "99919ccc-8dfb-415b-8ba3-dfcaa8707c54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
