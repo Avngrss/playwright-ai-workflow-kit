@@ -1,0 +1,21 @@
+bin/test/python-home.mjs
+  s_3031ac2cbfea5d::t_12e29af564f1a9 5-6,32,41-67
+bin/test/python-home-run.test.mjs
+  s_3031ac2cbfea5d::t_a9eb101a03d35b 1-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df351e77be91f1e9ea239d8ff13b2094093f0182",
+  "prompts": {},
+  "sessions": {
+    "s_3031ac2cbfea5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c3e863aa-0d6f-4ea8-bf2d-dc9eae8aee38",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
