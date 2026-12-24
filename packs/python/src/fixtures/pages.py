@@ -13,6 +13,7 @@ src/fixtures/<app>/test.py.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import urlsplit
@@ -34,7 +35,7 @@ from src.setup.auth.auth_config import Account, auth_config, who
 from src.setup.auth.browser_session import browser_session, sign_in_here
 from src.setup.auth.form_login import login_form_shown
 from src.setup.platforms import missing_url
-from src.setup.request_capture import SLOW_ANSWER_MS
+from src.setup.request_capture import SLOW_ANSWER_MS, folded_path
 
 SESSION_ENDED = (
     "The shared session ended during the run — this test was sent to the sign-in page. A test that signs out, changes "
@@ -42,9 +43,10 @@ SESSION_ENDED = (
 )
 
 
-def _slow_answers_of(page: Page, found: list[str]) -> None:
+def _slow_answers_of(page: Page, found: list[str], times: dict[str, list[int]]) -> None:
     """The server's answers later than SLOW_ANSWER_MS: listed under the run summary ("Slow answers"), so a test that
-    waited them out (request_capture's answer limit) does not hide a slow stand."""
+    waited them out (request_capture's answer limit) does not hide a slow stand. Every answer's time too, by request with
+    its ids folded: the run summary's answerTimes, kept per machine by core (scripts/report/answer-times.mjs)."""
 
     def finished(request: Any) -> None:
         if request.resource_type not in ("xhr", "fetch"):
@@ -52,6 +54,9 @@ def _slow_answers_of(page: Page, found: list[str]) -> None:
         took = (request.timing or {}).get("responseEnd", -1)
         if took > SLOW_ANSWER_MS:
             found.append(f"{request.method} {urlsplit(request.url).path} — {took / 1000:.1f} s")
+        where = f"{request.method} {folded_path(urlsplit(request.url).path)}"
+        if took >= 0 and len(times.setdefault(where, [])) < 50:
+            times[where].append(int(took))
 
     page.on("requestfinished", finished)
 
@@ -119,7 +124,8 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     background: list[str] = []
     _background_of(page, background)
     slow_answers: list[str] = []
-    _slow_answers_of(page, slow_answers)
+    answer_times: dict[str, list[int]] = {}
+    _slow_answers_of(page, slow_answers, answer_times)
     # A link with target="_blank" opens a tab of its own: it gets the app's overlay handling too, and when the test
     # fails while looking at the first tab, the failure names the new one (else it reads only as a timeout).
     tabs: list[Page] = []
@@ -143,6 +149,8 @@ def page(page: Page, browser_context_args: dict[str, Any], platform: str, sessio
     if found:
         attach("Background errors", found)
         note(request.node, "background-errors", found)
+    if answer_times:
+        note(request.node, "answer-times", json.dumps(answer_times))
     if slow_answers:
         slow = "\n".join(slow_answers[:20])
         attach("Slow answers", slow)

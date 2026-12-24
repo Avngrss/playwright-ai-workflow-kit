@@ -7,7 +7,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { MOVED, ownerOf } from "./ownership.mjs";
+import { LOCK, MOVED, ownerOf } from "./ownership.mjs";
 
 // A moved file a home that changed it still reads: agents:sync reads a core text in agents/ before the pack's of the
 // same path, so a kept agents/rules/ui.md stands in for scripts/pack/ts/agents/rules/ui.md.
@@ -49,6 +49,9 @@ export function planUpdate({ old, next, project }) {
     else if (sameContent(was, now)) plan.push({ file, action: "kept", why: "yours is changed; the kit did not change it" });
     else plan.push({ file, action: "conflict", why: "both changed it" });
   }
+  // The lock is never put beside the home's (<file>.kit-new): npm install writes it again from the merged package.json.
+  const lock = plan.findIndex((step) => step.file === LOCK && step.action === "conflict");
+  if (lock !== -1) plan[lock] = { file: LOCK, action: "kept", why: "yours differs from the kit's — npm install writes it again from package.json" };
   // A file the kit moved (ownership.mjs MOVED): gone from the home when it is as the kit had it; a changed one is the
   // test home's and stays — the step says where its code lives now and that the kit no longer reads it there.
   for (const [file, to] of Object.entries(MOVED)) {

@@ -10,6 +10,7 @@ locks and the test's deadline, and the run summary every run writes (scripts/pac
     pytest --aqa-retries=0                            every test's retries (else: smoke 0, e2e 1, the rest 2 in CI, 1 here)
     pytest --aqa-dead-apps=shop                       the apps whose stand smoke failed: their tests are not run
     pytest --aqa-last-failed                          the last run's failures (pytest's cache) that are tests here now; none: nothing
+    pytest --aqa-shuffle=<seed>                       the files in a random order, and the tests in each (a serial describe kept whole)
     pytest --update-snapshots[=changed|all|missing|none]  what a screenshot checkpoint writes (src/reporting/visual.py)
 
 Give them with `=`: pytest reads a separate argument starting with @ as a file of arguments. `npm run test*` passes
@@ -35,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import re
 import subprocess
 from datetime import datetime, timezone
@@ -87,6 +89,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--aqa-dead-apps", default="", help="apps whose stand smoke failed (comma-separated): their tests are not run")
     group.addoption("--aqa-last-failed", action="store_true", default=False, help="run only the last run's failures that are tests here now (none: nothing)")
     group.addoption("--aqa-retries", type=int, default=None, help="every test's retries (default: per project)")
+    group.addoption("--aqa-shuffle", default=None, help="run the files in a random order, and the tests in each, from this seed (the same seed, the same order)")
     group.addoption(
         "--update-snapshots",
         nargs="?",
@@ -262,6 +265,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if len(kept) != len(items):
         config.hook.pytest_deselected(items=[item for item in items if item not in kept])
         items[:] = kept
+    seed = config.getoption("aqa_shuffle")
+    if seed:
+        items[:] = shuffled(items, str(seed))
 
     dead = {app for app in str(config.getoption("aqa_dead_apps") or "").split(",") if app}
     retries = config.getoption("aqa_retries")
@@ -280,6 +286,40 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             else:
                 item.add_marker(pytest.mark.flaky(reruns=projects.retries_of(project), only_rerun=projects.STAND_ERRORS), append=False)
     _group_by_locks(items)
+
+
+def shuffled(items: list[pytest.Item], seed: str) -> list[pytest.Item]:
+    """--aqa-shuffle: the files in a random order and the tests of each file too, as Playwright's --shuffle does — a
+    serial describe's tests stay together and in their order. The same seed gives the same order (every xdist worker
+    collects the same list)."""
+    order = random.Random(seed)
+    files: dict[str, list[pytest.Item]] = {}
+    for item in items:
+        files.setdefault(str(item.path), []).append(item)
+    names = list(files)
+    order.shuffle(names)
+    out: list[pytest.Item] = []
+    for name in names:
+        blocks: dict[str, list[pytest.Item]] = {}
+        for item in files[name]:
+            blocks.setdefault(f"serial:{_serial_class(item)}" if _serial_class(item) else item.nodeid, []).append(item)
+        keys = list(blocks)
+        order.shuffle(keys)
+        out.extend(item for key in keys for item in blocks[key])
+    return out
+
+
+def _answer_times(notes: list[Any]) -> dict[str, list[int]]:
+    """The page fixture's "answer-times" notes as one map: a request (its ids folded) → its answers' times in ms."""
+    times: dict[str, list[int]] = {}
+    for each in notes:
+        try:
+            found = json.loads(str(each))
+        except ValueError:
+            continue
+        for where, values in (found.items() if isinstance(found, dict) else []):
+            times.setdefault(str(where), []).extend(int(value) for value in values if isinstance(value, (int, float)))
+    return times
 
 
 def last_failures(config: pytest.Config) -> set[str]:
@@ -741,6 +781,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
             facts["final"] = _failure(item, pending["raw"], pending["frame"], pending["own"], pending["steps"], pending["passed"], pending["trace"])
         facts["leftover"] = bool(notes_of(item).get("cleanup-failed"))
         facts["slowAnswers"] = [line for each in notes_of(item).get("slow-answers", []) for line in str(each).splitlines()]
+        facts["answerTimes"] = _answer_times(notes_of(item).get("answer-times", []))
         if RAW_FAILURE in item.stash:
             del item.stash[RAW_FAILURE]
     report.user_properties.append(("aqa", facts))
@@ -779,10 +820,12 @@ class RunSummary:
         facts = _facts_of(report)
         if facts is None:
             return
-        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False, "slowAnswers": []})
+        test = self.tests.setdefault(report.nodeid, {"phases": {}, "earlier": None, "leftover": False, "slowAnswers": [], "answerTimes": {}})
         # An undo that failed on any try leaves its data behind, though a retry's phases replace the try's.
         test["leftover"] = test["leftover"] or bool(facts.get("leftover"))
         test.setdefault("slowAnswers", []).extend(facts.get("slowAnswers") or [])
+        for where, times in (facts.get("answerTimes") or {}).items():
+            test.setdefault("answerTimes", {}).setdefault(where, []).extend(times)
         if report.failed:
             self.failed_reports.setdefault(report.nodeid, []).append(report)
         if report.outcome == "rerun":
@@ -846,7 +889,7 @@ class RunSummary:
             ran = bool(known) or not (skipped and not failed and (skipped.get("notRun") or not skipped.get("skip")))
             last = phases.get("teardown") or phases.get("call") or base
             leftover = test["leftover"]
-            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover, "slowAnswers": list(dict.fromkeys(test.get("slowAnswers") or []))}
+            entry = {"id": nodeid, "title": base["title"], "file": base["abs"], "line": base["line"], "project": project, "plan": base.get("plan"), "outcome": outcome, "leftover": leftover, "slowAnswers": list(dict.fromkeys(test.get("slowAnswers") or [])), "answerTimes": test.get("answerTimes") or {}}
             if skipped and not failed and not known and skipped.get("skip"):
                 # Why it was skipped — the summary names the accounts this machine has no credentials for.
                 entry["skip"] = skipped["skip"]

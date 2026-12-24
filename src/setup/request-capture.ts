@@ -24,6 +24,15 @@ export function captureRequests(page: Page, method: string, pathPattern: RegExp)
 export const ANSWER_TIMEOUT_MS = 20_000;
 export const SLOW_ANSWER_MS = 5_000;
 
+/**
+ * A request's place with its ids folded, so one endpoint is one row run after run (`GET /api/orders/{id}`): a segment of
+ * digits, a UUID, 12+ hex characters with a digit, or 20+ letters and digits with a digit. The query is left out.
+ */
+export function foldedPath(pathname: string): string {
+  const id = (part: string) => /^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(part) || (/^[0-9a-f]{12,}$/i.test(part) && /\d/.test(part)) || (/^[A-Za-z0-9_-]{20,}$/.test(part) && /\d/.test(part));
+  return pathname.split("/").map((part) => (id(part) ? "{id}" : part)).join("/");
+}
+
 /** A wait that ran out names the request it waited for, not only the milliseconds. */
 const named = (what: string) => (error: unknown): never => {
   if (error instanceof Error && error.name === "TimeoutError") throw new Error(`No answer within ${ANSWER_TIMEOUT_MS / 1000} s to ${what} — the stand did not answer, or the action sent no such request`, { cause: error });

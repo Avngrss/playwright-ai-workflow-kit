@@ -2,7 +2,8 @@
  * The kit's Python tests' shared pieces (not a test file): a venv with pytest and the pack's packages under the OS
  * temp folder (made once, reused), and a small Python test home in a folder of its own — the pack's src/ and plugin,
  * core's causes.json, a root conftest with the plugin alone and pytest's settings without the browser's options
- * (pytest-playwright and allure-pytest are not in this venv; the support code's own packages are).
+ * (pytest-playwright and allure-pytest are not in this venv; the support code's own packages are). Beside it, a venv as a
+ * test home's .venv has it — every package of the pack's pyproject.toml — for the type check and a run with a browser.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -17,7 +18,6 @@ export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 for (const name of ["CI_JOB_URL", "GITHUB_RUN_ID"]) delete process.env[name];
 export const PACK = path.join(KIT, "packs", "python");
 const VENV = path.join(os.tmpdir(), "playwright-ai-kit-python-pack-venv");
-const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
 // The plugin's and the support code's own (pytest-repeat: --repeat-each): Playwright (no browser needed but for the local sign-in app), pydantic,
 // Pillow + pixelmatch (the visual checkpoint), Babel + tzdata (dates and numbers as shown), datamodel-code-generator (api:types).
 // Python Playwright pinned to the Node one's exact version: a patch release may move the browser build (1.66.1 →
@@ -27,9 +27,9 @@ const venvPython = path.join(VENV, process.platform === "win32" ? "Scripts" : "b
 const NODE_PLAYWRIGHT = JSON.parse(fs.readFileSync(path.join(KIT, "node_modules", "@playwright", "test", "package.json"), "utf8")).version.replace(/-.*$/, "");
 const PACKAGES = ["pytest", "pytest-rerunfailures", "pytest-repeat>=0.9.3", `playwright==${NODE_PLAYWRIGHT}`, "pydantic>=2.9", "Pillow>=10.4", "pixelmatch>=0.3", "babel>=2.14", "tzdata>=2024.1", "datamodel-code-generator>=0.107,<0.108"];
 
-const LOCK = `${VENV}.lock`;
 const LOCK_STALE_MS = 15 * 60_000;
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const pythonIn = (venv) => path.join(venv, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
 
 /**
  * The venv's python, or why it cannot be made; `python` = [command, ...args] of a Python on this machine. node --test
@@ -38,7 +38,33 @@ const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
  */
 export function pytestVenv(python) {
   // A venv made for another Node Playwright (the kit upgraded) is made again: its Python Playwright wants another browser build.
-  const check = `import pytest, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator; from importlib.metadata import version; assert version("playwright") == "${NODE_PLAYWRIGHT}"`;
+  return sharedVenv(python, VENV, PACKAGES, "pytest, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator");
+}
+
+/** The pack's packages as a test home installs them (pyproject.toml's dev list), Playwright pinned as above. */
+function homePackages() {
+  const pyproject = fs.readFileSync(path.join(PACK, "pyproject.toml"), "utf8").replace(/\r\n/g, "\n");
+  const dev = /^dev = \[\n([\s\S]*?)^\]/m.exec(pyproject)?.[1] ?? "";
+  return [...dev.matchAll(/^\s*"([^"]+)",/gm)].map(([, spec]) => (/^playwright[<>=!~ ]/.test(spec) ? `playwright==${NODE_PLAYWRIGHT}` : spec));
+}
+
+/**
+ * A venv holding every package a test home's .venv holds (pytest-playwright, allure-pytest, pytest-xdist … beside the
+ * support code's): the type check reads the pack with them, and a run of the pack's own fixtures needs them.
+ */
+export function homeVenv(python) {
+  return sharedVenv(
+    python,
+    path.join(os.tmpdir(), "playwright-ai-kit-python-home-venv"),
+    homePackages(),
+    "pytest, pytest_playwright, allure, allure_pytest, xdist, pytest_rerunfailures, pytest_repeat, playwright, pydantic, PIL, pixelmatch, babel, tzdata, datamodel_code_generator",
+  );
+}
+
+function sharedVenv(python, VENV, PACKAGES, imports) {
+  const venvPython = pythonIn(VENV);
+  const LOCK = `${VENV}.lock`;
+  const check = `import ${imports}; from importlib.metadata import version; assert version("playwright") == "${NODE_PLAYWRIGHT}"`;
   const ready = () => fs.existsSync(venvPython) && spawnSync(venvPython, ["-c", check], { stdio: "ignore" }).status === 0;
   if (ready()) return { python: venvPython };
   for (;;) {

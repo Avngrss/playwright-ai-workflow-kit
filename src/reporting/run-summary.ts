@@ -111,6 +111,13 @@ export interface SlowAnswer {
   longest: number;
 }
 
+/** A request's answers in the run (xhr and fetch of a page, its ids folded): how many, their median in ms. */
+export interface AnswerTime {
+  where: string;
+  answers: number;
+  median: number;
+}
+
 /** The run as data — reports/run-summary.json. */
 export interface SummaryData {
   startedAt: string;
@@ -122,6 +129,8 @@ export interface SummaryData {
   slow: SummaryTest[];
   /** The server's answers later than SLOW_ANSWER_MS (the page fixture's "slow-answers"), by request: how often, the longest in seconds. */
   slowAnswers?: SlowAnswer[];
+  /** Every answer's time by request (the page fixture's "answer-times"), sorted by request: core keeps their history. */
+  answerTimes?: AnswerTime[];
   /** Accounts this machine has no credentials for: "<who> needs <names> in .env … — <n> tests not run", one line each. */
   accounts?: string[];
   /** The plans of the tests the product changed under — a refresh each: /plan <plan> — <what changed>. */
@@ -338,7 +347,7 @@ const testOf = ({ test, outcome, explained, checkByHand, step, ticket, plan, loc
 });
 
 /** The counts, the product's hints, the plans to refresh, the locators several tests missed and the next line. */
-function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product" | "slowAnswers" | "accounts">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
+function completed(data: Pick<SummaryData, "startedAt" | "tests" | "slow" | "leftovers" | "product" | "slowAnswers" | "answerTimes" | "accounts">, total: number, skipped: number, home: string, now = new Date()): SummaryData {
   const tests = data.tests.map((test) => ({ ...test, productChange: undefined, mergedNearby: undefined, productQuiet: undefined, ...holdToProduct(test, data.product, home) }));
   const looksFixed = tests.filter(isLooksFixed);
   const failed = tests.filter((test) => test.outcome !== "flaky" && !isLooksFixed(test));
@@ -376,6 +385,31 @@ export function slowAnswerRows(entries: RunEntry[]): SlowAnswer[] {
     }
   }
   return [...rows.values()].sort((a, b) => b.longest - a.longest);
+}
+
+/** Every answer's time of the run's tests, by request: how many and their median (ms, the lower middle's mean floored). */
+export function answerTimeRows(entries: RunEntry[]): AnswerTime[] {
+  const times = new Map<string, number[]>();
+  for (const { test } of entries) {
+    const notes = [...test.annotations, ...test.results.flatMap((result) => result.annotations ?? [])].filter(({ type }) => type === "answer-times");
+    for (const { description } of notes) {
+      let found: Record<string, number[]> = {};
+      try {
+        found = JSON.parse(description ?? "{}");
+      } catch {
+        continue;
+      }
+      for (const [where, each] of Object.entries(found)) times.set(where, [...(times.get(where) ?? []), ...each.filter((value) => typeof value === "number")]);
+    }
+  }
+  return [...times]
+    .filter(([, each]) => each.length)
+    .map(([where, each]) => {
+      const sorted = [...each].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return { where, answers: sorted.length, median: sorted.length % 2 ? sorted[middle] : Math.floor((sorted[middle - 1] + sorted[middle]) / 2) };
+    })
+    .sort((a, b) => (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
 }
 
 /** Rows of two passes as one: a request's times added up, its longest kept. */
@@ -642,6 +676,7 @@ export function runSummary(entries: RunEntry[], startedAt: Date, { home, runner,
       leftovers: entries.filter(({ leftover }) => leftover).map(({ test }) => test.title),
       product: product?.apps,
       slowAnswers: slowAnswerRows(entries),
+      answerTimes: answerTimeRows(entries),
       accounts: accountLines(entries),
     },
     entries.length,
@@ -685,6 +720,8 @@ export function afterSecondPass(first: SummaryData, again: RunEntry[], home: str
       leftovers: [...new Set([...first.leftovers, ...again.filter(({ leftover }) => leftover).map(({ test }) => test.title)])],
       product: product?.apps ?? first.product,
       slowAnswers: joinedRows([...(first.slowAnswers ?? []), ...slowAnswerRows(again)]),
+      // The first pass's: the second runs its tests alone, one at a time — not the run's usual load.
+      answerTimes: first.answerTimes,
       accounts: first.accounts,
     },
     first.counts.total,

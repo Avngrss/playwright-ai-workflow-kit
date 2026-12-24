@@ -1,6 +1,6 @@
 {
   "name": "playwright-ai-workflow-kit",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "A Playwright + TypeScript test home for Claude Code, Cursor and GitHub Copilot: plan, implement and verify API, UI and E2E tests with AI agents.",
   "repository": {
     "type": "git",
@@ -66,6 +66,7 @@
     "kit:test": "node --test bin/test/*.test.mjs",
     "test:flaky": "node scripts/run-tests.mjs flaky",
     "test:failed": "node scripts/run-tests.mjs failed",
+    "test:shuffle": "node scripts/run-tests.mjs shuffle",
     "browsers:install": "node scripts/pack/cli.mjs browsers",
     "typecheck": "node scripts/pack/cli.mjs typecheck",
     "qa:gate": "node scripts/gate/check.mjs && npm run typecheck",

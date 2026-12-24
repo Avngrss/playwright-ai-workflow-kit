@@ -45,7 +45,7 @@ const MINIMUM = [3, 11];
  * failures (`--aqa-last-failed`: the ids pytest's cache holds that are tests now — never everything, as `--lf` runs
  * when none of them is collected).
  */
-export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = [], feature, lastFailed } = {}) {
+export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = [], feature, lastFailed, shuffle } = {}) {
   const projectsOf = (kinds) => (apps?.length ? apps.flatMap((app) => kinds.map((kind) => `--aqa-project=${kind}:${app}`)) : kinds.map((kind) => `--aqa-project=${kind}*`));
   return [
     ...projectsOf(layers),
@@ -54,6 +54,7 @@ export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = 
     ...(tags.length ? [`--aqa-tags=${tags.join("|")}`] : []),
     ...(exclude.length ? [`--aqa-exclude=${exclude.join("|")}`] : []),
     ...(lastFailed ? ["--aqa-last-failed"] : []),
+    ...(shuffle ? [`--aqa-shuffle=${shuffle}`] : []),
   ];
 }
 
@@ -73,7 +74,7 @@ const VALUE_OPTIONS = new Set([
   "--browser", "--browser-channel", "--base-url", "--device", "--slowmo", "--tracing", "--video", "--screenshot", "--output", "--alluredir", "--count", "--repeat-scope",
   "-n", "--numprocesses", "--dist", "--maxprocesses", "--reruns", "--reruns-delay", "--only-rerun",
   // the kit's plugin
-  "--aqa-tags", "--aqa-exclude", "--aqa-project", "--aqa-at", "--aqa-feature", "--aqa-dead-apps", "--aqa-retries",
+  "--aqa-tags", "--aqa-exclude", "--aqa-project", "--aqa-at", "--aqa-feature", "--aqa-dead-apps", "--aqa-retries", "--aqa-shuffle",
 ]);
 /** The options that choose tests: the smoke's session never takes them (nor a path). */
 const SELECTION = new Set(["-k", "-m", "--deselect", "--ignore", "--ignore-glob", "--lf", "--last-failed", "--aqa-tags", "--aqa-exclude", "--aqa-project", "--aqa-at", "--aqa-feature", "--aqa-last-failed"]);

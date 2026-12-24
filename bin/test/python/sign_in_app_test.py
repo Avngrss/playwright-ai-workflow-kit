@@ -112,7 +112,10 @@ def test_the_account_signs_in_once_and_its_saved_session_is_reused_while_the_app
             launch.close()
 
 
-def test_a_refused_password_is_typed_once_and_never_again(app, home_map):
+def test_a_refused_password_is_typed_once_and_never_again(app, home_map, monkeypatch):
+    # A refused password waits out the whole signed-in wait (20 s) before it reads the page: 3 s here, so the test
+    # stays well inside its 30 s limit on a busy machine — the refusal's words are what it checks, not the wait.
+    monkeypatch.setattr("src.setup.auth.form_login.SIGNED_IN_TIMEOUT_S", 3)
     home_map(AUTH, SHOP_URL=app, SHOP_LOGIN="user@shop.test", SHOP_PASSWORD="wrong-pass")
     account = Account("shop", "user")
     with playwright() as pw:

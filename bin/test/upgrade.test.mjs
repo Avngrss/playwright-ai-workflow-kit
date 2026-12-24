@@ -229,3 +229,34 @@ test("--update of a Python home: its pack's files as a Python home has them, you
   assert.equal(pkg.devDependencies["@playwright/test"], undefined, "no TypeScript package brought back");
   assert.match(read(project, ".github/workflows/playwright.yml"), /Playwright Python CI[\s\S]*# version B/, "the Python CI the installer wrote, replaced");
 });
+
+test("--update of a 2.2.0 Python home: its own lock (npm install wrote it) is never offered the kit's TypeScript lock", (t) => {
+  // A shallow clone holds no 2.2.0 — said plainly instead of failing on git (CI checks out the whole history: kit.yml).
+  if (spawnSync("git", ["cat-file", "-e", "v2.2.0^{commit}"], { cwd: KIT }).status !== 0) {
+    t.skip("needs the kit's history: the tag v2.2.0 is not in this clone (git fetch --tags)");
+    return;
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-upgrade-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // The 2.2.0 installer, as npx ran it: the kit at its tag.
+  const kit = path.join(dir, "kit");
+  git(dir, "clone", "--quiet", "--local", KIT, kit);
+  git(kit, "checkout", "--quiet", "v2.2.0");
+  const project = path.join(dir, "project");
+  fs.mkdirSync(project);
+  git(project, "init", "--quiet");
+  const installed = run(project, process.execPath, [path.join(kit, "bin", "install.mjs"), "qa", "--agent", "claude", "--ci", "none", "--language", "python", "--yes", "--no-install"]);
+  assert.equal(installed.status, 0, installed.stderr || installed.stdout);
+  const home = path.join(project, "qa");
+  // npm install in the home writes its lock from its package.json: no TypeScript packages in it.
+  const pkg = JSON.parse(read(home, "package.json"));
+  const lock = `${JSON.stringify({ name: pkg.name, lockfileVersion: 3, requires: true, packages: { "": { name: pkg.name, devDependencies: pkg.devDependencies } } }, null, 2)}\n`;
+  fs.writeFileSync(path.join(home, "package-lock.json"), lock);
+
+  const updated = update(KIT, home, "--yes");
+  assert.equal(updated.status, 0, updated.stderr || updated.stdout);
+  assert.equal(read(home, "package-lock.json.kit-new"), undefined, "no TypeScript lock beside the home's");
+  assert.equal(read(home, "package-lock.json"), lock, "the home's lock stays for npm install to write again");
+  assert.doesNotMatch(updated.stdout, /package-lock\.json/);
+  assert.equal(read(home, "playwright.config.ts"), undefined, "it stays a Python home");
+});
