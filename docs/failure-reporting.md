@@ -109,7 +109,12 @@ trace. A failed test also gets Playwright's own artifacts:
 Open a trace with `npx playwright show-trace <trace.zip>` (Python: `.venv`'s python `-m playwright show-trace <trace.zip>`). The call log stays in the trace and in the
 Playwright HTML report (`playwright-report/`). `npm run trace:read -- test-results/<test folder>` prints a red
 test's trace as text — its steps, the page's requests and console errors on one clock, up to where it failed; the
-agent reads it before any heal (`--all` for the whole trace).
+agent reads it before any heal (`--all` for the whole trace). Both packs record each step's aria snapshot, so it also
+says what each step changed on the page (`◦ page: + button "Pay" · − text "12.00"`; `--aria` the whole tree).
+
+Under the summary: 🐌 a request slower than its usual on this machine (over 2× the median of its last runs, at least 3,
+kept in `state/answer-times.json`), and 🔀 the seed of a shuffled run (`npm run test:shuffle [-- <seed>]` — not the
+default; the same seed gives the same order, to find tests that lean on each other's data).
 
 ## 4. Colours, retries, known bugs
 

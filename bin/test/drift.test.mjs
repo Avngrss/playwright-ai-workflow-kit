@@ -47,8 +47,8 @@ async function tsReading() {
   const load = (name) => import(pathToFileURL(path.join(dir, `${name}.mts`)).href);
   // The known-bugs reader resolves its file from __dirname, which an ES module lacks: any folder does, the text is given.
   fs.writeFileSync(path.join(dir, "known-bugs.mts"), fs.readFileSync(path.join(KIT, "src", "setup", "known-bugs.ts"), "utf8").replace(/\b__dirname\b/g, JSON.stringify(dir)));
-  const [cause, error, changed, run, bugs] = await Promise.all(["failure-cause", "readable-error", "what-changed", "run-summary", "known-bugs"].map(load));
-  return { dir, explainFailure: cause.explainFailure, readableMessage: error.readableMessage, needlesOf: changed.needlesOf, runSummary: run.runSummary, afterSecondPass: run.afterSecondPass, knownBugsIn: bugs.knownBugsIn, waitingFor: bugs.waitingFor };
+  const [cause, error, changed, run, bugs, capture] = await Promise.all(["failure-cause", "readable-error", "what-changed", "run-summary", "known-bugs", "request-capture"].map(load));
+  return { dir, foldedPath: capture.foldedPath, explainFailure: cause.explainFailure, readableMessage: error.readableMessage, needlesOf: changed.needlesOf, runSummary: run.runSummary, afterSecondPass: run.afterSecondPass, knownBugsIn: bugs.knownBugsIn, waitingFor: bugs.waitingFor };
 }
 
 const spelled = (text, locators, language) => Object.entries(locators ?? {}).reduce((out, [placeholder, each]) => out.replaceAll(placeholder, each[language]), text);
@@ -76,7 +76,8 @@ const tsEntry = (home) => (each) => ({
     parent: { project: () => (each.project ? { name: each.project } : undefined) },
     // The page fixture's note of the server's answers over 5 s (pages.fixture.ts; the Python entry's slowAnswers).
     // A skip's reason (the auth fixture's, for an account with no credentials here; the Python entry's skip).
-    annotations: [...(each.slowAnswers ? [{ type: "slow-answers", description: each.slowAnswers.join("\n") }] : []), ...(each.skip ? [{ type: "skip", description: each.skip }] : [])],
+    // Every answer's time by request (the page fixture's "answer-times"; the Python entry's answerTimes).
+    annotations: [...(each.slowAnswers ? [{ type: "slow-answers", description: each.slowAnswers.join("\n") }] : []), ...(each.answerTimes ? [{ type: "answer-times", description: JSON.stringify(each.answerTimes) }] : []), ...(each.skip ? [{ type: "skip", description: each.skip }] : [])],
     results: [],
   },
   outcome: each.outcome,
@@ -115,7 +116,7 @@ function tsSummary(each, home) {
   return ts.afterSecondPass({ ...first.data, secondPass: rerun }, again.map(entry), home, each.product, new Date(summary.finishedAt));
 }
 
-const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "accounts", "where", "times", "longest", ...summaryKeys]));
+const comparable = (data) => JSON.parse(JSON.stringify(data, ["startedAt", "finishedAt", "counts", "tests", "slow", "stalePlans", "leftovers", "sameLocator", "next", "nextPath", "slowAnswers", "answerTimes", "answers", "median", "accounts", "where", "times", "longest", ...summaryKeys]));
 const summaryKeys = ["total", "passed", "needLook", "knownBugs", "looksFixed", "unstable", "skipped", "slow", "id", "title", "file", "line", "project", "plan", "app", "dialog", "outcome", "verdict", "cause", "step", "ticket", "checkByHand", "note", "locator", "secondPass", "productChange", "tickets", "how", "mergedNearby", "productQuiet", "changed", "since", "sources", "test", "product", "commit", "local", "files", "subject", "date", "repo", "needle", "searched", "tests"];
 
 test("the shared cases reach every cause and every verdict of core's list (scripts/report/causes.json)", () => {
@@ -144,6 +145,7 @@ test("the TypeScript pack reads specs/known-bugs.md as each case says", () => {
 });
 
 test("the TypeScript run summary holds each case's words", () => {
+  for (const { path: place, folded } of summary.folded) assert.equal(ts.foldedPath(place), folded, `${place}: its ids folded`);
   const home = summaryHome();
   try {
     for (const each of summary.cases) {
@@ -188,6 +190,7 @@ test("the Python reading gives the same — its check by hand, note, needles and
     }
     for (const each of [...needles, ...readable]) assert.deepEqual(written.needles[each.name], tsNeedles(each.ts), `${each.name}: needles`);
     for (const each of knownBugCases) assert.deepEqual(written.knownBugs?.[each.name], tsKnownBugs(each), `${each.name}: known bugs`);
+    for (const { path: place, folded } of summary.folded) assert.equal(written.folded?.[place], folded, `${place}: its ids folded in Python`);
     for (const each of summary.cases) {
       const { markdown, data } = tsSummary(each, home);
       const pySays = written.summaries[each.name];

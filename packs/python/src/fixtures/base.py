@@ -7,7 +7,8 @@ attribute its elements carry for tests (`test id:`), and the timeouts (an action
 auth layer gives it (`storage_state`, src/fixtures/auth.py).
 
 pytest-playwright's own `--browser` / `--device` / `--base-url` give way to the project's; its artifacts options
-(`--tracing`, `--screenshot`, `--video`, `--output`) stay. The session's Playwright is the one support code uses
+(`--tracing`, `--screenshot`, `--video`, `--output`) stay; its trace takes each step's aria snapshot too
+(record_aria_snapshots), as the TypeScript pack's does. The session's Playwright is the one support code uses
 (src/setup/runtime.py).
 """
 
@@ -30,6 +31,38 @@ from src.setup.platforms import platforms, url_of
 
 prefer_os_cache_over_sandbox()
 skip_ipv6_lookup_when_asked()
+
+
+def record_aria_snapshots() -> None:
+    """pytest-playwright starts each context's trace (`--tracing`) with DOM snapshots and has no option for more: its
+    start call gets `aria_snapshots=True` too, so trace:read says what each step changed on the page, as the TypeScript
+    pack's trace does (playwright.config.ts). Another pytest-playwright without that recorder: the trace stays as it is."""
+    try:
+        from pytest_playwright.pytest_playwright import ArtifactsRecorder
+    except ImportError:
+        return
+    original = getattr(ArtifactsRecorder, "on_did_create_browser_context", None)
+    if original is None or getattr(original, "aqa_aria", False):
+        return
+
+    def on_did_create_browser_context(self: Any, context: BrowserContext) -> None:
+        tracing = context.tracing
+        start = tracing.start
+
+        def with_aria(**options: Any) -> Any:
+            return start(**options, aria_snapshots=True)
+
+        setattr(tracing, "start", with_aria)
+        try:
+            original(self, context)
+        finally:
+            delattr(tracing, "start")
+
+    setattr(on_did_create_browser_context, "aqa_aria", True)
+    setattr(ArtifactsRecorder, "on_did_create_browser_context", on_did_create_browser_context)
+
+
+record_aria_snapshots()
 expect.set_options(timeout=projects.Timing().expect_ms)
 
 

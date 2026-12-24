@@ -15,12 +15,13 @@ import pytest
 from src.reporting.failure_cause import FailureFacts, explain_failure, verdict_of
 from src.reporting.readable_error import readable_message
 from src.reporting.run_summary import after_second_pass, from_home, rendered, rerun_causes, run_summary, second_pass_max
+from src.setup.request_capture import folded_path
 from src.reporting.what_changed import needles_of
 from src.setup.known_bugs import known_bugs_in, waiting_for
 
 FIXTURES = Path(os.environ["AQA_DRIFT_FIXTURES"]) if os.environ.get("AQA_DRIFT_FIXTURES") else None
 SNAKE = {"knownBug": "known_bug", "caseId": "case_id", "ownFrame": "own_frame", "sessionEnded": "session_ended"}
-written: dict[str, dict] = {"readable": {}, "causes": {}, "needles": {}, "summaries": {}, "knownBugs": {}}  # memo: what this run read, for the Node side to compare
+written: dict[str, dict] = {"readable": {}, "causes": {}, "needles": {}, "summaries": {}, "knownBugs": {}, "folded": {}}  # memo: what this run read, for the Node side to compare
 
 
 def _b64(text: str) -> str:
@@ -104,6 +105,8 @@ def test_a_run_sums_up_as_the_typescript_pack_sums_it_up():
     home = Path(os.environ["AQA_DRIFT_HOME"])
     every = json.loads((FIXTURES / "summary.json").read_text(encoding="utf-8"))
     now = datetime.fromisoformat(every["finishedAt"].replace("Z", "+00:00"))
+    for each in every["folded"]:
+        written["folded"][each["path"]] = folded_path(each["path"])
     for case in every["cases"]:
         tests = _tests_of(case)
         data = run_summary([_entry(home, t) for t in tests], every["startedAt"], home, bool(case.get("runner")), case.get("product"), now)

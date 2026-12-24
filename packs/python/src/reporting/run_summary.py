@@ -298,6 +298,23 @@ def slow_answer_rows(entries: list[Data]) -> list[Data]:
     return sorted(rows.values(), key=lambda row: -row["longest"])
 
 
+def answer_time_rows(entries: list[Data]) -> list[Data]:
+    """Every answer's time of the run's tests, by request: how many and their median (ms, the lower middle's mean floored)."""
+    times: dict[str, list[int]] = {}
+    for entry in entries:
+        for where, values in (entry.get("answerTimes") or {}).items():
+            times.setdefault(where, []).extend(int(value) for value in values)
+    rows = []
+    for where, values in times.items():
+        if not values:
+            continue
+        ordered = sorted(values)
+        middle = len(ordered) // 2
+        median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) // 2
+        rows.append({"where": where, "answers": len(ordered), "median": median})
+    return sorted(rows, key=lambda row: row["where"])
+
+
 def _number(text: str) -> float | int:
     value = float(text)
     return int(value) if value.is_integer() else value
@@ -618,7 +635,7 @@ def run_summary(entries: list[Data], started_at: str, home: Path, runner: bool, 
         word = _first_pass_word(test, home, runner)
         if word:
             test["secondPass"] = word
-    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps"), "slowAnswers": slow_answer_rows(entries), "accounts": _account_lines(entries)}
+    data = {"startedAt": started_at, "tests": tests, "slow": [], "leftovers": [e["title"] for e in entries if e.get("leftover")], "product": (product or {}).get("apps"), "slowAnswers": slow_answer_rows(entries), "answerTimes": answer_time_rows(entries), "accounts": _account_lines(entries)}
     return _completed(data, len(entries), len([e for e in entries if e["outcome"] == "skipped"]), home, now)
 
 
@@ -651,7 +668,7 @@ def after_second_pass(first: Data, again: list[Data], home: Path, product: Data 
     leftovers = list(dict.fromkeys([*first.get("leftovers", []), *(e["title"] for e in again if e.get("leftover"))]))
     looked = (product or {}).get("apps") or first.get("product")
     slow_answers = _joined_rows([*(first.get("slowAnswers") or []), *slow_answer_rows(again)])
-    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked, "slowAnswers": slow_answers, "accounts": first.get("accounts")}
+    data = {"startedAt": first["startedAt"], "tests": tests, "slow": [*first.get("slow", []), *slow], "leftovers": leftovers, "product": looked, "slowAnswers": slow_answers, "answerTimes": first.get("answerTimes"), "accounts": first.get("accounts")}
     counts = first.get("counts", {})
     return _completed(data, counts.get("total", 0), counts.get("skipped", 0), home, now)
 

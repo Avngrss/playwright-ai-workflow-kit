@@ -14,6 +14,9 @@
  *                                                     with a sign their reason changed (blockedMayLift)
  *   npm run test:visual | test:cross-browser | test:responsive   the UI tests tagged for them (Firefox and WebKit installed when missing)
  *   npm run test:failed                               only the last run's failures and the tests it left unrun (after their app's smoke)
+ *   npm run test:shuffle [-- <seed>]                  every layer of every app in a random order (files, and the tests in each), to
+ *                                                     find tests that lean on each other's data; the seed is printed and kept in the
+ *                                                     run summary (`shuffle`), the same seed gives the same order. Never the default
  *   npm run test:app -- my-app [smoke|api|ui|e2e]     one app: every layer, or one (several: my-app,other-app)
  *   npm run test:app -- my-app <spec> --with-browsers  and its @cross-browser / @responsive tests in Firefox, WebKit and a phone too
  *   npm run test:feature -- wishlist                  the feature folder's API and UI tests (tests/<api|ui>/<app>/<area>/<feature>/)
@@ -50,6 +53,7 @@ const RUNS = {
   "cross-browser": { selection: { layers: ["ui"], browsers: ["firefox", "webkit"], tags: ["@cross-browser"], exclude: ACTIVE_ONLY }, browser: true, otherBrowsers: true },
   responsive: { selection: { browsers: ["mobile"], tags: ["@responsive"], exclude: ACTIVE_ONLY }, browser: true },
   failed: { selection: { lastFailed: true }, browser: true },
+  shuffle: { selection: { layers: EVERY_LAYER, exclude: ACTIVE_ONLY }, browser: true },
 };
 const APP_LAYERS = ["smoke", "api", "ui", "e2e"];
 // An app's every project: its layers and its account checks (sign-in:<app>, after its stand smoke; nothing waits for them).
@@ -131,6 +135,26 @@ function withStandSecondPass(pack, status) {
   const passedAlone = [...(merged?.slow ?? []), ...(merged?.tests ?? []).filter(({ secondPass }) => secondPass === "passed on its second pass")];
   pack.dropFromLastFailed(passedAlone.map(({ id }) => id));
   return secondStatus === 0 && merged?.counts?.needLook === 0 ? 0 : status;
+}
+
+/** test:shuffle: every layer in a random order — the seed given first, else a new one (digits, so it is easy to repeat). */
+export function shuffleRun([first, ...rest] = []) {
+  const given = first !== undefined && !first.startsWith("-");
+  const seed = given ? first : String(Math.floor(Math.random() * 1_000_000));
+  return { ...RUNS.shuffle, selection: { ...RUNS.shuffle.selection, shuffle: seed }, extra: given ? rest : [first, ...rest].filter((each) => each !== undefined) };
+}
+
+/** The shuffled run's seed in its summary: `shuffle: { seed }` in run-summary.json, one line under run-summary.md. */
+export function keepShuffleSeed(root, seed, since) {
+  const file = path.join(root, "reports", "run-summary.json");
+  try {
+    if (fs.statSync(file).mtimeMs < since) return;
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), shuffle: { seed } }, null, 2));
+  } catch {
+    return;
+  }
+  const markdown = path.join(root, "reports", "run-summary.md");
+  if (fs.existsSync(markdown)) fs.appendFileSync(markdown, `\n🔀 Shuffled order, seed ${seed} — the same order again: npm run test:shuffle -- ${seed}\n`);
 }
 
 /** One app's tests (several apps': `alpha,beta`): every layer (its smoke first, the layers' dependency), one layer, or its smoke. */
@@ -307,7 +331,7 @@ async function main([what, ...rest]) {
     console.log(line);
     process.exit(ready ? 0 : 1);
   }
-  const run = what === "app" ? appRun(rest) : what === "feature" ? featureRun(rest) : RUNS[what] && { ...RUNS[what], extra: rest };
+  const run = what === "app" ? appRun(rest) : what === "feature" ? featureRun(rest) : what === "shuffle" ? shuffleRun(rest) : RUNS[what] && { ...RUNS[what], extra: rest };
   if (!run) {
     console.error(`node scripts/run-tests.mjs <${[...Object.keys(RUNS), "app", "feature"].join("|")}> [runner options] | --browsers [--check]`);
     process.exit(1);
@@ -328,7 +352,12 @@ async function main([what, ...rest]) {
     const looked = await lookAtProduct();
     if (looked) process.env.AQA_PRODUCT_SINCE = looked;
   }
+  if (run.selection.shuffle) console.log(`Shuffled order, seed ${run.selection.shuffle} — the same order again: npm run test:shuffle -- ${run.selection.shuffle}\n`);
   const status = withStandSecondPass(pack, pack.runTests({ selection: run.selection, extra: run.extra }));
+  if (run.selection.shuffle) keepShuffleSeed(ROOT, run.selection.shuffle, STARTED);
+  // Each request answer's median joins this machine's history; one slower than its usual is named under the summary.
+  const { keepAnswerTimes } = await import(here("report/answer-times.mjs"));
+  keepAnswerTimes(ROOT, { since: STARTED });
   await blockedOnFixedBugs();
   if (what === "regression") {
     await blockedMayLift(ROOT, pack);

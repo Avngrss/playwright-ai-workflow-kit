@@ -9,7 +9,7 @@ import { authConfig, who } from "../setup/auth/auth-config";
 import { signInHere } from "../setup/auth/auth";
 import { loginFormShown } from "../setup/auth/form-login";
 import { missingUrl } from "../setup/platforms";
-import { answersOf, SLOW_ANSWER_MS, type AwaitedRequest } from "../setup/request-capture";
+import { answersOf, foldedPath, SLOW_ANSWER_MS, type AwaitedRequest } from "../setup/request-capture";
 
 /** The words a failed check of an action's answer opens with — the report reads its cause from them. */
 export const ANSWER_CHECK = "The server's answer to the action —";
@@ -159,10 +159,15 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
     // The server's answers later than SLOW_ANSWER_MS: listed under the run summary ("Slow answers"), so a test that
     // waited them out (request-capture's answer limit) does not hide a slow stand.
     const slowAnswers: string[] = [];
+    // Every answer's time too, by request with its ids folded: the run summary's answerTimes, kept per machine by core
+    // (scripts/report/answer-times.mjs) to say which request is slower than its usual.
+    const answerTimes: Record<string, number[]> = {};
     page.on("requestfinished", (request) => {
       if (!["xhr", "fetch"].includes(request.resourceType())) return;
       const took = request.timing().responseEnd;
       if (took > SLOW_ANSWER_MS) slowAnswers.push(`${request.method()} ${new URL(request.url()).pathname} — ${(took / 1000).toFixed(1)} s`);
+      const where = `${request.method()} ${foldedPath(new URL(request.url()).pathname)}`;
+      if (took >= 0 && (answerTimes[where] ??= []).length < 50) answerTimes[where].push(Math.floor(took));
     });
     page.on("pageerror", (error) => background.push(`Page error: ${error.message.split("\n")[0]}`));
     page.on("console", (message) => {
@@ -202,6 +207,7 @@ export const test = base.extend<{ signIn: (role?: string) => Promise<void>; answ
       await testInfo.attach("Background errors", { body: found, contentType: "text/plain" });
       testInfo.annotations.push({ type: "background-errors", description: found });
     }
+    if (Object.keys(answerTimes).length) testInfo.annotations.push({ type: "answer-times", description: JSON.stringify(answerTimes) });
     if (slowAnswers.length) {
       const slow = slowAnswers.slice(0, 20).join("\n");
       await testInfo.attach("Slow answers", { body: slow, contentType: "text/plain" });
