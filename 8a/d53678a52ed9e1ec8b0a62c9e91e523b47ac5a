@@ -1,0 +1,55 @@
+.claude/rules/data-and-fixtures.md
+  s_b2616647f8f4af::t_0094e4e675e1d9 235-250
+.claude/rules/plans.md
+  s_b2616647f8f4af::t_ec30663b23d460 35-36
+.claude/skills/plan/SKILL.md
+  s_b2616647f8f4af::t_526a8eb9a0aca4 237-239
+.claude/skills/verify/SKILL.md
+  s_b2616647f8f4af::t_72c9240a0e16db 243,412-415,553
+.cursor/rules/data-and-fixtures.mdc
+  s_b2616647f8f4af::t_c621f508a13b6d 233-248
+.cursor/rules/plans.mdc
+  s_b2616647f8f4af::t_894531e7ad4232 36-37
+agents/rules/data-and-fixtures.md
+  s_b2616647f8f4af::t_b20ed3c5233ee7 86-101
+agents/rules/plans.md
+  s_b2616647f8f4af::t_c0b69e3b49728e 35-36
+agents/skills/plan/SKILL.md
+  s_b2616647f8f4af::t_545a2117d8a943 236-238
+agents/skills/verify/SKILL.md
+  s_b2616647f8f4af::t_15917257b628a5 235,382-385,523
+bin/ownership.mjs
+  s_b2616647f8f4af::t_38a71f08b6b5fb 48-50,55-57,62
+bin/test/python-home-run.test.mjs
+  s_b2616647f8f4af::t_7e92b070085c01 1-127
+bin/test/python-home.mjs
+  s_b2616647f8f4af::t_a1514c629876c6 5-6,32,41-67
+bin/test/update.test.mjs
+  s_b2616647f8f4af::t_02f5d2dd1038c7 30-36
+bin/test/upgrade.test.mjs
+  s_b2616647f8f4af::t_fff390b3506ba5 232-262
+bin/update.mjs
+  s_b2616647f8f4af::t_e6d1bde3f55faf 10,52-54
+docs/getting-started.md
+  s_b2616647f8f4af::t_d4852a12fbecda 119-121
+docs/workflow.md
+  s_b2616647f8f4af::t_af9f29a8a924d0 125-126
+specs/project-map.md
+  s_b2616647f8f4af::t_a093127e5ab396 117-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ad53678a52ed9e1ec8b0a62c9e91e523b47ac5a",
+  "prompts": {},
+  "sessions": {
+    "s_b2616647f8f4af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "99919ccc-8dfb-415b-8ba3-dfcaa8707c54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
