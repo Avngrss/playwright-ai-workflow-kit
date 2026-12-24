@@ -22,6 +22,21 @@ ANSWER_TIMEOUT_MS = 20_000
 SLOW_ANSWER_MS = 5_000
 
 
+def _is_id(part: str) -> bool:
+    return bool(
+        re.fullmatch(r"\d+", part)
+        or re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", part, re.IGNORECASE)
+        or (re.fullmatch(r"[0-9a-f]{12,}", part, re.IGNORECASE) and re.search(r"\d", part))
+        or (re.fullmatch(r"[A-Za-z0-9_-]{20,}", part) and re.search(r"\d", part))
+    )
+
+
+def folded_path(path: str) -> str:
+    """A request's place with its ids folded, so one endpoint is one row run after run (`GET /api/orders/{id}`): a
+    segment of digits, a UUID, 12+ hex characters with a digit, or 20+ letters and digits with a digit."""
+    return "/".join("{id}" if _is_id(part) else part for part in path.split("/"))
+
+
 def _no_answer(what: list[str]) -> TimeoutError:
     """A wait that ran out names the requests it waited for, not only the milliseconds."""
     return TimeoutError(f"No answer within {ANSWER_TIMEOUT_MS // 1000} s to {', '.join(what)} — the stand did not answer, or the action sent no such request")

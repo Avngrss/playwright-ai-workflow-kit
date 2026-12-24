@@ -130,7 +130,8 @@ export default defineConfig<Options>({
     actionTimeout: 10000,
     navigationTimeout: 15000,
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // Each step's aria snapshot too: trace:read says what the step changed on the page (scripts/agent/trace-read.mjs).
+    trace: { mode: "retain-on-failure", snapshots: { dom: true, aria: true }, screenshots: true, sources: true },
     video: "retain-on-failure",
   },
   projects: platforms().flatMap((app, _, all) => projectsOf(app, all)),

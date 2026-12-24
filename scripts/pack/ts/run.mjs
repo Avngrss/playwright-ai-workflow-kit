@@ -18,7 +18,7 @@ const ROOT = process.cwd();
  * (tests/<api|ui>/<app>/<area>/<feature>/ — anchored at the feature level, so an app or area folder of the same name
  * does not match), `--last-failed`.
  */
-export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = [], feature, lastFailed } = {}) {
+export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = [], feature, lastFailed, shuffle } = {}) {
   const projectsOf = (kinds) => (apps?.length ? apps.flatMap((app) => kinds.map((kind) => `--project=${kind}:${app}`)) : kinds.map((kind) => `--project=${kind}*`));
   const sep = "[\\\\/]";
   const folder = "[^\\\\/]+";
@@ -29,6 +29,7 @@ export function argsOf({ layers = [], browsers = [], apps, tags = [], exclude = 
     ...(tags.length ? ["--grep", tags.join("|")] : []),
     ...(exclude.length ? ["--grep-invert", exclude.join("|")] : []),
     ...(lastFailed ? ["--last-failed"] : []),
+    ...(shuffle ? [`--shuffle=${shuffle}`] : []),
   ];
 }
 

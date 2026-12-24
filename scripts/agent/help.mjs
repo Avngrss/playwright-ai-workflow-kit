@@ -20,6 +20,7 @@ export const SCRIPTS = [
     ["test:smoke · test:regression · test:flaky", "", "the stand smoke and the account checks + each feature's @smoke test · every @regression test (the product's merges since the last green run looked at first; a full green run becomes the last green run) · only @flaky ones"],
     ["test:visual · test:cross-browser · test:responsive", "", "the tests tagged @visual · @cross-browser · @responsive"],
     ["test:failed", "", "only the last run's failures and what it left unrun — to reproduce before a change, never the rerun after one (that is verify)"],
+    ["test:shuffle", "[-- <seed>]", "every layer in a random order (files, and the tests in each) — finds tests that lean on each other's data; the seed is printed and kept in the run summary, the same seed repeats the order"],
     ["test:list", "[-- --json [<spec>…]]", "list the tests without running them; --json: the test list as data (scripts/pack/contracts.md) — titles, lines, tags, cases, steps, checks"],
   ]],
   ["Check", [
@@ -28,7 +29,7 @@ export const SCRIPTS = [
     ["can-fail:pick", "[-- <spec…>] [--base <ref>]", "from the git diff: which changed tests need a --can-fail, and a ready spoiled line for each (confirm it is the main check)"],
     ["qa:gate", "", "the conventions, then the language's type check — after every change, before every commit; each finding says how to fix it"],
     ["qa:rules", "[-- plan|spec|page-object|code|home]", "what the gate refuses in that group, one line each — \"refuses <what> → <how it wants it>\" — read before writing; no group: the groups"],
-    ["trace:read", "-- <test-results folder | trace.zip> [--all]", "a red test's trace as text: its steps, the page's requests and console errors on one clock, up to where it failed — read before any heal"],
+    ["trace:read", "-- <test-results folder | trace.zip> [--all] [--aria]", "a red test's trace as text: its steps, the page's requests and console errors on one clock, what each step changed on the page (--aria: the whole tree), up to where it failed — read before any heal"],
     ["typecheck", "", "the type check only — the second half of the gate"],
     ["suite:coverage", "-- --app <app> [--table [--suite state/sources/suite-<folder>.json | --plan <plan>]]", "each TMS case: automated · to rework · not automated · inconsistent, and its proof — JSON, or --table: the /coverage table of a saved TMS folder or of one plan"],
   ]],

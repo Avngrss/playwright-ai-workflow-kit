@@ -1,5 +1,5 @@
 {
- "about": "R7 drift guard (d): a run's tests → its summary (run-summary.ts runSummary / afterSecondPass, run_summary.py run_summary / after_second_pass): the same Markdown and the same data in both packs. `entries` as the TypeScript pack's RunEntry names them (file from the test home; the Python run turns them to its entries), `plans` written into the temp test home, `product` = reports/product-since.json, `again` = the second pass's entries (the first pass's red tests a second try can tell apart, at most secondPassMax, run again), `checks` = that many failing checks added, `againFails` = each fails again. `expect` / `absent`: words the Markdown or the data must hold or not.",
+ "about": "R7 drift guard (d): a run's tests → its summary (run-summary.ts runSummary / afterSecondPass, run_summary.py run_summary / after_second_pass): the same Markdown and the same data in both packs. `entries` as the TypeScript pack's RunEntry names them (file from the test home; the Python run turns them to its entries), `plans` written into the temp test home, `product` = reports/product-since.json, `again` = the second pass's entries (the first pass's red tests a second try can tell apart, at most secondPassMax, run again), `checks` = that many failing checks added, `againFails` = each fails again. `expect` / `absent`: words the Markdown or the data must hold or not. `answerTimes` = the page fixture's every answer's time by request (ids folded); `folded` = a request's place → its ids folded (request-capture.ts foldedPath, request_capture.py folded_path).",
  "startedAt": "2026-12-03T10:00:00.000Z",
  "finishedAt": "2026-12-03T10:12:00.000Z",
  "cases": [
@@ -868,6 +868,86 @@
    "absent": [
     "| TC-110"
    ]
+  },
+  {
+   "name": "answer times: every request's answers in the run, by request, sorted, with their median",
+   "entries": [
+    {
+     "id": "times-0",
+     "title": "A passing test 1",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 100,
+     "project": "ui:shop",
+     "outcome": "expected",
+     "answerTimes": {
+      "GET /api/orders/{id}": [
+       300,
+       120
+      ],
+      "GET /api/cart": [
+       40
+      ]
+     }
+    },
+    {
+     "id": "times-1",
+     "title": "A passing test 2",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 101,
+     "project": "ui:shop",
+     "outcome": "expected",
+     "answerTimes": {
+      "GET /api/orders/{id}": [
+       900
+      ],
+      "GET /api/cart": [
+       51
+      ]
+     }
+    },
+    {
+     "id": "times-2",
+     "title": "A passing test 3",
+     "file": "tests/ui/shop/orders/cart/cart.ui.spec.ts",
+     "line": 102,
+     "project": "ui:shop",
+     "outcome": "expected"
+    }
+   ],
+   "expect": [
+    "\"answerTimes\":[{\"where\":\"GET /api/cart\",\"answers\":2,\"median\":45},{\"where\":\"GET /api/orders/{id}\",\"answers\":3,\"median\":300}]",
+    "— ✅ all 3 passed"
+   ],
+   "absent": [
+    "Slow answers",
+    "Needs attention"
+   ]
+  }
+ ],
+ "folded": [
+  {
+   "path": "/api/orders/1842/items",
+   "folded": "/api/orders/{id}/items"
+  },
+  {
+   "path": "/api/carts/3f2b8c1e-9a4d-4e5f-8b6a-1c2d3e4f5a6b",
+   "folded": "/api/carts/{id}"
+  },
+  {
+   "path": "/api/users/65a1f0c2e4b0d1a2b3c4d5e6",
+   "folded": "/api/users/{id}"
+  },
+  {
+   "path": "/api/files/Ab3dEf6hIj9kLm2nOp5q",
+   "folded": "/api/files/{id}"
+  },
+  {
+   "path": "/api/reports/sales-summary",
+   "folded": "/api/reports/sales-summary"
+  },
+  {
+   "path": "/api/v2/orders",
+   "folded": "/api/v2/orders"
   }
  ]
 }

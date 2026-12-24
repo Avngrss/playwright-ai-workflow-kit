@@ -156,7 +156,7 @@ function failedStep(steps: TestStep[]): string | undefined {
 // attachments; known-bug and fail → the verdict and a link; slow-answers → an attachment and the run summary's
 // "Slow answers"). allure-playwright would show each as a
 // "type: value" step.
-const OWN_ANNOTATIONS = new Set(["severity", "page-at-failure", "app-messages", "new-tab", "session-ended", "background-errors", "known-bug", "fail", "slow-answers"]);
+const OWN_ANNOTATIONS = new Set(["severity", "page-at-failure", "app-messages", "new-tab", "session-ended", "background-errors", "known-bug", "fail", "slow-answers", "answer-times"]);
 // Labels allure-playwright adds to every test; they describe the tooling and the machine, not the product.
 const TOOLING_LABELS = new Set(["language", "framework", "package", "titlePath", "host", "thread"]);
 

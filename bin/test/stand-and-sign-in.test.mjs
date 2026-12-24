@@ -120,6 +120,30 @@ test("a TypeScript trace: its steps, its requests and where it failed, fixtures 
   assert.match(readTrace(file, { all: true }), /fixture: page/);
 });
 
+test("a trace with aria snapshots: what each step changed on the page; --aria, the whole tree", () => {
+  const root = temp();
+  const file = path.join(root, "trace.zip");
+  const tree = (total) => JSON.stringify([{ role: "main", box: {}, children: [{ role: "heading", name: "Cart", level: 1 }, { role: "button", name: "Recount" }, { role: "paragraph", text: total }] }]);
+  const calls = jsonLines(
+    { type: "before", callId: "b1", method: "goto", apiName: "page.goto", startTime: 2000 },
+    { type: "after", callId: "b1", endTime: 2100 },
+    { type: "aria-snapshot", callId: "b1", phase: "after", pageId: "p1", timestamp: 2100, file: "aria/b1-after.json" },
+    { type: "before", callId: "b2", method: "click", apiName: "locator.click", startTime: 2200 },
+    { type: "after", callId: "b2", endTime: 2300 },
+    { type: "aria-snapshot", callId: "b2", phase: "before", pageId: "p1", timestamp: 2200, file: "aria/b2-before.json" },
+    { type: "aria-snapshot", callId: "b2", phase: "after", pageId: "p1", timestamp: 2300, file: "aria/b2-after.json" },
+    { type: "before", callId: "b3", method: "textContent", apiName: "locator.text_content", startTime: 2400 },
+    { type: "after", callId: "b3", endTime: 2450 },
+    { type: "aria-snapshot", callId: "b3", phase: "after", pageId: "p1", timestamp: 2450, file: "aria/b3-after.json" },
+  );
+  zipOf(file, [["trace.trace", calls, false], ["aria/b1-after.json", tree("12.00"), true], ["aria/b2-before.json", tree("12.00"), false], ["aria/b2-after.json", tree("12.50"), false], ["aria/b3-after.json", tree("12.50"), false]]);
+  const text = readTrace(file);
+  assert.match(text, /page\.goto \(0\.1s\)\n.*◦ page: \+ main · \+ heading "Cart" \[level 1\] · \+ button "Recount" · \+ 1 more/);
+  assert.match(text, /locator\.click \(0\.1s\)\n.*◦ page: \+ paragraph: 12\.50 · − paragraph: 12\.00/);
+  assert.equal(text.match(/◦ page/g).length, 2, "a step that changed nothing adds no line");
+  assert.match(readTrace(file, { aria: true }), /◦ page:\n\s+main\n\s+heading "Cart" \[level 1\]\n\s+button "Recount"\n\s+paragraph: 12\.50/);
+});
+
 test("a Python trace: the browser's own calls stand for the steps", () => {
   const root = temp();
   const file = path.join(root, "trace.zip");

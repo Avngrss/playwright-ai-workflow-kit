@@ -223,7 +223,8 @@ nearby" is where to start looking, never the verdict. Only explaining → stop t
 
 The command, the error excerpt (no secrets), the spec path — by default the failures in `reports/run-summary.md`;
 missing → ask once. **Read its trace before any change**: `npm run trace:read -- test-results/<its folder>` — its
-steps, the page's requests and console errors on one clock, up to where it failed. A test that never failed keeps no
+steps, the page's requests and console errors on one clock, what each step changed on the page (`◦ page: + … · − …`,
+from its aria snapshots; `--aria` the whole tree), up to where it failed. A test that never failed keeps no
 trace: run it repeated with tracing on until it fails once. Name the cause from what the trace shows (the request that
 answered late, the navigation that raced, the element another step covered), never from the error line alone. A verdict says where to look first, never what it is (its causes and first look: `code.md`
 §Failures explain themselves):
@@ -315,7 +316,9 @@ the lines of 1–3.
 
 `code.md` §Flaky tests, in its order: confirm before the fix with `npm run test:app -- <app> <spec> -g "<title>"
 --repeat-each 3 --retries=0` (never for a plainly red test), classify, fix only that cause at its layer (data
-collision is the usual one for API), or quarantine exactly as it says, noted in the plan.
+collision is the usual one for API), or quarantine exactly as it says, noted in the plan. Red only in a shuffled run
+(`npm run test:shuffle`, the summary's 🔀 seed) → it leans on another test's data or order: the same seed reproduces
+it (`npm run test:shuffle -- <seed>`), the fix is its own data (`data-and-fixtures.md`), never a fixed order.
 
 {{pack:the-smallest-fix}}
 
@@ -374,8 +377,9 @@ answers yes / no.
 1. **The run** — no link → this test home's last run (`reports/run-summary.json`); older than the run meant → say
    so, stop. A CI job link → the agent does not fetch CI runs: one message asks for the job's `reports/` artifact,
    unpacked here. Per failure (`tests`): verdict, cause, step, `plan`, `secondPass`, `changed` (what moved under
-   it), `mergedNearby` (context only); `product` (the merges since the last green run); `stalePlans`; `slow` and a
-   test unstable alone need nothing. A spec changed since the run (git) → its failure may be gone. The map has a
+   it), `mergedNearby` (context only); `product` (the merges since the last green run); `stalePlans`; `slow`, a
+   test unstable alone and `slowerThanUsual` (the 🐌 line: a request slower than its usual on this machine — the stand's
+   news, said in the message, never a heal) need nothing. A spec changed since the run (git) → its failure may be gone. The map has a
    `## Stand data` check → it runs first (it only reads): red → the run is the stand's data, one message with its
    failed lines and the fixes they name, nothing sorted or healed; rerun once it is green (`data-and-fixtures.md`
    §Stand data the test home prepares). Evidence: the
