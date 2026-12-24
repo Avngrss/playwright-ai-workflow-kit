@@ -1,0 +1,19 @@
+bin/test/python/sign_in_app_test.py
+  s_7968e600aa95b0::t_59a37b5a6efaf6 115-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c27723d9715ea230110c302148243839e2a04f60",
+  "prompts": {},
+  "sessions": {
+    "s_7968e600aa95b0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_7968e600aa95b0",
+        "model": "unknown"
+      },
+      "human_author": "avngrss <sedow94@mail.ru>"
+    }
+  }
+}
