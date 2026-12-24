@@ -32,6 +32,8 @@ a `blocked` case, not this gate.
   registered role a pass covers is the user's call — ask only when genuinely ambiguous.
 - `## Stand quirks` — what the stand does that a test must know and no case says: each one the feature meets goes
   into its plan's `Data:` or a step, never found again by a red run.
+- `## Stand data` (optional) — data this test home's own scripts prepare: a source like `stand`
+  (`data-and-fixtures.md` §Stand data the test home prepares). No section → nothing changes.
 
 ## Sources of truth
 

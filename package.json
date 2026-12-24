@@ -55,7 +55,8 @@
     "allure:open": "allure open reports/allure/results",
     "plan:review": "node scripts/agent/plan-tools.mjs review",
     "blocked": "node scripts/agent/blocked.mjs",
-    "trace:read": "node scripts/agent/trace-read.mjs"
+    "trace:read": "node scripts/agent/trace-read.mjs",
+    "test:shuffle": "node scripts/run-tests.mjs shuffle"
   },
   "type": "commonjs",
   "devDependencies": {
@@ -68,7 +69,7 @@
     "dompurify": "3.4.17"
   },
   "playwrightAiKit": {
-    "version": "2.3.0",
-    "commit": "1822a2ec4334a84efee06ab807090eab52b686c8"
+    "version": "2.4.0",
+    "commit": "5cce762139a131bfccbdaab4b9bd6aba98a99263"
   }
 }

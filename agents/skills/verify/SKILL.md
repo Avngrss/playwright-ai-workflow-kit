@@ -223,7 +223,8 @@ nearby" is where to start looking, never the verdict. Only explaining → stop t
 
 The command, the error excerpt (no secrets), the spec path — by default the failures in `reports/run-summary.md`;
 missing → ask once. **Read its trace before any change**: `npm run trace:read -- test-results/<its folder>` — its
-steps, the page's requests and console errors on one clock, up to where it failed. A test that never failed keeps no
+steps, the page's requests and console errors on one clock, what each step changed on the page (`◦ page: + … · − …`,
+from its aria snapshots; `--aria` the whole tree), up to where it failed. A test that never failed keeps no
 trace: run it repeated with tracing on until it fails once. Name the cause from what the trace shows (the request that
 answered late, the navigation that raced, the element another step covered), never from the error line alone. A verdict says where to look first, never what it is (its causes and first look: `code.md`
 §Failures explain themselves):
@@ -231,7 +232,7 @@ answered late, the navigation that raced, the element another step covered), nev
 | Verdict | Heal |
 |---|---|
 | Not a bug — the test needs fixing | a locator → §8.5; the smallest fix (§8.7) at that layer; no change-log line |
-| Not a bug — the stand or its data | its second pass, read on its summary line, never timed by hand: no test change, say so; failed again for another cause → that cause's row. A lookup changed → `Data:` + a change-log line; a refused account → the team's to unlock, never the assertion |
+| Not a bug — the stand or its data | its second pass, read on its summary line, never timed by hand: no test change, say so; failed again for another cause → that cause's row. A lookup changed → `Data:` + a change-log line; data the map's `## Stand data` scripts make → the fix its check names, never in the test; a refused account → the team's to unlock, never the assertion |
 | Not a bug — the product changed: refresh the plan | no test edit: `/plan <plan path> — <what changed>`, the finding as evidence (API: where it likely moved; screen: the text now shown) |
 | The test changed since it last passed — check the test first | that change (`changed.test`) against the case: the test's mistake → §8.7; right → the product is next (`npm run product:changes`) |
 | The product changed here — its ticket decides: a bug or intended | read the ticket and its comments (`changed.product`): intended → §8.4; not → §8.3 step 2 |
@@ -315,7 +316,9 @@ the lines of 1–3.
 
 `code.md` §Flaky tests, in its order: confirm before the fix with `npm run test:app -- <app> <spec> -g "<title>"
 --repeat-each 3 --retries=0` (never for a plainly red test), classify, fix only that cause at its layer (data
-collision is the usual one for API), or quarantine exactly as it says, noted in the plan.
+collision is the usual one for API), or quarantine exactly as it says, noted in the plan. Red only in a shuffled run
+(`npm run test:shuffle`, the summary's 🔀 seed) → it leans on another test's data or order: the same seed reproduces
+it (`npm run test:shuffle -- <seed>`), the fix is its own data (`data-and-fixtures.md`), never a fixed order.
 
 {{pack:the-smallest-fix}}
 
@@ -374,8 +377,12 @@ answers yes / no.
 1. **The run** — no link → this test home's last run (`reports/run-summary.json`); older than the run meant → say
    so, stop. A CI job link → the agent does not fetch CI runs: one message asks for the job's `reports/` artifact,
    unpacked here. Per failure (`tests`): verdict, cause, step, `plan`, `secondPass`, `changed` (what moved under
-   it), `mergedNearby` (context only); `product` (the merges since the last green run); `stalePlans`; `slow` and a
-   test unstable alone need nothing. A spec changed since the run (git) → its failure may be gone. Evidence: the
+   it), `mergedNearby` (context only); `product` (the merges since the last green run); `stalePlans`; `slow`, a
+   test unstable alone and `slowerThanUsual` (the 🐌 line: a request slower than its usual on this machine — the stand's
+   news, said in the message, never a heal) need nothing. A spec changed since the run (git) → its failure may be gone. The map has a
+   `## Stand data` check → it runs first (it only reads): red → the run is the stand's data, one message with its
+   failed lines and the fixes they name, nothing sorted or healed; rerun once it is green (`data-and-fixtures.md`
+   §Stand data the test home prepares). Evidence: the
    Allure result (`reports/allure/results/*-result.json`) and its `error-context` attachment. Reruns:
    `01-workflow.md` §Which path.
 2. **Sort every failure by the report's verdict — evidence, never a guess**: the test changed → that change first:
@@ -513,7 +520,7 @@ summary's "Blocked cases that may lift" or "Waiting on a known bug that looks fi
    | a bug no test watches (listed apart by `npm run blocked`) | its ticket's state in the tracker, read-only — the id on the line, else a search by the bug's words (§8.3 "After a regression run" 3) |
    | an account or a role | the map's `## Auth`, `npm run auth:check` |
    | a rule not written down | the documents the line names and the product docs, on their default branch |
-   | stand data | the same `npm run stand:find` its `searched:` tail names, once per reason |
+   | stand data | the same `npm run stand:find` its `searched:` tail names, once per reason; with the map's `## Stand data`, its data too: covered now → can be planned; it could hold it → a line in its config, offered with its dry run, never asked of the engineer first |
    | what the tests cannot do (a job, a removal, a product limit) | the product's changes since the line's date (`npm run product:changes`) |
 
    A line whose `searched:` says `none (<why>)` and whose reason names nothing that changes is "still blocked"

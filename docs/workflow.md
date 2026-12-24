@@ -122,6 +122,8 @@ another wait as `Needs <owner>`, and the confirm offers to drop the limit. The a
   a way to make it. A `Blocked` line ends with where it searched (`· searched: …`);
 - holds every case to the map's `## Regression scope` (the suite keeps a risk, not a case list): a case outside
   it stays manual, as *Not now* "not regression: …"; reads the map's `## Stand quirks` into the cases it touches;
+- with the map's optional `## Stand data` (data the home's own scripts prepare): reads it like `stand`;
+  data it lacks becomes a line in its config, the dry run shown, applied on your yes — never written by a test;
 - starts a new plan with `npm run plan:block -- <plan> --new` (the template's sections, targets and roles from
   the map) and writes each case block with `npm run plan:block` — empty, or drafted from a saved TMS case or
   confirmed bug — and fills it from the live check: `npm run probe` reads a page as a role's saved session
