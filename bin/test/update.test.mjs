@@ -27,6 +27,13 @@ test("a file both changed is a conflict; changed alike, it is nothing", () => {
   assert.deepEqual(planOf("v1", "v2", "v2"), []);
 });
 
+test("the lock is never put beside the home's: changed by both, it is kept for npm install; kept as the kit's, replaced", () => {
+  const why = "yours differs from the kit's — npm install writes it again from package.json";
+  assert.deepEqual(planOf("v1", "v2", "mine", "package-lock.json"), [{ file: "package-lock.json", action: "kept", why }]);
+  assert.deepEqual(planOf("v1", "v2", undefined, "package-lock.json"), [{ file: "package-lock.json", action: "kept", why }]);
+  assert.deepEqual(planOf("v1", "v2", "v1", "package-lock.json"), [{ file: "package-lock.json", action: "replace" }]);
+});
+
 test("a new kit file is added; one the test home has already is a conflict", () => {
   assert.deepEqual(planOf(undefined, "new", undefined), [{ file: RULE, action: "add" }]);
   assert.deepEqual(planOf(undefined, "new", "mine"), [{ file: RULE, action: "conflict", why: "the kit adds a file the test home has already" }]);

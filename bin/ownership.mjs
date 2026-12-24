@@ -45,17 +45,21 @@ export function manifestOf(text = "") {
   return { paths: lines.filter((line) => !/^[a-zA-Z]+:/.test(line)), devDependencies: named("devDependency"), overrides: named("override") };
 }
 
+/** npm's lock: written by npm install from package.json, so an update never puts the kit's beside a home's. */
+export const LOCK = "package-lock.json";
+
 const inManifest = (manifest, file) => manifest.paths.some((entry) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry));
 
 /**
  * The kit's files as a home of `language` has them ({ file: content }): the TypeScript pack's files (its manifest,
- * scripts/pack/ts.files) left out and packs/<language>/X put at X — its ci/ and README stay in the kit. A TypeScript
- * home has the kit's files as they are.
+ * scripts/pack/ts.files) left out and packs/<language>/X put at X — its ci/ and README stay in the kit. The kit's
+ * package-lock.json is left out too: it names the TypeScript packages, and such a home's lock is the one npm install
+ * wrote from its own package.json. A TypeScript home has the kit's files as they are.
  */
 export function languageTree(tree, language = "ts") {
   if (language === "ts" || !tree) return tree;
   const ts = manifestOf(tree["scripts/pack/ts.files"]);
-  const out = Object.fromEntries(Object.entries(tree).filter(([file]) => !inManifest(ts, file)));
+  const out = Object.fromEntries(Object.entries(tree).filter(([file]) => !inManifest(ts, file) && file !== LOCK));
   const prefix = `packs/${language}/`;
   for (const [file, content] of Object.entries(tree)) {
     const at = file.startsWith(prefix) ? file.slice(prefix.length) : undefined;
